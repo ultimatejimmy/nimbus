@@ -81,6 +81,49 @@ function Scanner.getEffectiveBooksDirs()
     return valid
 end
 
+local function getLocalBooksCachePaths()
+    local dir = Settings.getNimbusDir()
+    return dir .. "/local_books_cache.json", dir .. "/local_books_cache.lua"
+end
+
+local function loadLocalBooksCacheDisk()
+    local json_p, lua_p = getLocalBooksCachePaths()
+    return Settings.readJsonCache(json_p, lua_p)
+end
+
+local function saveLocalBooksCacheDisk(books)
+    local json_p = getLocalBooksCachePaths()
+    return Settings.writeJsonCache(json_p, {
+        saved_at = os.time(),
+        books = books,
+    })
+end
+
+function Scanner.hasCachedLocalBooks()
+    if Scanner._mem_cache and #Scanner._mem_cache > 0 then
+        return true
+    end
+    local disk = loadLocalBooksCacheDisk()
+    if type(disk) == "table" and type(disk.books) == "table" and #disk.books > 0 then
+        Scanner._mem_cache = disk.books
+        return true
+    end
+    return false
+end
+
+local function getSidecarPathAndMtime(book_path)
+    local base = book_path:gsub("%.[^%.]+$", "")
+    local ext = (book_path:match("%.([^%.]+)$") or ""):lower()
+    local sdr = base .. ".sdr"
+    local p1 = sdr .. "/metadata." .. ext .. ".lua"
+    local m1 = lfs and lfs.attributes and lfs.attributes(p1, "modification")
+    if m1 then return p1, m1 end
+    local p2 = sdr .. "/metadata.lua"
+    local m2 = lfs and lfs.attributes and lfs.attributes(p2, "modification")
+    if m2 then return p2, m2 end
+    return nil, 0
+end
+
 function Scanner.readSidecarMeta(book_path)
     local base = book_path:gsub("%.[^%.]+$", "")
     local ext = (book_path:match("%.([^%.]+)$") or ""):lower()
@@ -250,52 +293,104 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
 
     local has_catalog = (type(catalog) == "table" and type(catalog.books) == "table" and (catalog.version ~= nil or next(catalog.books) ~= nil))
     local links = Settings.loadBookLinks()
+    local pending_links = {}
+    local prev_by_path = {}
+    local prev_list = Scanner._mem_cache
+    if not prev_list then
+        local disk = loadLocalBooksCacheDisk()
+        if type(disk) == "table" and type(disk.books) == "table" then
+            prev_list = disk.books
+        end
+    end
+    for _, pb in ipairs(prev_list or {}) do
+        if type(pb) == "table" and pb.local_path then
+            prev_by_path[pb.local_path] = pb
+        end
+    end
+
+    local ok_sync, SyncMod = pcall(require, "nimbus_sync")
     local books = {}
     local by_dedup_key = {}
 
-    for _, filepath in ipairs(paths) do
-        local sdr = Scanner.readSidecarMeta(filepath)
+    for idx_fp, filepath in ipairs(paths) do
+        if idx_fp % 20 == 0 and ok_sync and SyncMod and SyncMod.yieldIfNeeded then
+            SyncMod.yieldIfNeeded()
+        end
+        local f_size = (lfs and lfs.attributes and lfs.attributes(filepath, "size")) or 0
+        local f_mtime = (lfs and lfs.attributes and lfs.attributes(filepath, "modification")) or 0
+        local f_access = (lfs and lfs.attributes and lfs.attributes(filepath, "access")) or 0
+        local _, sdr_mtime = getSidecarPathAndMtime(filepath)
+
+        local cached_prev = prev_by_path[filepath]
+        local is_open_doc = (open_doc_info and open_doc_info.filepath == filepath)
+        local can_reuse = (not is_open_doc)
+            and cached_prev ~= nil
+            and (tonumber(cached_prev.size_bytes) or -1) == f_size
+            and (tonumber(cached_prev.mtime) or -1) == f_mtime
+            and (tonumber(cached_prev.sidecar_mtime) or -1) == sdr_mtime
+            and cached_prev.title and cached_prev.title ~= ""
+            and cached_prev.partial_md5 and cached_prev.partial_md5 ~= ""
+
         local filename = filepath:match("([^/\\]+)$") or filepath
         local ext = (filename:match("%.([^%.]+)$") or "epub"):lower()
         local fallback_title = filename:gsub("%.[^%.]+$", "")
 
-        local title = sdr.title
-        local authors = sdr.authors
-        local series = sdr.series
-        local series_index = sdr.series_index
-        local language = sdr.language
-        if open_doc_info and open_doc_info.filepath == filepath and open_doc_info.props then
-            title = open_doc_info.props.title or title
-            authors = open_doc_info.props.authors or authors
-            series = open_doc_info.props.series or series
-            series_index = open_doc_info.props.series_index or series_index
-            language = open_doc_info.props.language or language
-        end
-        if (not title or title == "") or (not authors or authors == "") then
-            local ok_bim, BookInfoManager = pcall(require, "bookinfomanager")
-            if ok_bim and BookInfoManager and BookInfoManager.getBookInfo then
-                local ok_bi, info = pcall(function() return BookInfoManager:getBookInfo(filepath, false) end)
-                if ok_bi and type(info) == "table" then
-                    if not title or title == "" then title = info.title end
-                    if not authors or authors == "" then authors = info.authors end
-                    if not series or series == "" then series = info.series end
-                    if not series_index then series_index = info.series_index end
-                    if not language or language == "" then language = info.language end
+        local title, authors, series, series_index, language, isbn, pmd5, percent, status, sidecar_ts
+        if can_reuse then
+            title = cached_prev.title
+            authors = cached_prev.authors
+            series = cached_prev.series
+            series_index = cached_prev.series_index
+            language = cached_prev.language
+            isbn = cached_prev.isbn
+            pmd5 = cached_prev.partial_md5
+            percent = cached_prev.percent or 0
+            status = cached_prev.status
+            sidecar_ts = sdr_mtime
+        else
+            local sdr = Scanner.readSidecarMeta(filepath)
+            title = sdr.title
+            authors = sdr.authors
+            series = sdr.series
+            series_index = sdr.series_index
+            language = sdr.language
+            isbn = sdr.isbn
+            percent = sdr.percent or 0
+            status = sdr.status
+            sidecar_ts = sdr.sidecar_mtime or 0
+            if is_open_doc and open_doc_info.props then
+                title = open_doc_info.props.title or title
+                authors = open_doc_info.props.authors or authors
+                series = open_doc_info.props.series or series
+                series_index = open_doc_info.props.series_index or series_index
+                language = open_doc_info.props.language or language
+            end
+            if (not title or title == "") or (not authors or authors == "") then
+                local ok_bim, BookInfoManager = pcall(require, "bookinfomanager")
+                if ok_bim and BookInfoManager and BookInfoManager.getBookInfo then
+                    local ok_bi, info = pcall(function() return BookInfoManager:getBookInfo(filepath, false) end)
+                    if ok_bi and type(info) == "table" then
+                        if not title or title == "" then title = info.title end
+                        if not authors or authors == "" then authors = info.authors end
+                        if not series or series == "" then series = info.series end
+                        if not series_index then series_index = info.series_index end
+                        if not language or language == "" then language = info.language end
+                    end
                 end
             end
-        end
-        local parsed_meta = Scanner.parseFilenameMetadata(filename)
-        if not title or title == "" then
-            title = (parsed_meta.title ~= "" and parsed_meta.title) or fallback_title
-        end
-        if not authors or authors == "" then
-            authors = parsed_meta.authors
-        end
-        if not series_index then
-            series_index = parsed_meta.series_index
+            local parsed_meta = Scanner.parseFilenameMetadata(filename)
+            if not title or title == "" then
+                title = (parsed_meta.title ~= "" and parsed_meta.title) or fallback_title
+            end
+            if not authors or authors == "" then
+                authors = parsed_meta.authors
+            end
+            if not series_index then
+                series_index = parsed_meta.series_index
+            end
+            pmd5 = getCachedPartialMD5(filepath, sdr.partial_md5)
         end
 
-        local pmd5 = getCachedPartialMD5(filepath, sdr.partial_md5)
         local cloud_id = links.by_path[filepath]
         if has_catalog then
             if cloud_id and (not catalog.books[cloud_id] or catalog.books[cloud_id].deleted) then
@@ -306,8 +401,11 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
                     partial_md5 = pmd5,
                     title = title or fallback_title,
                     authors = authors,
-                    isbn = sdr.isbn,
-                })
+                    isbn = isbn,
+                }, { defer_link = true })
+                if cloud_id then
+                    pending_links[filepath] = cloud_id
+                end
             end
         end
 
@@ -330,10 +428,7 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
             end
         end
 
-        local f_size = (lfs and lfs.attributes and lfs.attributes(filepath, "size")) or 0
-        local f_mtime = (lfs and lfs.attributes and lfs.attributes(filepath, "modification")) or 0
-        local f_access = (lfs and lfs.attributes and lfs.attributes(filepath, "access")) or 0
-        local last_read_ts = math.max(sdr.sidecar_mtime or 0, f_access)
+        local last_read_ts = math.max(sidecar_ts or 0, f_access)
 
         local item = {
             id = cloud_id or filepath,
@@ -349,15 +444,16 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
             format = ext,
             size_bytes = f_size,
             mtime = f_mtime,
+            sidecar_mtime = sdr_mtime,
             last_read_ts = last_read_ts,
             title = (title and title ~= "") and title or fallback_title,
             authors = authors or "",
             series = series or (cat_entry and cat_entry.series),
             series_index = series_index or (cat_entry and cat_entry.series_index),
             language = language or (cat_entry and cat_entry.language),
-            isbn = (cat_entry and cat_entry.metadata_source == "calibre" and cat_entry.isbn) or sdr.isbn or (cat_entry and cat_entry.isbn),
-            percent = sdr.percent or 0,
-            status = sdr.status,
+            isbn = (cat_entry and cat_entry.metadata_source == "calibre" and cat_entry.isbn) or isbn or (cat_entry and cat_entry.isbn),
+            percent = percent or 0,
+            status = status,
             partial_md5 = pmd5,
         }
 
@@ -379,10 +475,14 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
                 item.all_local_paths = existing.all_local_paths
                 books[existing_idx] = item
                 if cloud_id then
-                    Settings.linkBook(item.local_path, cloud_id)
+                    pending_links[item.local_path] = cloud_id
                 end
             end
         end
+    end
+
+    if next(pending_links) ~= nil then
+        Settings.linkBooksBatch(pending_links)
     end
 
     table.sort(books, function(a, b)
@@ -390,23 +490,22 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
     end)
 
     Scanner._mem_cache = books
-    Settings.writeLuaTable(Settings.getNimbusDir() .. "/local_books_cache.lua", {
-        saved_at = os.time(),
-        books = books,
-    })
+    saveLocalBooksCacheDisk(books)
     return books
 end
 
 function Scanner.invalidateCache()
     Scanner._mem_cache = nil
-    os.remove(Settings.getNimbusDir() .. "/local_books_cache.lua")
+    local json_p, lua_p = getLocalBooksCachePaths()
+    os.remove(json_p)
+    os.remove(lua_p)
 end
 
 --- Fast cached local books lookup (<5ms): avoids filesystem walk & hashes on Home Screen open.
 function Scanner.getCachedLocalBooks(catalog, open_doc_info)
     local cached = Scanner._mem_cache
     if not cached then
-        local disk = Settings.readLuaTable(Settings.getNimbusDir() .. "/local_books_cache.lua")
+        local disk = loadLocalBooksCacheDisk()
         if type(disk) == "table" and type(disk.books) == "table" and #disk.books > 0 then
             cached = disk.books
             Scanner._mem_cache = cached

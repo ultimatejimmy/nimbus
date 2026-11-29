@@ -300,31 +300,129 @@ function UploadMixin.uploadBookBatch(books_list, _open_doc, on_complete)
 
     UIManager:nextTick(function()
         if finished or is_canceled then return end
-        local _started, cancel_fn = Sync.runInBackground(function()
+        local _started, cancel_fn = Sync.runInBackground(function(report_progress)
             local ok_cat, cat_or_err = false, nil
             Sync.loadCatalog(function(ok, res)
                 ok_cat = ok
                 cat_or_err = res
             end)
+            if not ok_cat or type(cat_or_err) ~= "table" then
+                return { ok = false, uploaded = 0, err = tostring(cat_or_err or _("Unknown error")) }
+            end
+            cat_or_err.books = cat_or_err.books or {}
+
+            local local_uploaded = 0
+            local local_last_err = nil
+            local local_since_save = 0
+            local local_dirty = false
+            local pending_links = {}
+
+            for idx, book in ipairs(books_list) do
+                if is_canceled then break end
+                local filepath = book.local_path or book.filepath
+                local title = book.title or (filepath and filepath:match("([^/\\]+)$")) or _("Book")
+                local base_pct = math.floor(((idx - 1) / total_books) * 100)
+                if report_progress then
+                    report_progress(base_pct, string.format(_("Uploading %d of %d..."), idx, total_books), title)
+                end
+
+                local props = book.props or {
+                    title = book.title,
+                    authors = book.authors,
+                    series = book.series,
+                    series_index = book.series_index,
+                    language = book.language,
+                    isbn = book.isbn,
+                    partial_md5 = book.partial_md5,
+                }
+
+                local ok_up, res_or_err = false, nil
+                Sync.uploadBook(filepath, props, nil, function(ok, res)
+                    ok_up = ok
+                    res_or_err = res
+                end, {
+                    catalog = cat_or_err,
+                    defer_catalog_save = true,
+                    skip_metadata_file = true,
+                    is_canceled = function() return is_canceled end,
+                    on_progress = function(sent, total, phase)
+                        if report_progress then
+                            local book_frac = (total and total > 0) and (sent / total) or 0
+                            local overall_pct = math.floor((((idx - 1) + book_frac) / total_books) * 100)
+                            local sub = (phase == "finalizing")
+                                and string.format(_("Finalizing %d of %d..."), idx, total_books)
+                                or string.format(_("Uploading %d of %d (%d%%)..."), idx, total_books, math.floor(book_frac * 100))
+                            report_progress(overall_pct, sub, title)
+                        end
+                    end,
+                })
+
+                if ok_up and type(res_or_err) == "table" then
+                    cat_or_err.books[res_or_err.id] = res_or_err
+                    pending_links[filepath] = res_or_err.id
+                    local_uploaded = local_uploaded + 1
+                    local_dirty = true
+                    local_since_save = local_since_save + 1
+                    if local_since_save >= 10 then
+                        local ok_save = false
+                        Sync.saveCatalog(cat_or_err, function(ok_s) ok_save = ok_s end)
+                        if ok_save then
+                            local_since_save = 0
+                            local_dirty = false
+                        end
+                    end
+                else
+                    local_last_err = tostring(res_or_err or _("Unknown error"))
+                    if local_last_err == "canceled" then break end
+                end
+                if Sync.yieldIfNeeded then Sync.yieldIfNeeded() end
+            end
+
+            if next(pending_links) ~= nil then
+                Settings.linkBooksBatch(pending_links)
+            end
+            if local_dirty then
+                local ok_save, err_s = false, nil
+                Sync.saveCatalog(cat_or_err, function(ok_s, e_s)
+                    ok_save = ok_s
+                    err_s = e_s
+                end)
+                if not ok_save and not local_last_err then
+                    local_last_err = tostring(err_s or _("Failed to save catalog"))
+                end
+            end
+            if local_uploaded > 0 then
+                local _cat, merged = Sync.loadCachedCatalog()
+                Sync.saveCachedCatalog(cat_or_err, merged, { catalog_etag = false })
+            end
+
             return {
-                ok = ok_cat,
-                err = (not ok_cat) and tostring(cat_or_err or _("Unknown error")) or nil,
+                ok = local_uploaded > 0,
+                uploaded = local_uploaded,
+                err = local_last_err,
             }
         end, function(ok_bg, res)
             active_cancel_fn = nil
-            if finished or is_canceled then return end
-            if not ok_bg or type(res) ~= "table" or not res.ok then
-                last_err = (type(res) == "table" and res.err) or res
-                finalizeBatch(false)
-                return
+            if finished then return end
+            finished = true
+            if ok_bg and type(res) == "table" then
+                uploaded = tonumber(res.uploaded) or 0
+                job.uploaded = uploaded
+                last_err = res.err
+            else
+                last_err = tostring(res or _("Unknown error"))
             end
-            batch_catalog = Sync.loadCachedCatalog() or { books = {} }
-            uploadNext(1)
+            closeAndFinish(is_canceled or last_err == "canceled")
         end, {
             user_initiated = true,
             priority = "foreground",
-            task = "load_catalog",
-            lease_s = 90,
+            task = "upload_book_batch",
+            lease_s = 180,
+            on_progress = function(pct, sub, det)
+                if not finished and not is_canceled and pct then
+                    updateJobProgress(pct, sub or job.subtitle, det or job.detail)
+                end
+            end,
         })
         active_cancel_fn = cancel_fn
     end)

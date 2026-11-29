@@ -45,7 +45,7 @@ function Matcher.resolve(filepath, catalog, doc_props, opts)
     if pmd5 then
         for id, entry in pairs(books) do
             if not entry.deleted and entry.hashes and entry.hashes.partial_md5 == pmd5 then
-                if filepath then Settings.linkBook(filepath, id) end
+                if filepath and not opts.defer_link then Settings.linkBook(filepath, id) end
                 return id, "partial_md5"
             end
         end
@@ -56,7 +56,7 @@ function Matcher.resolve(filepath, catalog, doc_props, opts)
     if sha then
         for id, entry in pairs(books) do
             if not entry.deleted and entry.hashes and entry.hashes.sha256 == sha then
-                if filepath then Settings.linkBook(filepath, id) end
+                if filepath and not opts.defer_link then Settings.linkBook(filepath, id) end
                 return id, "sha256"
             end
         end

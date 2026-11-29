@@ -178,4 +178,58 @@ describe("nimbus_sync Android guard & progress collection", function()
         package.loaded["ffi/util"] = orig_fu
         package.loaded["device"] = orig_dev
     end)
+
+    it("runs Sync.runInBackground via cooperative coroutine on Android and yields across steps", function()
+        local orig_ui = package.loaded["ui/uimanager"]
+        local orig_dev = package.loaded["device"]
+        local timers = {}
+
+        package.loaded["device"] = { isAndroid = function() return true end }
+        package.loaded["ui/uimanager"] = {
+            scheduleIn = function(_, _, fn) table.insert(timers, fn) end,
+            unschedule = function() end,
+        }
+
+        local steps_ran = 0
+        local final_ok, final_res
+        Sync.runInBackground(function()
+            steps_ran = 1
+            coroutine.yield("io_wait")
+            steps_ran = 2
+            return { ok = true, count = 42 }
+        end, function(ok, res)
+            final_ok = ok
+            final_res = res
+        end, {
+            user_initiated = true,
+            task = "coro_test",
+        })
+
+        assert.are.equal(1, #timers)
+        timers[1]() -- first resume -> yields at io_wait
+        assert.are.equal(1, steps_ran)
+        assert.is_nil(final_ok)
+
+        assert.are.equal(2, #timers)
+        timers[2]() -- second resume -> finishes
+        assert.are.equal(2, steps_ran)
+        assert.is_true(final_ok)
+        assert.are.equal(42, final_res.count)
+
+        package.loaded["ui/uimanager"] = orig_ui
+        package.loaded["device"] = orig_dev
+    end)
+
+    it("Settings.linkBooksBatch persists multiple links in one batch", function()
+        Settings.clearBookLinksCache()
+        local ok = Settings.linkBooksBatch({
+            ["/tmp/a.epub"] = "id_a",
+            ["/tmp/b.epub"] = "id_b",
+        })
+        assert.is_true(ok)
+        Settings.clearBookLinksCache()
+        local links = Settings.loadBookLinks()
+        assert.are.equal("id_a", links.by_path["/tmp/a.epub"])
+        assert.are.equal("id_b", links.by_path["/tmp/b.epub"])
+    end)
 end)

@@ -124,7 +124,7 @@ function Dropbox.downloadString(remote_path, creds, cb)
     withToken(creds, function(ok, token_or_err)
         if not ok then return cb(false, token_or_err) end
         local norm = normalizePath(remote_path)
-        local _, code, _, _, body = Http.request({
+        local _, code, resp_headers, _, body = Http.request({
             url = CONTENT_API .. "/files/download",
             method = "POST",
             headers = {
@@ -132,9 +132,42 @@ function Dropbox.downloadString(remote_path, creds, cb)
                 ["Dropbox-API-Arg"] = Http.jsonEncode({ path = norm }),
             },
         })
-        if code == 200 then return cb(true, body) end
+        if code == 200 then
+            local meta_raw = resp_headers and (resp_headers["dropbox-api-result"] or resp_headers["Dropbox-API-Result"])
+            local meta = meta_raw and Http.jsonDecode(meta_raw)
+            local etag = meta and (meta.rev or meta.content_hash)
+            return cb(true, body, etag and { etag = etag } or nil)
+        end
         if code == 409 then return cb(false, "not_found") end
         cb(false, "Dropbox download failed (HTTP " .. tostring(code) .. ")")
+    end)
+end
+
+function Dropbox.downloadStringIfChanged(remote_path, known_etag, creds, cb)
+    if not known_etag or known_etag == "" then
+        return Dropbox.downloadString(remote_path, creds, cb)
+    end
+    withToken(creds, function(ok, token_or_err)
+        if not ok then return cb(false, token_or_err) end
+        local norm = normalizePath(remote_path)
+        local _, m_code, _, _, m_body = Http.request({
+            url = RPC_API .. "/files/get_metadata",
+            method = "POST",
+            headers = {
+                ["Authorization"] = "Bearer " .. token_or_err,
+                ["Content-Type"] = "application/json",
+            },
+            body = Http.jsonEncode({ path = norm }),
+        })
+        if m_code == 409 then return cb(false, "not_found") end
+        if m_code == 200 then
+            local m_data = Http.jsonDecode(m_body)
+            local etag = m_data and (m_data.rev or m_data.content_hash)
+            if etag and etag == known_etag then
+                return cb(true, nil, { not_modified = true, etag = etag })
+            end
+        end
+        Dropbox.downloadString(remote_path, creds, cb)
     end)
 end
 

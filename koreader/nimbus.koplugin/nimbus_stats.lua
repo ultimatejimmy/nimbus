@@ -79,6 +79,49 @@ function Stats.aggregateRows(rows, md5_to_book_id)
     return by_month
 end
 
+local function getMonthStartTs(target_month)
+    if type(target_month) ~= "string" then return nil end
+    local y, m = target_month:match("^(%d%d%d%d)%-(%d%d)$")
+    if not y or not m then return nil end
+    return os.time({
+        year = tonumber(y),
+        month = tonumber(m),
+        day = 1,
+        hour = 0,
+        min = 0,
+        sec = 0,
+    })
+end
+
+--- Returns a lightweight fingerprint string for the target month's stats, or nil if unavailable.
+function Stats.getMonthFingerprint(target_month)
+    if not ok_sq3 or not SQ3 then return nil end
+    local db_path = getStatsDbPath()
+    local f = io.open(db_path, "rb")
+    if not f then return nil end
+    f:close()
+
+    local ok_open, conn = pcall(SQ3.open, db_path, "ro")
+    if not ok_open or not conn then return nil end
+
+    local min_ts = getMonthStartTs(target_month)
+    local sql = min_ts
+        and "SELECT COUNT(*), COALESCE(MAX(start_time), 0), COALESCE(SUM(duration), 0) FROM page_stat_data WHERE start_time >= ?"
+        or "SELECT COUNT(*), COALESCE(MAX(start_time), 0), COALESCE(SUM(duration), 0) FROM page_stat_data"
+    local fp = nil
+    local ok_q, stmt = pcall(conn.prepare, conn, sql)
+    if ok_q and stmt then
+        if min_ts then stmt:bind(min_ts - SESSION_GAP_SEC) end
+        local row = stmt:step()
+        if row then
+            fp = tostring(target_month or "all") .. ":" .. tostring(row[1]) .. ":" .. tostring(row[2]) .. ":" .. tostring(row[3])
+        end
+        stmt:close()
+    end
+    conn:close()
+    return fp
+end
+
 --- Exports monthly sessions from KOReader's statistics.sqlite3.
 function Stats.exportMonthlySessions(md5_to_book_id, target_month)
     if not ok_sq3 or not SQ3 then return {} end
@@ -90,8 +133,15 @@ function Stats.exportMonthlySessions(md5_to_book_id, target_month)
     local ok_open, conn = pcall(SQ3.open, db_path, "ro")
     if not ok_open or not conn then return {} end
 
+    local min_ts = getMonthStartTs(target_month)
     local rows = {}
-    local sql = [[
+    local sql = min_ts and [[
+        SELECT b.md5, p.start_time, p.duration, p.page, p.total_pages
+        FROM page_stat_data p
+        JOIN book b ON b.id = p.id_book
+        WHERE p.start_time >= ?
+        ORDER BY b.md5 ASC, p.start_time ASC
+    ]] or [[
         SELECT b.md5, p.start_time, p.duration, p.page, p.total_pages
         FROM page_stat_data p
         JOIN book b ON b.id = p.id_book
@@ -99,6 +149,9 @@ function Stats.exportMonthlySessions(md5_to_book_id, target_month)
     ]]
     local ok_q, stmt = pcall(conn.prepare, conn, sql)
     if ok_q and stmt then
+        if min_ts then
+            stmt:bind(min_ts - SESSION_GAP_SEC)
+        end
         while true do
             local row = stmt:step()
             if not row then break end

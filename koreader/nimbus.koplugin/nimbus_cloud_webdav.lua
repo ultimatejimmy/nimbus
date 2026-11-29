@@ -8,6 +8,11 @@ local ok_mime, mime = pcall(require, "mime")
 local Http = require("nimbus_http")
 
 local WebDAV = {}
+local _known_dirs = {}
+
+function WebDAV.clearFolderCache()
+    _known_dirs = {}
+end
 
 local function base64Encode(str)
     if ok_mime and mime and mime.b64 then
@@ -53,26 +58,31 @@ end
 local function ensureDirSync(creds, remote_dir)
     local rel = tostring(remote_dir or ""):gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", ""):gsub("/+", "/")
     if rel == "" then return true end
+    local cache_prefix = tostring((creds and creds.url) or "") .. "|"
+    if _known_dirs[cache_prefix .. rel] then return true end
     local acc = ""
     for part in rel:gmatch("[^/]+") do
         acc = (acc == "") and part or (acc .. "/" .. part)
-        local url = buildUrl(creds, acc) .. "/"
-        local _, code = Http.request({
-            url = url,
-            method = "MKCOL",
-            headers = makeHeaders(creds),
-        })
-        -- 201 Created, 405 Method Not Allowed (already exists), 301/302/409
-        if code ~= 200 and code ~= 201 and code ~= 204 and code ~= 405 then
-            -- Verify if it exists via PROPFIND Depth 0
-            local _, pcode = Http.request({
+        if not _known_dirs[cache_prefix .. acc] then
+            local url = buildUrl(creds, acc) .. "/"
+            local _, code = Http.request({
                 url = url,
-                method = "PROPFIND",
-                headers = makeHeaders(creds, { ["Depth"] = "0" }),
+                method = "MKCOL",
+                headers = makeHeaders(creds),
             })
-            if pcode ~= 207 and pcode ~= 200 then
-                return false, "WebDAV MKCOL failed for '" .. acc .. "' (HTTP " .. tostring(code) .. ")"
+            -- 201 Created, 405 Method Not Allowed (already exists), 301/302/409
+            if code ~= 200 and code ~= 201 and code ~= 204 and code ~= 405 then
+                -- Verify if it exists via PROPFIND Depth 0
+                local _, pcode = Http.request({
+                    url = url,
+                    method = "PROPFIND",
+                    headers = makeHeaders(creds, { ["Depth"] = "0" }),
+                })
+                if pcode ~= 207 and pcode ~= 200 then
+                    return false, "WebDAV MKCOL failed for '" .. acc .. "' (HTTP " .. tostring(code) .. ")"
+                end
             end
+            _known_dirs[cache_prefix .. acc] = true
         end
     end
     return true
@@ -142,12 +152,36 @@ function WebDAV.uploadFile(remote_path, local_path, creds, cb, opts)
 end
 
 function WebDAV.downloadString(remote_path, creds, cb)
-    local _, code, _, _, body = Http.request({
+    local _, code, resp_headers, _, body = Http.request({
         url = buildUrl(creds, remote_path),
         method = "GET",
         headers = makeHeaders(creds),
     })
-    if code == 200 then return cb(true, body) end
+    if code == 200 then
+        local etag = resp_headers and (resp_headers["etag"] or resp_headers["ETag"] or resp_headers["last-modified"] or resp_headers["Last-Modified"])
+        return cb(true, body, etag and { etag = etag } or nil)
+    end
+    if code == 404 then return cb(false, "not_found") end
+    cb(false, "WebDAV GET failed (HTTP " .. tostring(code) .. ")")
+end
+
+function WebDAV.downloadStringIfChanged(remote_path, known_etag, creds, cb)
+    local extra = {}
+    if known_etag and known_etag ~= "" then
+        extra["If-None-Match"] = known_etag
+    end
+    local _, code, resp_headers, _, body = Http.request({
+        url = buildUrl(creds, remote_path),
+        method = "GET",
+        headers = makeHeaders(creds, extra),
+    })
+    if code == 304 then
+        return cb(true, nil, { not_modified = true, etag = known_etag })
+    end
+    if code == 200 then
+        local etag = resp_headers and (resp_headers["etag"] or resp_headers["ETag"] or resp_headers["last-modified"] or resp_headers["Last-Modified"])
+        return cb(true, body, etag and { etag = etag } or nil)
+    end
     if code == 404 then return cb(false, "not_found") end
     cb(false, "WebDAV GET failed (HTTP " .. tostring(code) .. ")")
 end
@@ -227,7 +261,20 @@ function WebDAV.deletePath(remote_path, creds, cb)
         method = "DELETE",
         headers = makeHeaders(creds),
     })
-    if code == 200 or code == 204 or code == 404 then return cb(true) end
+    if code == 200 or code == 204 or code == 404 then
+        local rel = tostring(remote_path or ""):gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", ""):gsub("/+", "/")
+        local cache_prefix = tostring((creds and creds.url) or "") .. "|"
+        if rel ~= "" then
+            _known_dirs[cache_prefix .. rel] = nil
+            local prefix = cache_prefix .. rel .. "/"
+            for k in pairs(_known_dirs) do
+                if k:sub(1, #prefix) == prefix then
+                    _known_dirs[k] = nil
+                end
+            end
+        end
+        return cb(true)
+    end
     cb(false, "WebDAV DELETE failed (HTTP " .. tostring(code) .. ")")
 end
 

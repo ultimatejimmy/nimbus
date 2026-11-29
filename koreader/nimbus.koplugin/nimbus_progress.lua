@@ -395,9 +395,6 @@ function NimbusProgress:_applyUpdates(force)
         if UIManager and UIManager.setDirty then
             pcall(function() UIManager:setDirty(self, "ui") end)
         end
-        if UIManager and UIManager.forceRePaint then
-            pcall(function() UIManager:forceRePaint() end)
-        end
         self.last_redraw_time_ms = self:getNowMs()
     end
 end

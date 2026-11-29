@@ -137,13 +137,13 @@ describe("nimbus_settings backup.koplugin auto-import", function()
         local cfg = Settings.load()
         assert.are.equal("backup:gdrive", cfg.provider)
         Sync.saveCachedCatalog({ books = { b1 = { id = "b1", title = "Test" } } }, {})
-        assert.is_not_nil(Settings.readLuaTable("tests/tmp/settings/nimbus/catalog_cache.lua"))
+        assert.is_not_nil(Settings.readJsonCache("tests/tmp/settings/nimbus/catalog_cache.json"))
 
         assert.is_true(Cloud.disconnectProvider("backup:gdrive"))
         assert.are.equal("none", Settings.load().provider)
         assert.is_true(Settings.load().provider_user_selected)
         assert.is_false(Cloud.isConfigured())
-        assert.is_nil(Settings.readLuaTable("tests/tmp/settings/nimbus/catalog_cache.lua"))
+        assert.is_nil(Settings.readJsonCache("tests/tmp/settings/nimbus/catalog_cache.json"))
 
         -- Reloading settings must stay disconnected and backup tokens must remain intact
         Settings.clearCache()

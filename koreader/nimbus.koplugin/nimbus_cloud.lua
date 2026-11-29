@@ -64,6 +64,8 @@ function Cloud.getProviderShortLabel(provider)
     return base_label
 end
 
+local _creds_cache = nil
+
 function Cloud.loadCredentials(provider)
     local base, is_backup = Cloud.parseProvider(provider)
     if is_backup then
@@ -78,9 +80,11 @@ function Cloud.loadCredentials(provider)
         end
         return { token_slot = provider }
     end
-    local path = Settings.getNimbusDir() .. "/creds.lua"
-    local all = Settings.readLuaTable(path) or {}
-    local c = all[provider] or {}
+    if not _creds_cache then
+        local path = Settings.getNimbusDir() .. "/creds.lua"
+        _creds_cache = Settings.readLuaTable(path) or {}
+    end
+    local c = _creds_cache[provider] or {}
     if base and base ~= Constants.CLOUD_PROVIDERS.WEBDAV then
         local out = {}
         for k, v in pairs(c) do out[k] = v end
@@ -92,15 +96,17 @@ end
 
 function Cloud.saveCredentials(provider, creds)
     local path = Settings.getNimbusDir() .. "/creds.lua"
-    local all = Settings.readLuaTable(path) or {}
+    local all = _creds_cache or Settings.readLuaTable(path) or {}
     all[provider] = creds or {}
+    _creds_cache = all
     return Settings.writeLuaTable(path, all)
 end
 
 function Cloud.clearCredentials(provider)
     local path = Settings.getNimbusDir() .. "/creds.lua"
-    local all = Settings.readLuaTable(path) or {}
+    local all = _creds_cache or Settings.readLuaTable(path) or {}
     all[provider] = nil
+    _creds_cache = all
     Settings.writeLuaTable(path, all)
     OAuth.clearTokens(provider)
     local d = Cloud.getDriver(provider)
@@ -232,6 +238,17 @@ function Cloud.downloadString(rel_path, cb)
     local driver, creds, err = getActive()
     if not driver then return cb(false, err) end
     driver.downloadString(Cloud.withRoot(rel_path), creds, cb)
+end
+
+function Cloud.downloadStringIfChanged(rel_path, known_etag, cb)
+    local driver, creds, err = getActive()
+    if not driver then return cb(false, err) end
+    local full_path = Cloud.withRoot(rel_path)
+    if type(driver.downloadStringIfChanged) == "function" then
+        driver.downloadStringIfChanged(full_path, known_etag, creds, cb)
+    else
+        driver.downloadString(full_path, creds, cb)
+    end
 end
 
 function Cloud.downloadFile(rel_path, local_dest_path, cb, opts)

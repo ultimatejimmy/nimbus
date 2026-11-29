@@ -105,4 +105,38 @@ describe("CloudFS drivers (mocked HTTP)", function()
         assert.is_false(entries[2].is_dir)
         assert.are.equal(42, entries[2].size)
     end)
+
+    it("GDrive downloadStringIfChanged returns not_modified when etag matches", function()
+        Http.request = function(req)
+            table.insert(calls, req)
+            if req.url:find("files?", 1, true) then
+                return 1, 200, {}, "200 OK", json.encode({
+                    files = { { id = "f1", name = "catalog.json", modifiedTime = "2026-11-28T00:00:00Z", md5Checksum = "abc123" } },
+                })
+            end
+            return 1, 500, {}, "500", ""
+        end
+        local ok_dl, body, meta
+        GDrive.downloadStringIfChanged("Nimbus/_sync/catalog.json", "2026-11-28T00:00:00Z:abc123", {}, function(ok, res, m)
+            ok_dl = ok; body = res; meta = m
+        end)
+        assert.is_true(ok_dl)
+        assert.is_nil(body)
+        assert.is_true(meta.not_modified)
+    end)
+
+    it("OneDrive ensurePath caches confirmed directories across calls", function()
+        OneDrive.clearFolderCache()
+        Http.request = function(req)
+            table.insert(calls, req)
+            return 1, 200, {}, "200 OK", "{}"
+        end
+        local ok1, ok2
+        OneDrive.ensurePath("Nimbus/_sync", {}, function(ok) ok1 = ok end)
+        local first_calls = #calls
+        OneDrive.ensurePath("Nimbus/_sync", {}, function(ok) ok2 = ok end)
+        assert.is_true(ok1)
+        assert.is_true(ok2)
+        assert.are.equal(first_calls, #calls)
+    end)
 end)

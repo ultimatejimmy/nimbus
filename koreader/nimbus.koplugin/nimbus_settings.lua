@@ -92,14 +92,68 @@ function Settings.readLuaTable(path)
     return nil
 end
 
-function Settings.writeLuaTable(path, tbl)
+function Settings.writeAtomicFile(path, content)
     local dir = path:match("^(.*)/[^/]+$")
     if dir then ensureDir(dir) end
-    local f = io.open(path, "wb")
+    local tmp = path .. ".tmp"
+    local f = io.open(tmp, "wb")
     if not f then return false end
-    f:write(serializeLua(tbl))
+    f:write(content)
     f:close()
-    return true
+    os.remove(path)
+    if os.rename(tmp, path) then
+        return true
+    end
+    os.remove(tmp)
+    return false
+end
+
+function Settings.writeLuaTable(path, tbl)
+    return Settings.writeAtomicFile(path, serializeLua(tbl))
+end
+
+local function getJsonCodec()
+    local ok_j, j = pcall(require, "json")
+    if ok_j and j and j.encode and j.decode then return j end
+    local ok_dk, dk = pcall(require, "dkjson")
+    if ok_dk and dk and dk.encode and dk.decode then return dk end
+    return nil
+end
+
+function Settings.readJsonCache(path, legacy_lua_path)
+    local codec = getJsonCodec()
+    if codec then
+        local f = io.open(path, "rb")
+        if f then
+            local raw = f:read("*a")
+            f:close()
+            if raw and raw ~= "" then
+                local ok, data = pcall(codec.decode, raw)
+                if ok and type(data) == "table" then
+                    return data
+                end
+            end
+        end
+    end
+    if legacy_lua_path then
+        local legacy = Settings.readLuaTable(legacy_lua_path)
+        if type(legacy) == "table" then
+            if codec then
+                Settings.writeJsonCache(path, legacy)
+                pcall(os.remove, legacy_lua_path)
+            end
+            return legacy
+        end
+    end
+    return nil
+end
+
+function Settings.writeJsonCache(path, tbl)
+    local codec = getJsonCodec()
+    if not codec or type(tbl) ~= "table" then return false end
+    local ok, encoded = pcall(codec.encode, tbl)
+    if not ok or type(encoded) ~= "string" then return false end
+    return Settings.writeAtomicFile(path, encoded)
 end
 
 local function sanitizeDeviceModel(model)
@@ -152,9 +206,14 @@ Settings.DEFAULTS = {
 }
 
 local _settings_cache = nil
+local _backup_accounts_cache = nil
+local _book_links_cache = nil
 
 --- Detects whether backup.koplugin has saved credentials, OAuth tokens, or active cloud_provider.
 function Settings.detectBackupPluginAccounts()
+    if _backup_accounts_cache then
+        return _backup_accounts_cache.available, _backup_accounts_cache.creds, _backup_accounts_cache.tokens, _backup_accounts_cache.provider
+    end
     local data_dir = getDataDir()
     local backup_cfg = Settings.readLuaTable(data_dir .. "/settings/backup.lua") or {}
     local creds = Settings.readLuaTable(data_dir .. "/settings/backup_cloud_creds.lua") or {}
@@ -171,6 +230,12 @@ function Settings.detectBackupPluginAccounts()
     if type(creds.webdav) == "table" and creds.webdav.url and creds.webdav.url ~= "" then
         table.insert(available, "webdav")
     end
+    _backup_accounts_cache = {
+        available = available,
+        creds = creds,
+        tokens = tokens,
+        provider = backup_cfg.cloud_provider,
+    }
     return available, creds, tokens, backup_cfg.cloud_provider
 end
 
@@ -381,24 +446,51 @@ end
 
 function Settings.clearCache()
     _settings_cache = nil
+    _backup_accounts_cache = nil
+    _book_links_cache = nil
 end
 
---- Local book_links map: { [filepath] = book_id, by_book_id = { [book_id] = filepath } }
+function Settings.clearBookLinksCache()
+    _book_links_cache = nil
+end
+
+--- Local book_links map: { by_path = { [filepath] = book_id }, by_id = { [book_id] = filepath } }
 function Settings.loadBookLinks()
+    if _book_links_cache then return _book_links_cache end
     local path = Settings.getNimbusDir() .. "/book_links.lua"
     local tbl = Settings.readLuaTable(path) or {}
     tbl.by_path = tbl.by_path or {}
     tbl.by_id = tbl.by_id or {}
-    return tbl
+    _book_links_cache = tbl
+    return _book_links_cache
 end
 
 function Settings.saveBookLinks(links)
+    _book_links_cache = links
     return Settings.writeLuaTable(Settings.getNimbusDir() .. "/book_links.lua", links)
+end
+
+function Settings.linkBooksBatch(path_to_id_map)
+    if type(path_to_id_map) ~= "table" or next(path_to_id_map) == nil then return true end
+    local links = Settings.loadBookLinks()
+    local changed = false
+    for filepath, book_id in pairs(path_to_id_map) do
+        if filepath and book_id and (links.by_path[filepath] ~= book_id or links.by_id[book_id] ~= filepath) then
+            links.by_path[filepath] = book_id
+            links.by_id[book_id] = filepath
+            changed = true
+        end
+    end
+    if not changed then return true end
+    return Settings.saveBookLinks(links)
 end
 
 function Settings.linkBook(filepath, book_id)
     if not filepath or not book_id then return false end
     local links = Settings.loadBookLinks()
+    if links.by_path[filepath] == book_id and links.by_id[book_id] == filepath then
+        return true
+    end
     links.by_path[filepath] = book_id
     links.by_id[book_id] = filepath
     return Settings.saveBookLinks(links)

@@ -523,26 +523,39 @@ local function pumpFallbackQueue(expected_gen)
     if not job then return end
     _fetch_running = true
     local ok_ui, UIManager = pcall(require, "ui/uimanager")
-    local ok_call, err = pcall(Covers.fetchCover, job.entry, function(path)
+    local ok_sync, Sync = pcall(require, "nimbus_sync")
+    local function finishJob(path)
         _fetch_running = false
         if expected_gen == _fetch_gen and job.cb then
             pcall(job.cb, path)
         end
         if expected_gen == _fetch_gen and #_fetch_queue > 0 then
             if ok_ui and UIManager and UIManager.scheduleIn then
-                UIManager:scheduleIn(0.2, function() pumpFallbackQueue(expected_gen) end)
+                UIManager:scheduleIn(0.08, function() pumpFallbackQueue(expected_gen) end)
             else
                 pumpFallbackQueue(expected_gen)
             end
         end
-    end, job.open_doc)
+    end
+
+    if ok_ui and UIManager and UIManager.scheduleIn and ok_sync and Sync and Sync._runCoroutineTask then
+        Sync._runCoroutineTask(UIManager, function()
+            local res_path = nil
+            Covers.fetchCover(job.entry, function(path)
+                res_path = path
+            end, job.open_doc)
+            return res_path
+        end, function()
+            return expected_gen ~= _fetch_gen
+        end, function(_ok, res_path)
+            finishJob(res_path)
+        end)
+        return
+    end
+
+    local ok_call = pcall(Covers.fetchCover, job.entry, finishJob, job.open_doc)
     if not ok_call then
-        _fetch_running = false
-        if expected_gen == _fetch_gen and #_fetch_queue > 0 then
-            if ok_ui and UIManager and UIManager.scheduleIn then
-                UIManager:scheduleIn(0.2, function() pumpFallbackQueue(expected_gen) end)
-            end
-        end
+        finishJob(nil)
     end
 end
 

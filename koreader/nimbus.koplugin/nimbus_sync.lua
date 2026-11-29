@@ -59,30 +59,51 @@ function Sync.saveLocalState(st)
     return Settings.writeLuaTable(getLocalStatePath(), st)
 end
 
-local function getCatalogCachePath()
-    return Settings.getNimbusDir() .. "/catalog_cache.lua"
+local function getCatalogCachePaths()
+    local dir = Settings.getNimbusDir()
+    return dir .. "/catalog_cache.json", dir .. "/catalog_cache.lua"
+end
+
+function Sync.loadCachedCatalogMeta()
+    local json_p, lua_p = getCatalogCachePaths()
+    local cached = Settings.readJsonCache(json_p, lua_p)
+    if type(cached) == "table" and type(cached.catalog) == "table" then
+        return cached
+    end
+    return {
+        saved_at = 0,
+        catalog = { books = {} },
+        merged_progress = {},
+    }
 end
 
 function Sync.loadCachedCatalog()
-    local cached = Settings.readLuaTable(getCatalogCachePath())
-    if type(cached) == "table" and type(cached.catalog) == "table" then
-        return cached.catalog, cached.merged_progress or {}, cached.saved_at
-    end
-    return { books = {} }, {}, 0
+    local cached = Sync.loadCachedCatalogMeta()
+    return cached.catalog, cached.merged_progress or {}, cached.saved_at or 0
 end
 
-function Sync.saveCachedCatalog(catalog, merged_progress)
+function Sync.saveCachedCatalog(catalog, merged_progress, meta_updates)
     if type(catalog) ~= "table" then return false end
-    return Settings.writeLuaTable(getCatalogCachePath(), {
+    local prev = Sync.loadCachedCatalogMeta()
+    local payload = {
         saved_at = os.time(),
         catalog = catalog,
-        merged_progress = merged_progress or {},
-    })
+        merged_progress = merged_progress or prev.merged_progress or {},
+        catalog_etag = (meta_updates and meta_updates.catalog_etag ~= nil) and meta_updates.catalog_etag or prev.catalog_etag,
+        device_shard_etags = (meta_updates and meta_updates.device_shard_etags) or prev.device_shard_etags or {},
+        shard_cache = (meta_updates and meta_updates.shard_cache) or prev.shard_cache or {},
+        last_uploaded_progress_sig = (meta_updates and meta_updates.last_uploaded_progress_sig) or prev.last_uploaded_progress_sig,
+        last_stats_sig = (meta_updates and meta_updates.last_stats_sig) or prev.last_stats_sig,
+    }
+    local json_p = getCatalogCachePaths()
+    return Settings.writeJsonCache(json_p, payload)
 end
 
 function Sync.clearCachedCatalog()
     Sync._last_bg_sync_ts = nil
-    pcall(os.remove, getCatalogCachePath())
+    local json_p, lua_p = getCatalogCachePaths()
+    pcall(os.remove, json_p)
+    pcall(os.remove, lua_p)
 end
 
 local function getParsedEntryMeta(entry)
@@ -358,10 +379,14 @@ function Sync.deduplicateCatalog(catalog)
     if removed > 0 then
         local ok_l, links = pcall(Settings.loadBookLinks)
         if ok_l and type(links) == "table" and type(links.by_path) == "table" then
+            local batch = {}
             for path, lid in pairs(links.by_path) do
                 if id_remap[lid] then
-                    pcall(Settings.linkBook, path, id_remap[lid])
+                    batch[path] = id_remap[lid]
                 end
+            end
+            if next(batch) ~= nil then
+                pcall(Settings.linkBooksBatch, batch)
             end
         end
     end
@@ -416,7 +441,11 @@ function Sync.cleanupCloudBookFolders(catalog)
 end
 
 function Sync.loadCatalog(cb, opts)
-    Cloud.downloadString("_sync/catalog.json", function(ok, body_or_err)
+    opts = opts or {}
+    local cached_meta = Sync.loadCachedCatalogMeta()
+    local known_etag = (opts.use_cache_if_unchanged ~= false) and cached_meta.catalog_etag or nil
+
+    local function onResult(ok, body_or_err, dl_meta)
         if not ok then
             if body_or_err == "not_found" then
                 local empty_cat = {
@@ -425,11 +454,14 @@ function Sync.loadCatalog(cb, opts)
                     updated_by = Settings.load().device_id,
                     books = {},
                 }
-                Sync.saveCachedCatalog(empty_cat, nil)
+                Sync.saveCachedCatalog(empty_cat, nil, { catalog_etag = false })
                 return cb(true, empty_cat)
             end
             Logger.warn("Failed to download catalog.json: " .. tostring(body_or_err))
             return cb(false, body_or_err)
+        end
+        if type(dl_meta) == "table" and dl_meta.not_modified and type(cached_meta.catalog) == "table" then
+            return cb(true, cached_meta.catalog, { not_modified = true })
         end
         local data = Http.jsonDecode(body_or_err)
         if not data or type(data.books) ~= "table" then
@@ -439,7 +471,7 @@ function Sync.loadCatalog(cb, opts)
         local removed, dup_folders, repaired = Sync.deduplicateCatalog(data)
         if removed > 0 or (repaired and repaired > 0) then
             Logger.info(string.format("Deduplicated %d duplicate(s), repaired %d metadata entry(ies)", removed, repaired or 0))
-            if not (opts and opts.skip_dedup_save) then
+            if not opts.skip_dedup_save and opts.allow_dedup_save ~= false then
                 Sync.saveCatalog(data, function() end)
                 if Cloud.deletePath then
                     for _, folder in ipairs(dup_folders) do
@@ -448,10 +480,16 @@ function Sync.loadCatalog(cb, opts)
                 end
             end
         end
-        local _, prev_prog = Sync.loadCachedCatalog()
-        Sync.saveCachedCatalog(data, prev_prog)
-        cb(true, data)
-    end)
+        local new_etag = (type(dl_meta) == "table" and dl_meta.etag) or false
+        Sync.saveCachedCatalog(data, cached_meta.merged_progress, { catalog_etag = new_etag })
+        cb(true, data, { removed = removed })
+    end
+
+    if known_etag and known_etag ~= "" and Cloud.downloadStringIfChanged then
+        Cloud.downloadStringIfChanged("_sync/catalog.json", known_etag, onResult)
+    else
+        Cloud.downloadString("_sync/catalog.json", onResult)
+    end
 end
 
 function Sync.saveCatalog(catalog, cb)
@@ -477,34 +515,86 @@ end
 function Sync.fetchAllDeviceShards(shard_filename, cb)
     Sync.listDevices(function(ok, devices)
         if not ok then return cb(false, devices) end
+        local cfg = Settings.load()
+        local own_dev = cfg.device_id
+        local cached_meta = Sync.loadCachedCatalogMeta()
+        local etags = cached_meta.device_shard_etags or {}
+        local shard_cache = cached_meta.shard_cache or {}
+        local local_st = Sync.loadLocalState()
+        local use_etags = (shard_filename == "progress.json")
         local shards = {}
+        local etags_dirty = false
+
         for _, dev_id in ipairs(devices) do
-            Cloud.downloadString("_sync/devices/" .. dev_id .. "/" .. shard_filename, function(ok_dl, body)
-                if ok_dl and body then
-                    local decoded = Http.jsonDecode(body)
-                    if type(decoded) == "table" then
-                        decoded.device_id = decoded.device_id or dev_id
-                        table.insert(shards, decoded)
+            if shard_filename == "progress.json" and dev_id == own_dev and type(local_st.progress) == "table" and next(local_st.progress) ~= nil then
+                table.insert(shards, {
+                    device_id = own_dev,
+                    books = local_st.progress,
+                })
+            else
+                local known_etag = use_etags and etags[dev_id] or nil
+                local rel = "_sync/devices/" .. dev_id .. "/" .. shard_filename
+                local function handleShard(ok_dl, body, dl_meta)
+                    if not ok_dl then return end
+                    if type(dl_meta) == "table" and dl_meta.not_modified and type(shard_cache[dev_id]) == "table" then
+                        table.insert(shards, shard_cache[dev_id])
+                        return
+                    end
+                    if body then
+                        local decoded = Http.jsonDecode(body)
+                        if type(decoded) == "table" then
+                            decoded.device_id = decoded.device_id or dev_id
+                            table.insert(shards, decoded)
+                            if use_etags and type(dl_meta) == "table" and dl_meta.etag then
+                                etags[dev_id] = dl_meta.etag
+                                shard_cache[dev_id] = decoded
+                                etags_dirty = true
+                            end
+                        end
                     end
                 end
-            end)
+                if known_etag and known_etag ~= "" and Cloud.downloadStringIfChanged then
+                    Cloud.downloadStringIfChanged(rel, known_etag, handleShard)
+                else
+                    Cloud.downloadString(rel, handleShard)
+                end
+            end
+        end
+        if etags_dirty then
+            Sync.saveCachedCatalog(cached_meta.catalog, cached_meta.merged_progress, {
+                device_shard_etags = etags,
+                shard_cache = shard_cache,
+            })
         end
         cb(true, shards)
     end)
 end
 
-function Sync.uploadDeviceProgress(progress_books, cb)
+function Sync.uploadDeviceProgress(progress_books, cb, opts)
+    opts = opts or {}
     local cfg = Settings.load()
+    local books_tbl = progress_books or {}
+    local sig = Hash.sha256String(Http.jsonEncode(books_tbl))
+    local cached_meta = Sync.loadCachedCatalogMeta()
+    if not opts.force and sig and cached_meta.last_uploaded_progress_sig == sig then
+        if cb then cb(true) end
+        return
+    end
     local payload = {
         version = Constants.SCHEMA_VERSION,
         device_id = cfg.device_id,
         updated_at = os.date("!%Y-%m-%dT%H:%M:%SZ"),
-        books = progress_books or {},
+        books = books_tbl,
     }
+    local encoded = Http.jsonEncode(payload)
     local rel = "_sync/devices/" .. cfg.device_id .. "/progress.json"
-    Cloud.uploadString(rel, Http.jsonEncode(payload), "application/json", function(ok, err)
-        if not ok then
-            Sync.enqueue({ type = "upload_json", rel_path = rel, body = Http.jsonEncode(payload) })
+    Cloud.uploadString(rel, encoded, "application/json", function(ok, err)
+        if ok and sig then
+            Sync.saveCachedCatalog(cached_meta.catalog, cached_meta.merged_progress, {
+                last_uploaded_progress_sig = sig,
+            })
+        elseif not ok then
+            Sync.enqueue({ type = "upload_json", rel_path = rel, body = encoded })
         end
         if cb then cb(ok, err) end
     end)
@@ -818,13 +908,19 @@ function Sync.syncStats(cb, preloaded_catalog)
         return
     end
     local function doSync(catalog)
+        local month = os.date("!%Y-%m")
+        local fp = Stats.getMonthFingerprint and Stats.getMonthFingerprint(month) or nil
+        local cached_meta = Sync.loadCachedCatalogMeta()
+        if fp and cached_meta.last_stats_sig == fp then
+            if cb then cb(true, 0) end
+            return
+        end
         local md5_to_id = {}
         for id, entry in pairs(catalog.books or {}) do
             if not entry.deleted and entry.hashes and entry.hashes.partial_md5 then
                 md5_to_id[entry.hashes.partial_md5] = id
             end
         end
-        local month = os.date("!%Y-%m")
         local exported = Stats.exportMonthlySessions(md5_to_id, month)
         local sessions = exported[month] or {}
         local payload = {
@@ -835,6 +931,11 @@ function Sync.syncStats(cb, preloaded_catalog)
         }
         local rel = "_sync/devices/" .. cfg.device_id .. "/sessions/" .. month .. ".json"
         Cloud.uploadString(rel, Http.jsonEncode(payload), "application/json", function(ok_up, err)
+            if ok_up and fp then
+                Sync.saveCachedCatalog(cached_meta.catalog, cached_meta.merged_progress, {
+                    last_stats_sig = fp,
+                })
+            end
             if cb then cb(ok_up, ok_up and #sessions or err) end
         end)
     end
@@ -953,12 +1054,14 @@ function Sync.reuploadFixedCovers(catalog, device_books, on_progress, is_cancele
         return 0, false
     end
 
+    local st = Sync.loadLocalState()
+    st.cover_reupload_checked = st.cover_reupload_checked or {}
     local targets = {}
     for _, b in ipairs(device_books or {}) do
         if b.cloud_id and b.local_path and catalog.books[b.cloud_id] and not catalog.books[b.cloud_id].deleted then
             local entry = catalog.books[b.cloud_id]
             local is_v2 = type(entry.cover_etag) == "string" and entry.cover_etag:sub(1, 3) == "v2_"
-            if entry.folder and entry.folder ~= "" and not is_v2 then
+            if entry.folder and entry.folder ~= "" and not is_v2 and not st.cover_reupload_checked[b.cloud_id] then
                 table.insert(targets, { book = b, entry = entry })
             end
         end
@@ -998,8 +1101,10 @@ function Sync.reuploadFixedCovers(catalog, device_books, on_progress, is_cancele
             end
         else
             t.entry.cover_etag = nil
+            st.cover_reupload_checked[t.book.cloud_id] = true
         end
     end
+    Sync.saveLocalState(st)
     if catalog_changed then
         Sync.saveCatalog(catalog, function() end)
     end
@@ -1022,6 +1127,51 @@ function Sync.findNewCloudBooks(prev_cat, new_cat)
     return added
 end
 
+local _coro_last_resume_ts = {}
+
+--- Yields back to UIManager when running inside a Sync background coroutine and slice budget is exceeded.
+function Sync.yieldIfNeeded(budget_sec)
+    local co = coroutine.running()
+    if not co then return end
+    local last = _coro_last_resume_ts[co]
+    if not last then return end
+    local now = os.clock()
+    if (now - last) >= (budget_sec or 0.016) then
+        coroutine.yield("cpu_slice")
+    end
+end
+
+--- Pumps a worker function inside a cooperative Lua coroutine via UIManager:scheduleIn.
+function Sync._runCoroutineTask(UIManager, worker_fn, is_canceled, on_done)
+    local co = coroutine.create(function()
+        Http.beginSession()
+        local ok_w, r1, r2 = xpcall(worker_fn, debug.traceback)
+        Http.endSession()
+        return ok_w, r1, r2
+    end)
+    local function step()
+        if is_canceled and is_canceled() then
+            _coro_last_resume_ts[co] = nil
+            return
+        end
+        _coro_last_resume_ts[co] = os.clock()
+        local ok_res, v1, v2, v3 = coroutine.resume(co)
+        if not ok_res then
+            _coro_last_resume_ts[co] = nil
+            on_done(false, tostring(v1))
+            return
+        end
+        if coroutine.status(co) == "dead" then
+            _coro_last_resume_ts[co] = nil
+            on_done(v1 == true, v2, v3)
+            return
+        end
+        local delay = (v1 == "cpu_slice") and 0.005 or 0.015
+        UIManager:scheduleIn(delay, step)
+    end
+    UIManager:scheduleIn(0.01, step)
+end
+
 --- Non-blocking background cloud catalog + progress sync.
 -- Uses ffi/util.runInSubProcess on desktop/e-ink, or UIManager:scheduleIn on Android (fork-unsafe).
 function Sync.startBackgroundCatalogSync(on_complete, force)
@@ -1029,7 +1179,7 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
         return false
     end
     local now = os.time()
-    if not force and Sync._last_bg_sync_ts and (now - Sync._last_bg_sync_ts) < 30 then
+    if not force and Sync._last_bg_sync_ts and (now - Sync._last_bg_sync_ts) < 120 then
         return false
     end
 
@@ -1064,7 +1214,7 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
             and Scanner.getCachedLocalBooks(cat_or_err) or {}
         merged = Sync.collectAndUploadLocalProgress(cat_or_err, local_books, merged)
 
-        local dl_count = 0
+        local queued_downloads = {}
         local cfg = Settings.load()
         if cfg.auto_download_new_books ~= false and prev_saved_at and prev_saved_at > 0 then
             local added = Sync.findNewCloudBooks(prev_cat, cat_or_err)
@@ -1080,42 +1230,42 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
                         local_by_ta[lbase .. "\0" .. la] = lb.local_path
                     end
                 end
+                local pending_links = {}
                 for _, entry in ipairs(added) do
                     if entry.folder and entry.filename and not links.by_id[entry.id] then
                         local _, ebase = canonicalTitleKeys(entry.title, entry)
                         local ea = canonicalAuthorKey(entry)
                         local matched_local = (ebase ~= "" and ea ~= "") and local_by_ta[ebase .. "\0" .. ea] or nil
                         if matched_local then
-                            Settings.linkBook(matched_local, entry.id)
+                            pending_links[matched_local] = entry.id
                         else
                             local rel = tostring(entry.relative_dir or ""):gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", "")
                             local target_dir = (rel ~= "") and (base_dir .. "/" .. rel) or base_dir
-                            if ok_util and util and util.makePath then
-                                util.makePath(target_dir)
-                            end
                             local dest = target_dir .. "/" .. entry.filename
                             local existing = io.open(dest, "rb")
                             if existing then
                                 existing:close()
-                                Settings.linkBook(dest, entry.id)
+                                pending_links[dest] = entry.id
                             else
-                                local ok_dl = false
-                                Cloud.downloadFile(entry.folder .. "/" .. entry.filename, dest, function(ok)
-                                    ok_dl = ok
-                                end)
-                                if ok_dl then
-                                    Settings.linkBook(dest, entry.id)
-                                    dl_count = dl_count + 1
-                                end
+                                table.insert(queued_downloads, {
+                                    id = entry.id,
+                                    folder = entry.folder,
+                                    filename = entry.filename,
+                                    target_dir = target_dir,
+                                    dest = dest,
+                                })
                             end
                         end
                     end
+                end
+                if next(pending_links) ~= nil then
+                    Settings.linkBooksBatch(pending_links)
                 end
             end
         end
 
         Sync.saveCachedCatalog(cat_or_err, merged)
-        return true, dl_count
+        return true, queued_downloads
     end
 
     Sync._last_bg_sync_ts = now
@@ -1183,12 +1333,9 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
 
             if not use_subprocess then
                 Sync._bg_running = true
-                UIManager:scheduleIn(0.05, function()
-                    if canceled or completed then
-                        finishSlot()
-                        return
-                    end
-                    local ok_run, ok_res, dl_or_err = xpcall(runCatalogSyncBody, debug.traceback)
+                Sync._runCoroutineTask(UIManager, runCatalogSyncBody, function()
+                    return canceled or completed
+                end, function(ok_run, ok_res, dl_or_err)
                     if not ok_run then
                         Logger.err("Background catalog sync error: " .. tostring(ok_res))
                         finishComplete(false, tostring(ok_res))
@@ -1205,7 +1352,8 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
                     Logger.err("Background catalog sync error: " .. tostring(ok_res))
                     if child_write_fd then ffiUtil.writeToFD(child_write_fd, "ERR:" .. tostring(ok_res), true) end
                 elseif ok_res then
-                    if child_write_fd then ffiUtil.writeToFD(child_write_fd, "OK:" .. tostring(dl_or_err or 0), true) end
+                    local dl_json = (type(dl_or_err) == "table" and #dl_or_err > 0) and Http.jsonEncode(dl_or_err) or "0"
+                    if child_write_fd then ffiUtil.writeToFD(child_write_fd, "OK:" .. dl_json, true) end
                 else
                     if child_write_fd then ffiUtil.writeToFD(child_write_fd, "ERR:" .. tostring(dl_or_err), true) end
                 end
@@ -1242,8 +1390,16 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
                         if ok_r and type(raw) == "string" then msg = raw end
                     end
                     local ok_res = msg:sub(1, 3) == "OK:"
-                    local dl_n = ok_res and (tonumber(msg:sub(4)) or 0) or 0
-                    finishComplete(ok_res, ok_res and dl_n or msg)
+                    local payload_str = ok_res and msg:sub(4) or msg
+                    local val = payload_str
+                    if ok_res then
+                        if payload_str:sub(1, 1) == "[" then
+                            val = Http.jsonDecode(payload_str) or {}
+                        else
+                            val = tonumber(payload_str) or 0
+                        end
+                    end
+                    finishComplete(ok_res, val)
                     return
                 end
                 UIManager:scheduleIn(0.4, poll)
@@ -1252,6 +1408,99 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
         end,
     })
     return true
+end
+
+function Sync.startBackgroundAutoDownloads(entries, on_complete)
+    if type(entries) ~= "table" or #entries == 0 or not Cloud.isConfigured() then
+        if on_complete then on_complete(true, 0) end
+        return false
+    end
+    return Sync.runInBackground(function()
+        local dl_count = 0
+        local pending_links = {}
+        for _, spec in ipairs(entries) do
+            if spec.target_dir and ok_util and util and util.makePath then
+                util.makePath(spec.target_dir)
+            end
+            local ok_dl = false
+            Cloud.downloadFile(spec.folder .. "/" .. spec.filename, spec.dest, function(ok)
+                ok_dl = ok
+            end)
+            if ok_dl then
+                pending_links[spec.dest] = spec.id
+                dl_count = dl_count + 1
+            end
+            Sync.yieldIfNeeded()
+        end
+        if next(pending_links) ~= nil then
+            Settings.linkBooksBatch(pending_links)
+        end
+        return dl_count
+    end, on_complete, {
+        priority = "idle_bg",
+        task = "auto_download_new_books",
+        dedupe_key = "nimbus:auto_download_new_books",
+        lease_s = 180,
+    })
+end
+
+function Sync.deleteCloudBooksBatch(items, on_complete)
+    if type(items) ~= "table" or #items == 0 or not Cloud.isConfigured() then
+        if on_complete then on_complete(true, 0) end
+        return false
+    end
+    return Sync.runInBackground(function()
+        local ok_cat, cat_or_err = false, nil
+        Sync.loadCatalog(function(ok, res)
+            ok_cat = ok
+            cat_or_err = res
+        end, { use_cache_if_unchanged = false, skip_dedup_save = true })
+        if not ok_cat or type(cat_or_err) ~= "table" then
+            return { ok = false, err = tostring(cat_or_err or "Failed to load catalog") }
+        end
+        cat_or_err.books = cat_or_err.books or {}
+        local now_iso = os.date("!%Y-%m-%dT%H:%M:%SZ")
+        local folders_to_del = {}
+        local deleted_ids = {}
+        for _, item in ipairs(items) do
+            local target_id = item.cloud_id or item.id
+            if target_id and target_id ~= "" then
+                local entry = cat_or_err.books[target_id]
+                local folder = (entry and entry.folder) or item.folder
+                if entry then
+                    entry.deleted = true
+                    entry.updated_at = now_iso
+                end
+                if folder and folder ~= "" then
+                    table.insert(folders_to_del, folder)
+                end
+                table.insert(deleted_ids, { id = target_id, path = item.local_path })
+            end
+        end
+        local ok_save, save_err = false, nil
+        Sync.saveCatalog(cat_or_err, function(ok_s, err_s)
+            ok_save = ok_s
+            save_err = err_s
+        end)
+        if not ok_save then
+            return { ok = false, err = tostring(save_err or "Failed to save catalog") }
+        end
+        for _, folder in ipairs(folders_to_del) do
+            pcall(Cloud.deletePath, folder, function() end)
+            Sync.yieldIfNeeded()
+        end
+        for _, d in ipairs(deleted_ids) do
+            Settings.unlinkBook(d.id, d.path)
+        end
+        local _, prev_prog = Sync.loadCachedCatalog()
+        Sync.saveCachedCatalog(cat_or_err, prev_prog, { catalog_etag = false })
+        return { ok = true, count = #deleted_ids, catalog = cat_or_err }
+    end, on_complete, {
+        user_initiated = true,
+        priority = "foreground",
+        task = "delete_cloud_books",
+        lease_s = 120,
+    })
 end
 
 local _bg_seq = 0
@@ -1418,17 +1667,16 @@ function Sync.runInBackground(worker_fn, on_complete, opts)
             end
 
             if not use_subprocess then
-                UIManager:scheduleIn(0.05, function()
-                    if canceled or completed then
-                        finish_slot()
-                        return
+                local function direct_progress(pct, sub, det)
+                    if not canceled and opts.on_progress then
+                        pcall(opts.on_progress, pct, sub, det)
                     end
-                    local function direct_progress(pct, sub, det)
-                        if not canceled and opts.on_progress then
-                            pcall(opts.on_progress, pct, sub, det)
-                        end
-                    end
-                    local ok_run, res = xpcall(function() return worker_fn(direct_progress) end, debug.traceback)
+                end
+                Sync._runCoroutineTask(UIManager, function()
+                    return worker_fn(direct_progress)
+                end, function()
+                    return canceled or completed
+                end, function(ok_run, res)
                     if not ok_run then
                         Logger.err("Background worker exception: " .. tostring(res))
                     end
@@ -1457,7 +1705,12 @@ function Sync.runInBackground(worker_fn, on_complete, opts)
                     }))
                 end
 
-                local ok_run, res = xpcall(function() return worker_fn(report_progress) end, debug.traceback)
+                local ok_run, res = xpcall(function()
+                    Http.beginSession()
+                    local r = worker_fn(report_progress)
+                    Http.endSession()
+                    return r
+                end, debug.traceback)
                 if not ok_run then
                     Logger.err("Background worker exception: " .. tostring(res))
                 end

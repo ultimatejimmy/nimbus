@@ -5,6 +5,7 @@ Shared HTTP/HTTPS request, URL encoding, and streaming file source/sink helpers.
 
 local ok_https, https = pcall(require, "ssl.https")
 local ok_http, http = pcall(require, "socket.http")
+local ok_socket, socket = pcall(require, "socket")
 local ok_ltn, ltn12 = pcall(require, "ltn12")
 local ok_su, socketutil = pcall(require, "socketutil")
 local ok_json, json = pcall(require, "json")
@@ -22,6 +23,30 @@ if not ok_log or not Logger then
 end
 
 local Http = {}
+
+local _session_depth = 0
+local _nonblocking_supported = true
+
+local function getTimeNow()
+    if ok_socket and socket and socket.gettime then
+        return socket.gettime()
+    end
+    return os.time()
+end
+
+local function shouldYieldInCoroutine()
+    return coroutine.running() ~= nil
+end
+
+function Http.beginSession()
+    _session_depth = _session_depth + 1
+end
+
+function Http.endSession()
+    if _session_depth > 0 then
+        _session_depth = _session_depth - 1
+    end
+end
 
 function Http.urlEncode(str)
     if not str then return "" end
@@ -65,6 +90,7 @@ end
 
 function Http.makeFileProgressSource(file_handle, total_expected, on_progress, is_canceled)
     local sent = 0
+    local bytes_since_yield = 0
     local finalized = false
     local chunk_size = 65536
     return function()
@@ -87,9 +113,14 @@ function Http.makeFileProgressSource(file_handle, total_expected, on_progress, i
             return nil
         end
         sent = sent + #chunk
+        bytes_since_yield = bytes_since_yield + #chunk
         if on_progress then
             local total = total_expected and total_expected > 0 and total_expected or sent
             on_progress(math.min(sent, total), total, "uploading")
+        end
+        if bytes_since_yield >= 262144 and shouldYieldInCoroutine() then
+            bytes_since_yield = 0
+            coroutine.yield("io_progress")
         end
         return chunk
     end
@@ -97,6 +128,7 @@ end
 
 function Http.makeFileProgressSink(file_handle, total_expected, on_progress, is_canceled)
     local received = 0
+    local bytes_since_yield = 0
     return function(chunk, err)
         if is_canceled and is_canceled() then
             return nil, "canceled"
@@ -112,9 +144,14 @@ function Http.makeFileProgressSink(file_handle, total_expected, on_progress, is_
         if chunk ~= "" then
             file_handle:write(chunk)
             received = received + #chunk
+            bytes_since_yield = bytes_since_yield + #chunk
             if on_progress then
                 local total = (total_expected and total_expected > 0) and total_expected or received
                 on_progress(received, total, "downloading")
+            end
+            if bytes_since_yield >= 262144 and shouldYieldInCoroutine() then
+                bytes_since_yield = 0
+                coroutine.yield("io_progress")
             end
         end
         return 1
@@ -156,12 +193,56 @@ function Http.request(req)
         end
     end
 
+    if _session_depth > 0 and not headers["Connection"] then
+        headers["Connection"] = "keep-alive"
+    end
+
+    local block_timeout = req.block_timeout or 15
+    local total_timeout = req.total_timeout or 60
+    local use_coro_nb = _nonblocking_supported and shouldYieldInCoroutine() and (req.non_blocking ~= false) and ok_socket and socket and socket.tcp
+
+    local create_fn = nil
+    if use_coro_nb then
+        local start_ts = getTimeNow()
+        create_fn = function()
+            local raw_sock, err_s = socket.tcp()
+            if not raw_sock then return nil, err_s end
+            raw_sock:settimeout(0.04)
+            local wrapper = {}
+            local function isRetryable(err)
+                return err == "timeout" or err == "wantread" or err == "wantwrite"
+            end
+            local function waitSlice(op_fn, ...)
+                local op_start = getTimeNow()
+                while true do
+                    local r1, r2, r3 = op_fn(...)
+                    if r1 ~= nil or not isRetryable(r2) then
+                        return r1, r2, r3
+                    end
+                    local now_t = getTimeNow()
+                    if (now_t - start_ts) >= total_timeout or (now_t - op_start) >= block_timeout then
+                        return nil, "timeout", r3
+                    end
+                    coroutine.yield("io_wait")
+                end
+            end
+            function wrapper:settimeout(_t) return 1 end
+            function wrapper:connect(host, port) return waitSlice(raw_sock.connect, raw_sock, host, port) end
+            function wrapper:send(data, i, j) return waitSlice(raw_sock.send, raw_sock, data, i, j) end
+            function wrapper:receive(pattern, prefix) return waitSlice(raw_sock.receive, raw_sock, pattern, prefix) end
+            function wrapper:close() return raw_sock:close() end
+            function wrapper:getfd() return raw_sock.getfd and raw_sock:getfd() end
+            function wrapper:setoption(...) return raw_sock.setoption and raw_sock:setoption(...) end
+            return wrapper
+        end
+    end
+
     local prev_block, prev_total
     if ok_su and socketutil and socketutil.set_timeout then
         prev_block = socketutil.block_timeout
         prev_total = socketutil.total_timeout
         pcall(function()
-            socketutil:set_timeout(req.block_timeout or 15, req.total_timeout or 60)
+            socketutil:set_timeout(block_timeout, total_timeout)
         end)
     end
 
@@ -171,7 +252,19 @@ function Http.request(req)
         headers = headers,
         source = source,
         sink = sink,
+        create = create_fn,
     })
+
+    if not ok_call and use_coro_nb then
+        _nonblocking_supported = false
+        ok_call, r, code, resp_headers, status = pcall(client.request, {
+            url = url,
+            method = req.method or "GET",
+            headers = headers,
+            source = source,
+            sink = sink,
+        })
+    end
 
     if ok_su and socketutil then
         pcall(function()

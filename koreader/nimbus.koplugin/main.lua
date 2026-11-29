@@ -438,7 +438,8 @@ function Nimbus:syncCurrentBook(interactive)
     self._last_sync_ts = now
 
     local cfg = Settings.load()
-    local pmd5 = Hash.partialMD5(filepath)
+    local ds = self.ui and self.ui.doc_settings
+    local pmd5_hint = ds and ds:readSetting("partial_md5_checksum") or nil
 
     local function applyRemoteCandidate(remote, local_prog)
         if not remote or remote.device_id == cfg.device_id or not local_prog then return end
@@ -464,9 +465,14 @@ function Nimbus:syncCurrentBook(interactive)
         end
     end
 
-    local local_prog = self:getCurrentProgressState(pmd5, pmd5)
+    local local_prog = self:getCurrentProgressState(pmd5_hint, pmd5_hint)
 
     Sync.runInBackground(function()
+        local pmd5 = pmd5_hint or Hash.partialMD5(filepath)
+        if local_prog then
+            local_prog.book_id = local_prog.book_id or pmd5
+            local_prog.partial_md5 = local_prog.partial_md5 or pmd5
+        end
         local best_remote = nil
         local sync_err = nil
         local not_in_cloud = false
@@ -476,7 +482,7 @@ function Nimbus:syncCurrentBook(interactive)
             Sync.loadCatalog(function(ok, res)
                 ok_cat = ok
                 catalog = res
-            end)
+            end, { allow_dedup_save = false })
             if not ok_cat then
                 sync_err = tostring(catalog)
             else
@@ -560,7 +566,7 @@ function Nimbus:syncCurrentBook(interactive)
         user_initiated = (interactive == true),
         priority = interactive and "foreground" or "idle_bg",
         task = "sync_current_book",
-        dedupe_key = "nimbus:sync_book:" .. tostring(pmd5 or filepath),
+        dedupe_key = "nimbus:sync_book:" .. tostring(pmd5_hint or filepath),
     })
 end
 
@@ -580,8 +586,9 @@ function Nimbus:onCloseDocument()
 
     local filepath, props = self:getDocProps()
     if not filepath then return end
-    local pmd5 = Hash.partialMD5(filepath)
-    local local_prog = self:getCurrentProgressState(pmd5, pmd5)
+    local ds = self.ui and self.ui.doc_settings
+    local pmd5_hint = ds and ds:readSetting("partial_md5_checksum") or nil
+    local local_prog = self:getCurrentProgressState(pmd5_hint, pmd5_hint)
     if not local_prog then return end
 
     -- Update in-memory scanner cache immediately so Home Screen shows the new % without re-scanning disk
@@ -597,28 +604,29 @@ function Nimbus:onCloseDocument()
         end
     end
 
-    -- Save local progress immediately, then push to cloud in a non-blocking background subprocess
     local cloud_ok = Cloud.isConfigured()
     local kosync_ok = KOSync.isConfigured()
-    local upload_progress = nil
-    if cloud_ok then
-        local cached_cat, merged_prog = Sync.loadCachedCatalog()
-        local book_id = Matcher.resolve(filepath, cached_cat, props)
-        if book_id then
-            local_prog.book_id = book_id
-            local_prog.device_id = cfg.device_id
-            local st = Sync.loadLocalState()
-            st.progress[book_id] = local_prog
-            Sync.saveLocalState(st)
-            merged_prog = merged_prog or {}
-            merged_prog[book_id] = local_prog
-            Sync.saveCachedCatalog(cached_cat, merged_prog)
-            upload_progress = st.progress
-        end
-    end
 
-    UIManager:scheduleIn(0.4, function()
+    UIManager:scheduleIn(0.2, function()
         Sync.runInBackground(function()
+            local pmd5 = pmd5_hint or Hash.partialMD5(filepath)
+            local_prog.partial_md5 = local_prog.partial_md5 or pmd5
+            local upload_progress = nil
+            if cloud_ok then
+                local cached_cat, merged_prog = Sync.loadCachedCatalog()
+                local book_id = Matcher.resolve(filepath, cached_cat, props)
+                if book_id then
+                    local_prog.book_id = book_id
+                    local_prog.device_id = cfg.device_id
+                    local st = Sync.loadLocalState()
+                    st.progress[book_id] = local_prog
+                    Sync.saveLocalState(st)
+                    merged_prog = merged_prog or {}
+                    merged_prog[book_id] = local_prog
+                    Sync.saveCachedCatalog(cached_cat, merged_prog)
+                    upload_progress = st.progress
+                end
+            end
             if upload_progress then
                 Sync.uploadDeviceProgress(upload_progress)
             end
@@ -631,7 +639,7 @@ function Nimbus:onCloseDocument()
         end, nil, {
             priority = "interactive_bg",
             task = "close_sync",
-            dedupe_key = "nimbus:close_sync:" .. tostring(pmd5 or filepath),
+            dedupe_key = "nimbus:close_sync:" .. tostring(pmd5_hint or filepath),
         })
     end)
 end

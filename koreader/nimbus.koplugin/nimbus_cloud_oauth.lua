@@ -74,6 +74,7 @@ function OAuth.loadTokens(provider)
         if type(bt) == "table" and (bt.access_token or bt.refresh_token) then
             local copy = {}
             for k, v in pairs(bt) do copy[k] = v end
+            all[provider] = copy
             return copy
         end
     end

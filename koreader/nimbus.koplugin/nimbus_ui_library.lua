@@ -202,9 +202,6 @@ function UILibrary.buildView(on_open_book, opts)
     local search_query = ""
     local select_state = { active = false, map = {} }
     local catalog_data, merged_progress, catalog_saved_at = Sync.loadCachedCatalog()
-    if Sync.deduplicateCatalog and Sync.deduplicateCatalog(catalog_data) > 0 then
-        Sync.saveCachedCatalog(catalog_data, merged_progress)
-    end
     function shelf_cache.mergeLocalProgressIntoMerged()
         local local_st = Sync.loadLocalState()
         if type(local_st) == "table" and type(local_st.progress) == "table" then
@@ -260,6 +257,28 @@ function UILibrary.buildView(on_open_book, opts)
     local function refreshLocalBooks(force_rescan)
         if force_rescan then
             device_books = Scanner.scanLocalBooks(catalog_data, opts.open_doc_info)
+        elseif Scanner.hasCachedLocalBooks and not Scanner.hasCachedLocalBooks() then
+            device_books = {}
+            Sync.runInBackground(function()
+                Scanner.scanLocalBooks(catalog_data, opts.open_doc_info and {
+                    filepath = opts.open_doc_info.filepath,
+                    props = opts.open_doc_info.props,
+                } or nil)
+                return true
+            end, function(ok_sc)
+                if ok_sc and isAlive() then
+                    device_books = Scanner.getCachedLocalBooks(catalog_data, opts.open_doc_info)
+                    if not Cloud.isConfigured() then
+                        for _, b in ipairs(device_books) do b.is_in_cloud = false end
+                    end
+                    shelf_cache.data_dirty = true
+                    if renderShelf then renderShelf() end
+                end
+            end, {
+                priority = "interactive_bg",
+                task = "cold_local_scan",
+                dedupe_key = "nimbus:cold_local_scan",
+            })
         else
             device_books = Scanner.getCachedLocalBooks(catalog_data, opts.open_doc_info)
         end
@@ -283,10 +302,21 @@ function UILibrary.buildView(on_open_book, opts)
                 catalog_data, merged_progress = Sync.loadCachedCatalog()
                 shelf_cache.mergeLocalProgressIntoMerged()
                 sync_error = nil
-                local dl_n = tonumber(info) or 0
-                refreshLocalBooks(dl_n > 0)
-                if dl_n > 0 and isAlive() then
-                    Widgets.showToast(string.format(_("Downloaded %d new book(s) from Nimbus Cloud."), dl_n), 3)
+                refreshLocalBooks(false)
+                if type(info) == "table" and #info > 0 and Sync.startBackgroundAutoDownloads then
+                    Sync.startBackgroundAutoDownloads(info, function(ok_dl, dl_n)
+                        local n = tonumber(dl_n) or 0
+                        if ok_dl and n > 0 and isAlive() then
+                            refreshLocalBooks(false)
+                            if renderShelf then renderShelf() end
+                            Widgets.showToast(string.format(_("Downloaded %d new book(s) from Nimbus Cloud."), n), 3)
+                        end
+                    end)
+                else
+                    local dl_n = tonumber(info) or 0
+                    if dl_n > 0 and isAlive() then
+                        Widgets.showToast(string.format(_("Downloaded %d new book(s) from Nimbus Cloud."), dl_n), 3)
+                    end
                 end
             elseif info == "low_memory" or info == "suspended" or info == "canceled" then
                 sync_error = nil
@@ -404,10 +434,11 @@ function UILibrary.buildView(on_open_book, opts)
                 local local_snapshot = Scanner.scanLocalBooks(nil, open_doc_meta)
 
                 if report_progress then report_progress(40, _("Loading library catalog..."), provider_label) end
-                local ok_cat, cat_or_err = false, nil
-                Sync.loadCatalog(function(ok, res)
+                local ok_cat, cat_or_err, cat_meta = false, nil, nil
+                Sync.loadCatalog(function(ok, res, meta)
                     ok_cat = ok
                     cat_or_err = res
+                    cat_meta = meta
                 end)
                 if not ok_cat or type(cat_or_err) ~= "table" then
                     return { ok = false, err = tostring(cat_or_err or "sync_error") }
@@ -432,7 +463,7 @@ function UILibrary.buildView(on_open_book, opts)
                 end)
 
                 merged = Sync.collectAndUploadLocalProgress(cat_or_err, local_snapshot, merged)
-                if Sync.reuploadFixedCovers then
+                if Sync.reuploadFixedCovers and Covers and Covers.hasPendingCloudCoverReupload and Covers.hasPendingCloudCoverReupload() then
                     pcall(Sync.reuploadFixedCovers, cat_or_err, local_snapshot, function(idx, total)
                         if report_progress then
                             local p = math.min(96, 82 + math.floor((idx / math.max(1, total)) * 14))
@@ -444,7 +475,7 @@ function UILibrary.buildView(on_open_book, opts)
                     Sync.saveCatalog(cat_or_err, function() end)
                 end
                 Sync.saveCachedCatalog(cat_or_err, merged)
-                if Sync.cleanupCloudBookFolders then
+                if Sync.cleanupCloudBookFolders and type(cat_meta) == "table" and (cat_meta.removed or 0) > 0 then
                     pcall(Sync.cleanupCloudBookFolders, cat_or_err)
                 end
                 if report_progress then report_progress(100, _("Sync complete"), provider_label) end
@@ -484,16 +515,7 @@ function UILibrary.buildView(on_open_book, opts)
 
         UIManager:nextTick(function()
             if finished or is_canceled then return end
-            if run_extra_sync and opts.on_sync_now then
-                updateJobProgress(15, _("Syncing device progress..."))
-                UIManager:nextTick(function()
-                    if finished or is_canceled then return end
-                    opts.on_sync_now()
-                    startBackgroundSync()
-                end)
-            else
-                startBackgroundSync()
-            end
+            startBackgroundSync()
         end)
     end
 
@@ -513,6 +535,7 @@ function UILibrary.buildView(on_open_book, opts)
         end
 
         -- Build Cloud list in O(N)
+        local root_dirs = Scanner.getEffectiveBooksDirs()
         shelf_cache.cloud_books = {}
         for _, entry in pairs((catalog_data and catalog_data.books) or {}) do
             if not entry.deleted then
@@ -529,7 +552,7 @@ function UILibrary.buildView(on_open_book, opts)
                     if not copy.last_read_ts then copy.last_read_ts = dev_b.last_read_ts end
                 end
                 if (not copy.relative_dir or copy.relative_dir == "") and lp then
-                    copy.relative_dir = Scanner.getRelativeDir(lp)
+                    copy.relative_dir = Scanner.getRelativeDir(lp, root_dirs)
                 end
                 table.insert(shelf_cache.cloud_books, copy)
             end
@@ -911,18 +934,16 @@ function UILibrary.buildView(on_open_book, opts)
                                 Widgets.showToast(string.format(_("Offloaded %d book(s)."), #off_list), 2.5)
                             end,
                             on_delete_cloud_batch = function(cloud_list)
-                                for _, target_item in ipairs(cloud_list) do
-                                    local target_id = target_item.cloud_id or target_item.id
-                                    Sync.deleteCloudBook(target_id, target_item, function(ok)
-                                        if ok and catalog_data and catalog_data.books and catalog_data.books[target_id] then
-                                            catalog_data.books[target_id].deleted = true
-                                        end
-                                    end)
-                                end
-                                Sync.saveCachedCatalog(catalog_data, merged_progress)
-                                refreshLocalBooks(false)
-                                if isAlive() then renderShelf() end
-                                Widgets.showToast(string.format(_("Deleted %d book(s) from Cloud."), #cloud_list), 2.5)
+                                Sync.deleteCloudBooksBatch(cloud_list, function(ok_bg, res)
+                                    if ok_bg and type(res) == "table" and res.ok then
+                                        if res.catalog then catalog_data = res.catalog end
+                                        refreshLocalBooks(false)
+                                        if isAlive() then renderShelf() end
+                                        Widgets.showToast(string.format(_("Deleted %d book(s) from Cloud."), res.count or #cloud_list), 2.5)
+                                    else
+                                        Widgets.showToast(_("Failed to delete from cloud: ") .. tostring((type(res) == "table" and res.err) or res), 4)
+                                    end
+                                end)
                             end,
                         })
                     end,
@@ -1845,7 +1866,7 @@ function UILibrary.buildView(on_open_book, opts)
         if UILibrary.setStatusListener then
             UILibrary.setStatusListener(nil)
         end
-        collectgarbage("collect")
+        collectgarbage("step", 200)
     end
 
     NimbusProgress.setStatusListener(function(is_progress_only)

@@ -52,7 +52,7 @@ local function findItemInParent(token, parent_id, name, is_dir)
     end
     local q = string.format("name = '%s' and '%s' in parents and trashed = false%s",
         escapeQuery(name), escapeQuery(parent_id), mime_clause)
-    local url = DRIVE_API .. "/files?q=" .. Http.urlEncode(q) .. "&fields=files(id,name,mimeType,size,modifiedTime)&pageSize=5"
+    local url = DRIVE_API .. "/files?q=" .. Http.urlEncode(q) .. "&fields=files(id,name,mimeType,size,modifiedTime,md5Checksum)&pageSize=5"
     local _, code, _, _, body = Http.request({
         url = url,
         method = "GET",
@@ -280,13 +280,35 @@ function GDrive.downloadString(remote_path, creds, cb)
         if not ok then return cb(false, token_or_err) end
         local item, err = resolveFileSync(token_or_err, remote_path)
         if not item then return cb(false, err) end
+        local etag = tostring(item.modifiedTime or "") .. ":" .. tostring(item.md5Checksum or item.size or "")
         local _, code, _, _, body = Http.request({
             url = DRIVE_API .. "/files/" .. item.id .. "?alt=media",
             method = "GET",
             headers = { ["Authorization"] = "Bearer " .. token_or_err },
         })
         if code == 200 then
-            return cb(true, body, { modifiedTime = item.modifiedTime, size = tonumber(item.size) })
+            return cb(true, body, { modifiedTime = item.modifiedTime, size = tonumber(item.size), etag = etag })
+        end
+        cb(false, "Download failed (HTTP " .. tostring(code) .. ")")
+    end)
+end
+
+function GDrive.downloadStringIfChanged(remote_path, known_etag, creds, cb)
+    withToken(creds, function(ok, token_or_err)
+        if not ok then return cb(false, token_or_err) end
+        local item, err = resolveFileSync(token_or_err, remote_path)
+        if not item then return cb(false, err) end
+        local etag = tostring(item.modifiedTime or "") .. ":" .. tostring(item.md5Checksum or item.size or "")
+        if known_etag and known_etag ~= "" and etag ~= ":" and etag == known_etag then
+            return cb(true, nil, { not_modified = true, etag = etag, modifiedTime = item.modifiedTime, size = tonumber(item.size) })
+        end
+        local _, code, _, _, body = Http.request({
+            url = DRIVE_API .. "/files/" .. item.id .. "?alt=media",
+            method = "GET",
+            headers = { ["Authorization"] = "Bearer " .. token_or_err },
+        })
+        if code == 200 then
+            return cb(true, body, { modifiedTime = item.modifiedTime, size = tonumber(item.size), etag = etag })
         end
         cb(false, "Download failed (HTTP " .. tostring(code) .. ")")
     end)
@@ -397,7 +419,16 @@ function GDrive.deletePath(remote_path, creds, cb)
             headers = { ["Authorization"] = "Bearer " .. token_or_err },
         })
         if code == 200 or code == 204 or code == 404 then
-            _folder_cache = {}
+            local norm = normalizePath(remote_path)
+            if norm ~= "" then
+                _folder_cache[norm] = nil
+                local prefix = norm .. "/"
+                for k in pairs(_folder_cache) do
+                    if k:sub(1, #prefix) == prefix then
+                        _folder_cache[k] = nil
+                    end
+                end
+            end
             return cb(true)
         end
         cb(false, "Delete failed (HTTP " .. tostring(code) .. ")")
