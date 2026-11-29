@@ -25,7 +25,17 @@ end
 local Http = {}
 
 local _session_depth = 0
-local _nonblocking_supported = true
+
+-- Detect Android once at module load.  On Android, KOReader's LuaSocket/LuaSec
+-- build rejects the `create` parameter in client.request{} with the error
+-- "http create function not permitted".  We therefore disable the non-blocking
+-- socket wrapper entirely on Android; coroutines still yield *between* requests
+-- via Sync._runCoroutineTask / UIManager:scheduleIn, which is sufficient there.
+local _ok_device, _Device = pcall(require, "device")
+local _is_android = _ok_device and _Device and _Device.isAndroid and _Device:isAndroid() or false
+
+-- Start as false on Android so we never attempt create_fn even on the first try.
+local _nonblocking_supported = not _is_android
 
 local function getTimeNow()
     if ok_socket and socket and socket.gettime then
@@ -199,7 +209,12 @@ function Http.request(req)
 
     local block_timeout = req.block_timeout or 15
     local total_timeout = req.total_timeout or 60
-    local use_coro_nb = _nonblocking_supported and shouldYieldInCoroutine() and (req.non_blocking ~= false) and ok_socket and socket and socket.tcp
+    -- Android: never use the create_fn non-blocking wrapper (see _is_android note above).
+    local use_coro_nb = not _is_android
+        and _nonblocking_supported
+        and shouldYieldInCoroutine()
+        and (req.non_blocking ~= false)
+        and ok_socket and socket and socket.tcp
 
     local create_fn = nil
     if use_coro_nb then
