@@ -858,7 +858,8 @@ function Sync.backfillRelativeDirs(catalog, device_books)
     for _, b in ipairs(device_books or {}) do
         if b.cloud_id and b.local_path and catalog.books[b.cloud_id] then
             local entry = catalog.books[b.cloud_id]
-            if not entry.relative_dir or entry.relative_dir == "" then
+            -- A folder chosen on purpose stays, even when it is the top level.
+            if not entry.relative_dir_set_at and (not entry.relative_dir or entry.relative_dir == "") then
                 local rel = Scanner.getRelativeDir(b.local_path)
                 if rel and rel ~= "" then
                     entry.relative_dir = rel

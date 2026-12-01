@@ -308,6 +308,27 @@ describe("Sync.setCloudRelativeDirs", function()
     end)
 end)
 
+describe("Sync.backfillRelativeDirs", function()
+    local Sync = require("nimbus_sync")
+    local Scanner = require("nimbus_scanner")
+
+    it("leaves a book at the top level when it was moved there on purpose", function()
+        local orig = Scanner.getRelativeDir
+        Scanner.getRelativeDir = function() return "Old" end
+        local catalog = { books = {
+            never_placed = { id = "never_placed", relative_dir = "" },
+            moved = { id = "moved", relative_dir = "", relative_dir_set_at = "2026-12-01T00:00:00Z" },
+        } }
+        Sync.backfillRelativeDirs(catalog, {
+            { cloud_id = "never_placed", local_path = "/books/Old/a.epub" },
+            { cloud_id = "moved", local_path = "/books/Old/b.epub" },
+        })
+        Scanner.getRelativeDir = orig
+        assert.are.equal("Old", catalog.books.never_placed.relative_dir)
+        assert.are.equal("", catalog.books.moved.relative_dir)
+    end)
+end)
+
 describe("folder tile placeholders", function()
     local Covers = require("nimbus_covers")
     local names = {

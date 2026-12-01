@@ -31,6 +31,8 @@
           "calibre_uuid": { "type": ["string", "null"] },
           "folder": { "type": "string", "minLength": 1 },
           "filename": { "type": "string", "minLength": 1 },
+          "relative_dir": { "type": "string" },
+          "relative_dir_set_at": { "type": "string", "format": "date-time" },
           "format": { "type": "string", "enum": ["epub", "pdf", "cbz", "mobi", "azw3", "fb2"] },
           "size_bytes": { "type": "integer", "minimum": 0 },
           "has_cover": { "type": "boolean" },

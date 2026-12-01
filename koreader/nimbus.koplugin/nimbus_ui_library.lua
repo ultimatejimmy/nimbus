@@ -692,7 +692,7 @@ function UILibrary.buildView(on_open_book, opts)
                     if not copy.status or copy.status == "unread" then copy.status = dev_b.status end
                     if not copy.last_read_ts then copy.last_read_ts = dev_b.last_read_ts end
                 end
-                if not copy.relative_dir or copy.relative_dir == "" then
+                if not copy.relative_dir_set_at and (not copy.relative_dir or copy.relative_dir == "") then
                     if lp then
                         copy.relative_dir = R.Scanner.getRelativeDir(lp, root_dirs)
                     elseif copy.series and type(copy.series) == "string" and copy.series ~= "" then

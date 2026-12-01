@@ -52,6 +52,8 @@ export interface BookCatalogEntry {
   folder: string;
   filename: string;
   relative_dir?: string;
+  /** Set when someone chose the folder, so devices do not fill in an empty one. */
+  relative_dir_set_at?: string;
   metadata_source?: string;
   format: 'epub' | 'pdf' | 'cbz' | 'mobi' | 'azw3' | 'fb2';
   size_bytes: number;

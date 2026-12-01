@@ -106,6 +106,12 @@ def compute_cover_etag(cover_bytes: Optional[bytes]) -> Optional[str]:
     return f"v2_cal_{digest}"
 
 
+def _keep_folder_choice(entry: Dict[str, Any], prev: Dict[str, Any], folder_template: str) -> None:
+    """Keep the mark of a folder chosen in the web app, unless a folder template decides it."""
+    if not folder_template and prev.get("relative_dir_set_at"):
+        entry["relative_dir_set_at"] = prev["relative_dir_set_at"]
+
+
 def push_book(
     fs: RootPrefixedFS,
     device_id: str,
@@ -175,6 +181,7 @@ def push_book(
         "updated_at": now_iso,
         "deleted": False,
     }
+    _keep_folder_choice(entry, prev, folder_template)
     fs.upload_json(f"{folder}/metadata.json", entry)
     catalog.setdefault("books", {})[book_id] = entry
     save_catalog(fs, catalog, device_id)
@@ -275,6 +282,7 @@ def update_metadata_and_covers(
             "updated_at": now_iso,
             "deleted": False,
         }
+        _keep_folder_choice(entry, prev, folder_template)
         fs.upload_json(f"{folder}/metadata.json", entry)
         catalog.setdefault("books", {})[book_id] = entry
         updated.append((cid, id_key, book_id, acc_tag))

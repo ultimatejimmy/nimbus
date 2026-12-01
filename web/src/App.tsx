@@ -12,6 +12,7 @@ import {
 import { ConnectModal } from './features/auth/ConnectModal';
 import { HighlightsView } from './features/highlights/HighlightsView';
 import { LibraryView } from './features/library/LibraryView';
+import { useLibraryFolders } from './features/library/useLibraryFolders';
 import { ReaderView } from './features/reader/ReaderView';
 import { SettingsView } from './features/settings/SettingsView';
 import { StatsView } from './features/stats/StatsView';
@@ -229,7 +230,7 @@ export function App() {
     await pushDeviceSession(fs, config.deviceId, withDev);
   };
 
-  const handleUploadFiles = async (files: FileList) => {
+  const handleUploadFiles = async (files: FileList, relativeDir: string) => {
     if (!fs) {
       setShowConnect(true);
       return;
@@ -237,13 +238,23 @@ export function App() {
     setSyncing(true);
     try {
       for (const f of Array.from(files)) {
-        await uploadBookToCloud(fs, config.deviceId, f, {});
+        await uploadBookToCloud(fs, config.deviceId, f, { relativeDir });
       }
       await loadFromIndexedDB();
     } finally {
       setSyncing(false);
     }
   };
+
+  const libraryFolders = useLibraryFolders({
+    books,
+    fs,
+    deviceId: config.deviceId,
+    libraryKey: `${config.provider}:${config.remoteRoot}`,
+    syncing,
+    onNeedConnect: () => setShowConnect(true),
+    onChanged: loadFromIndexedDB,
+  });
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
@@ -376,6 +387,7 @@ export function App() {
               }
             }}
             onUploadFiles={handleUploadFiles}
+            folders={libraryFolders}
           />
         )}
         {tab === 'highlights' && (

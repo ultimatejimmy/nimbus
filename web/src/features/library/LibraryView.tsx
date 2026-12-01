@@ -1,9 +1,38 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { BookOpen, Check, CheckCircle2, CloudDownload, GitMerge, HardDrive, Search, Trash2, Upload } from 'lucide-react';
+import {
+  BookOpen,
+  CheckCircle2,
+  CheckSquare,
+  ChevronRight,
+  CloudDownload,
+  FolderInput,
+  FolderPlus,
+  GitMerge,
+  HardDrive,
+  Search,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { BookCatalogEntry, ProgressRecord } from '../../cloud/types';
 import { findDuplicateGroups } from '../../sync/syncEngine';
+import { allFolders, baseName, LibraryItem, listFolder, parentDir, pasteBlocker } from '../../sync/folders';
+import {
+  cardButton,
+  ConflictDialog,
+  describeItems,
+  FolderCard,
+  Modal,
+  NameDialog,
+  PasteBar,
+  primaryButton,
+  secondaryButton,
+  SelectMark,
+} from './FolderParts';
+import { LibraryFolders } from './useLibraryFolders';
 
 type FilterTab = 'all' | 'reading' | 'unread' | 'finished' | 'offline';
+
+const itemKey = (item: LibraryItem) => (item.kind === 'folder' ? `f:${item.path}` : `b:${item.id}`);
 
 interface Props {
   books: BookCatalogEntry[];
@@ -15,7 +44,8 @@ interface Props {
   onRemoveOffline: (book: BookCatalogEntry) => Promise<void>;
   onDeleteFromCloud: (book: BookCatalogEntry) => Promise<void>;
   onMergeDuplicates: (groups: BookCatalogEntry[][], preferredKeepIds?: Record<string, string>) => Promise<void>;
-  onUploadFiles: (files: FileList) => Promise<void>;
+  onUploadFiles: (files: FileList, relativeDir: string) => Promise<void>;
+  folders: LibraryFolders;
 }
 
 export const LibraryView: React.FC<Props> = ({
@@ -29,6 +59,7 @@ export const LibraryView: React.FC<Props> = ({
   onDeleteFromCloud,
   onMergeDuplicates,
   onUploadFiles,
+  folders,
 }) => {
   const [filter, setFilter] = useState<FilterTab>('all');
   const [query, setQuery] = useState('');
@@ -42,7 +73,38 @@ export const LibraryView: React.FC<Props> = ({
   const [manualSelectedIds, setManualSelectedIds] = useState<Set<string>>(new Set());
   const [manualKeepId, setManualKeepId] = useState<string>('');
   const [confirmManualMergeOpen, setConfirmManualMergeOpen] = useState(false);
+  const [selection, setSelection] = useState<Map<string, LibraryItem> | null>(null);
+  const [newFolderParent, setNewFolderParent] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<LibraryItem[] | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const { dir } = folders;
+  // Searching or filtering looks through the whole library; otherwise one folder is shown.
+  const folderView = !query.trim() && filter === 'all';
+  const selecting = selection !== null;
+
+  const openFolder = (path: string) => {
+    // A selection covers one folder level, so leaving the folder ends it.
+    setSelection(null);
+    setQuery('');
+    folders.setDir(path);
+  };
+  const toggleSelected = (item: LibraryItem) => {
+    setSelection((prev) => {
+      const next = new Map(prev || []);
+      if (next.has(itemKey(item))) next.delete(itemKey(item));
+      else next.set(itemKey(item), item);
+      return next;
+    });
+  };
+  const askDelete = (items: LibraryItem[]) => {
+    // Nothing leaves the cloud when only empty folders are chosen.
+    if (folders.idsForDelete(items).length === 0) {
+      folders.remove(items);
+      setSelection(null);
+    } else setDeleting(items);
+  };
 
   const duplicateGroups = useMemo(() => findDuplicateGroups(books), [books]);
   const manualSelectedBooks = useMemo(
@@ -80,7 +142,8 @@ export const LibraryView: React.FC<Props> = ({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return books
+    const pool = folderView ? listFolder(books, dir).books : books;
+    return pool
       .filter((b) => {
         if (b.deleted) return false;
         const prog = progressByBook[b.id];
@@ -101,7 +164,21 @@ export const LibraryView: React.FC<Props> = ({
         if (ta !== tb) return tb - ta;
         return (a.title || '').localeCompare(b.title || '');
       });
-  }, [books, progressByBook, offlineBookIds, filter, query]);
+  }, [books, progressByBook, offlineBookIds, filter, query, dir, folderView]);
+
+  const shownFolders = useMemo(() => {
+    const here = listFolder(books, dir, folders.emptyFolders).folders;
+    if (folderView) return here;
+    const q = query.trim().toLowerCase();
+    if (!q || filter !== 'all') return [];
+    return here.filter((f) => f.name.toLowerCase().includes(q));
+  }, [books, dir, folders.emptyFolders, folderView, query, filter]);
+
+  const selected = selection ? Array.from(selection.values()) : [];
+  const deleteIds = deleting ? folders.idsForDelete(deleting) : [];
+  const crumbs: string[] = [];
+  for (let p = dir; p; p = parentDir(p)) crumbs.unshift(p);
+  const dirIsGone = dir !== '' && !allFolders(books, folders.emptyFolders).has(dir);
 
   return (
     <div
@@ -109,7 +186,7 @@ export const LibraryView: React.FC<Props> = ({
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
-        if (e.dataTransfer.files?.length) onUploadFiles(e.dataTransfer.files);
+        if (e.dataTransfer.files?.length) onUploadFiles(e.dataTransfer.files, folderView ? dir : '');
       }}
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -120,7 +197,7 @@ export const LibraryView: React.FC<Props> = ({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {manualMergeMode ? (
+          {selecting ? null : manualMergeMode ? (
             <>
               <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
                 {manualSelectedIds.size} selected
@@ -168,6 +245,22 @@ export const LibraryView: React.FC<Props> = ({
               )}
             </>
           )}
+          {!selecting && !manualMergeMode && (
+            <>
+              {folderView && (
+                <button onClick={() => setNewFolderParent(dir)} className={secondaryButton}>
+                  <FolderPlus className="h-4 w-4" />
+                  New Folder
+                </button>
+              )}
+              {(books.length > 0 || shownFolders.length > 0) && (
+                <button onClick={() => setSelection(new Map())} className={secondaryButton}>
+                  <CheckSquare className="h-4 w-4" />
+                  Select
+                </button>
+              )}
+            </>
+          )}
           <input
             ref={fileRef}
             type="file"
@@ -175,7 +268,7 @@ export const LibraryView: React.FC<Props> = ({
             accept=".epub,.pdf,.cbz,.mobi,.azw3,.fb2"
             className="hidden"
             onChange={(e) => {
-              if (e.target.files?.length) onUploadFiles(e.target.files);
+              if (e.target.files?.length) onUploadFiles(e.target.files, folderView ? dir : '');
               e.target.value = '';
             }}
           />
@@ -224,45 +317,101 @@ export const LibraryView: React.FC<Props> = ({
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {folderView && dir && (
+        <nav aria-label="Folder path" className="flex flex-wrap items-center gap-1 text-sm">
+          <button onClick={() => openFolder('')} className="font-medium text-emerald-600 hover:underline dark:text-emerald-400">
+            Library
+          </button>
+          {crumbs.map((path) => (
+            <React.Fragment key={path}>
+              <ChevronRight className="h-4 w-4 text-slate-400" />
+              {path === dir ? (
+                <span className="font-medium">{baseName(path)}</span>
+              ) : (
+                <button onClick={() => openFolder(path)} className="text-emerald-600 hover:underline dark:text-emerald-400">
+                  {baseName(path)}
+                </button>
+              )}
+            </React.Fragment>
+          ))}
+        </nav>
+      )}
+
+      {folders.notice && (
+        <div
+          role="status"
+          className={`flex items-center justify-between rounded-lg border px-4 py-2.5 text-sm ${
+            folders.notice.isError
+              ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+              : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+          }`}
+        >
+          <span>{folders.notice.text}</span>
+          <button onClick={folders.dismissNotice} className="ml-4 text-xs underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {filtered.length === 0 && shownFolders.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-16 text-center text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
           <BookOpen className="mx-auto mb-3 h-10 w-10 text-slate-400 dark:text-slate-600" />
-          <p className="font-medium text-slate-700 dark:text-slate-300">No books match your filter</p>
-          <p className="mt-1 text-xs">Drag & drop an EPUB, PDF, or CBZ here to upload to Nimbus Cloud.</p>
+          <p className="font-medium text-slate-700 dark:text-slate-300">
+            {folderView && dir ? 'This folder is empty' : 'No books match your filter'}
+          </p>
+          <p className="mt-1 text-xs">
+            {folderView && dir
+              ? dirIsGone
+                ? 'Folders appear on your devices only while they hold books.'
+                : 'Move books here, or drag & drop a book here to upload it.'
+              : 'Drag & drop an EPUB, PDF, or CBZ here to upload to Nimbus Cloud.'}
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          {shownFolders.map((folder) => {
+            const item: LibraryItem = { kind: 'folder', path: folder.path };
+            return (
+              <FolderCard
+                key={folder.path}
+                folder={folder}
+                coverUrls={coverUrls}
+                selecting={selecting}
+                selected={!!selection?.has(itemKey(item))}
+                busy={folders.busy || manualMergeMode}
+                canPaste={!!folders.clipboard && pasteBlocker(folders.clipboard.items, books, folder.path) === null}
+                onOpen={() => (selecting ? toggleSelected(item) : openFolder(folder.path))}
+                onPaste={() => folders.paste(folder.path)}
+                onCut={() => folders.cut([item])}
+                onRename={() => setRenaming(folder.path)}
+                onDelete={() => askDelete([item])}
+              />
+            );
+          })}
           {filtered.map((book) => {
             const prog = progressByBook[book.id];
             const pct = prog ? Math.round((prog.percent || 0) * 100) : 0;
             const isOffline = offlineBookIds.has(book.id);
             const cover = coverUrls[book.id];
             const isManualSelected = manualMergeMode && manualSelectedIds.has(book.id);
+            const item: LibraryItem = { kind: 'book', id: book.id };
+            const isSelected = !!selection?.has(itemKey(item));
+            const open = () => (selecting ? toggleSelected(item) : onOpenBook(book));
 
             return (
               <div
                 key={book.id}
                 className={`group flex flex-col overflow-hidden rounded-xl border bg-white transition dark:bg-slate-900/70 ${
-                  isManualSelected
+                  isManualSelected || isSelected
                     ? 'border-emerald-500 ring-2 ring-emerald-500/70 dark:border-emerald-400'
                     : 'border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700'
                 }`}
               >
                 <div
-                  onClick={() => (manualMergeMode ? toggleManualSelect(book.id) : onOpenBook(book))}
+                  onClick={() => (manualMergeMode ? toggleManualSelect(book.id) : open())}
                   className="relative aspect-[2/3] cursor-pointer overflow-hidden bg-slate-100 dark:bg-slate-800"
                 >
-                  {manualMergeMode && (
-                    <span
-                      className={`absolute left-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full border shadow ${
-                        isManualSelected
-                          ? 'border-emerald-500 bg-emerald-500 text-white'
-                          : 'border-white/80 bg-slate-900/60 text-transparent'
-                      }`}
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                    </span>
-                  )}
+                  {(manualMergeMode || selecting) && <SelectMark selected={isManualSelected || isSelected} />}
                   {cover ? (
                     <img src={cover} alt={book.title} className="h-full w-full object-cover transition group-hover:scale-105" />
                   ) : (
@@ -289,7 +438,7 @@ export const LibraryView: React.FC<Props> = ({
                 <div className="flex flex-1 flex-col justify-between p-3">
                   <div>
                     <h3
-                      onClick={() => onOpenBook(book)}
+                      onClick={open}
                       className="line-clamp-2 cursor-pointer text-sm font-medium text-slate-900 hover:text-emerald-600 dark:text-slate-100 dark:hover:text-emerald-400"
                     >
                       {book.title}
@@ -309,7 +458,15 @@ export const LibraryView: React.FC<Props> = ({
                         `${pct}%`
                       )}
                     </span>
-                    <div className="flex items-center gap-1">
+                    <div className={`flex items-center gap-1 ${selecting ? 'invisible' : ''}`}>
+                      <button
+                        disabled={folders.busy || manualMergeMode}
+                        onClick={() => folders.cut([item])}
+                        className={cardButton}
+                        title="Move"
+                      >
+                        <FolderInput className="h-3.5 w-3.5" />
+                      </button>
                       <button
                         disabled={busyId === book.id}
                         onClick={async () => {
@@ -341,6 +498,115 @@ export const LibraryView: React.FC<Props> = ({
             );
           })}
         </div>
+      )}
+
+      {selecting && (
+        <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+          <span className="mr-auto text-sm font-semibold">{selected.length} selected</span>
+          <button
+            onClick={() => {
+              const everything: LibraryItem[] = [
+                ...shownFolders.map((f): LibraryItem => ({ kind: 'folder', path: f.path })),
+                ...filtered.map((b): LibraryItem => ({ kind: 'book', id: b.id })),
+              ];
+              setSelection(new Map(everything.map((i) => [itemKey(i), i])));
+            }}
+            className={secondaryButton}
+          >
+            Select all
+          </button>
+          <button
+            disabled={folders.busy || selected.length === 0}
+            onClick={() => {
+              folders.cut(selected);
+              setSelection(null);
+            }}
+            className={secondaryButton}
+          >
+            <FolderInput className="h-4 w-4" />
+            Move
+          </button>
+          <button
+            disabled={folders.busy || selected.length === 0}
+            onClick={() => askDelete(selected)}
+            className={secondaryButton}
+          >
+            <Trash2 className="h-4 w-4" />
+            Delete
+          </button>
+          <button onClick={() => setSelection(null)} className={primaryButton}>
+            Done
+          </button>
+        </div>
+      )}
+
+      {!selecting && !manualMergeMode && folderView && <PasteBar folders={folders} books={books} />}
+
+      {folders.pendingConflict && (
+        <ConflictDialog
+          key={folders.pendingConflict.conflict.incoming?.id || folders.pendingConflict.conflict.name}
+          pending={folders.pendingConflict}
+          progressByBook={progressByBook}
+        />
+      )}
+
+      {newFolderParent !== null && (
+        <NameDialog
+          title="New folder"
+          initial=""
+          okText="Create"
+          onCancel={() => setNewFolderParent(null)}
+          onSubmit={(name) => {
+            const error = folders.newFolder(newFolderParent, name);
+            if (!error) setNewFolderParent(null);
+            return error;
+          }}
+        />
+      )}
+
+      {renaming !== null && (
+        <NameDialog
+          title="Rename folder"
+          initial={baseName(renaming)}
+          okText="Rename"
+          onCancel={() => setRenaming(null)}
+          onSubmit={(name) => {
+            const error = folders.renameError(renaming, name);
+            if (!error) {
+              folders.rename(renaming, name);
+              setRenaming(null);
+            }
+            return error;
+          }}
+        />
+      )}
+
+      {deleting && (
+        <Modal title="Delete from Cloud">
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            Permanently delete{' '}
+            {describeItems(
+              deleting.filter((i) => i.kind === 'folder').length,
+              deleting.filter((i) => i.kind === 'book').length,
+            )}{' '}
+            ({deleteIds.length} book(s) in total) from Nimbus Cloud? Local copies will stay on your devices.
+          </p>
+          <div className="mt-6 flex justify-end gap-3">
+            <button onClick={() => setDeleting(null)} className={secondaryButton}>
+              Cancel
+            </button>
+            <button
+              onClick={() => {
+                folders.remove(deleting);
+                setDeleting(null);
+                setSelection(null);
+              }}
+              className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500"
+            >
+              Delete
+            </button>
+          </div>
+        </Modal>
       )}
 
       {confirmDeleteBook && (

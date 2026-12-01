@@ -101,6 +101,24 @@ class TestSyncEngine(unittest.TestCase):
         finally:
             os.remove(epub_path)
 
+    def test_update_keeps_folder_chosen_in_web_app(self):
+        fs = RootPrefixedFS(InMemoryDriver(), "Nimbus")
+        catalog = {
+            "books": {
+                "abc12345": {
+                    "id": "abc12345",
+                    "folder": "Books/x",
+                    "filename": "x.epub",
+                    "relative_dir": "",
+                    "relative_dir_set_at": "2026-12-01T00:00:00Z",
+                }
+            }
+        }
+        item = {"cid": 1, "meta": {"title": "X"}, "identifiers": {"nimbus": "abc12345"}}
+        _, _, cat = update_metadata_and_covers(fs, "Calibre-Test_0001", [item], catalog=catalog)
+        self.assertEqual(cat["books"]["abc12345"]["relative_dir"], "")
+        self.assertEqual(cat["books"]["abc12345"]["relative_dir_set_at"], "2026-12-01T00:00:00Z")
+
     def test_push_with_template_and_update_metadata_and_covers(self):
         drv = InMemoryDriver()
         fs = RootPrefixedFS(drv, "Nimbus")

@@ -36,6 +36,7 @@ Under the user-configured root directory (default: `/Nimbus`):
 - **Device Shards (`_sync/devices/<device_slug>/...`)**: A client **only** writes to its own `<device_slug>` directory and **reads** from all sibling device directories. Offline devices can never overwrite each other's progress, annotations, or reading sessions.
 - **Book Folders (`Books/...`)**: Created/updated when a book is uploaded or its metadata/cover is updated.
 - **Catalog (`_sync/catalog.json`)**: Updated via read-merge-write whenever a book is added, edited, or soft-deleted (`deleted: true`).
+- **Library Folders (`relative_dir`)**: Virtual folders stored per catalog entry; moving a book rewrites only the catalog. `relative_dir_set_at` marks a folder chosen on purpose, so clients must not fill in an empty value from a local path or series name.
 
 ---
 

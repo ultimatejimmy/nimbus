@@ -204,7 +204,7 @@ export async function uploadBookToCloud(
   fs: RootPrefixedCloudFS,
   deviceId: string,
   file: File,
-  meta: { title?: string; authors?: string[]; series?: string; coverBlob?: Blob },
+  meta: { title?: string; authors?: string[]; series?: string; coverBlob?: Blob; relativeDir?: string },
 ): Promise<BookCatalogEntry> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const pmd5 = partialMd5Bytes(bytes);
@@ -231,6 +231,7 @@ export async function uploadBookToCloud(
     tags: [],
     folder,
     filename: file.name,
+    ...(meta.relativeDir ? { relative_dir: meta.relativeDir, relative_dir_set_at: now } : {}),
     format: ['epub', 'pdf', 'cbz', 'mobi', 'azw3', 'fb2'].includes(ext) ? ext : 'epub',
     size_bytes: bytes.byteLength,
     has_cover: hasCover,
@@ -483,7 +484,7 @@ export async function mergeDuplicateGroups(
         keep.series = dup.series;
         keep.series_index = keep.series_index ?? dup.series_index;
       }
-      if (!keep.relative_dir && dup.relative_dir) keep.relative_dir = dup.relative_dir;
+      if (!keep.relative_dir && !keep.relative_dir_set_at && dup.relative_dir) keep.relative_dir = dup.relative_dir;
       if (!keep.has_cover && dup.has_cover) {
         keep.has_cover = true;
         keep.cover_etag = dup.cover_etag;
