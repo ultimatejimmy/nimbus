@@ -75,7 +75,7 @@ export const FolderCard: React.FC<FolderCardProps> = (p) => {
       >
         {p.selecting && <SelectMark selected={p.selected} />}
         {covers.length > 0 && (
-          <div className="grid h-full grid-cols-2 grid-rows-2 gap-0.5 opacity-60">
+          <div className="grid h-full grid-cols-2 grid-rows-2 gap-0.5">
             {covers.map((url, i) => (
               <img key={i} src={url} alt="" className="h-full w-full object-cover" />
             ))}
