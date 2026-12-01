@@ -1263,3 +1263,105 @@ msgstr "Tidak dapat menghapus %d berkas."
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "Folder '%s' dipertahankan karena masih berisi berkas lain."
 
+msgid "%d book(s)"
+msgstr "%d buku"
+
+msgid "%d folder(s)"
+msgstr "%d folder"
+
+msgid "%d of %d in cloud"
+msgstr "%d dari %d di cloud"
+
+msgid "%d of %d on this device"
+msgstr "%d dari %d di perangkat ini"
+
+msgid "%d%% read"
+msgstr "%d%% dibaca"
+
+msgid "%s has something with the same name."
+msgstr "%s sudah berisi item dengan nama yang sama."
+
+msgid "A folder cannot be pasted into itself."
+msgstr "Folder tidak bisa ditempel ke dalam dirinya sendiri."
+
+msgid "Already there"
+msgstr "Sudah ada"
+
+msgid "CLOUD"
+msgstr "CLOUD"
+
+msgid "Cancel paste"
+msgstr "Batalkan tempel"
+
+msgid "Copied %d item(s)."
+msgstr "%d item disalin."
+
+msgid "Copying %s"
+msgstr "Menyalin %s"
+
+msgid "Could not paste %d item(s)."
+msgstr "Tidak dapat menempel %d item."
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "Hapus %d folder dan %d buku dari perangkat ini?"
+
+msgid "Delete folder…"
+msgstr "Hapus folder…"
+
+msgid "Delete from cloud…"
+msgstr "Hapus dari cloud…"
+
+msgid "Do the same for the other %d"
+msgstr "Lakukan hal yang sama untuk %d lainnya"
+
+msgid "FOLDER"
+msgstr "FOLDER"
+
+msgid "From %s: %s"
+msgstr "Dari %s: %s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "Simpan keduanya (ganti nama yang ditempel)"
+
+msgid "More"
+msgstr "Lainnya"
+
+msgid "Moved %d item(s)."
+msgstr "%d item dipindahkan."
+
+msgid "Moving %s"
+msgstr "Memindahkan %s"
+
+msgid "New folder inside"
+msgstr "Folder baru di dalam"
+
+msgid "Not started"
+msgstr "Belum dimulai"
+
+msgid "Paste here"
+msgstr "Tempel di sini"
+
+msgid "Pasting"
+msgstr "Akan ditempel"
+
+msgid "Replace"
+msgstr "Ganti"
+
+msgid "Select all"
+msgstr "Pilih semua"
+
+msgid "Skip"
+msgstr "Lewati"
+
+msgid "These are already in this folder."
+msgstr "Item ini sudah ada di folder ini."
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "Folder ini kosong.\n\nTempel yang Anda potong, atau buat folder di dalamnya."
+
+msgid "Upload new books"
+msgstr "Unggah buku baru"
+
+msgid "“%s” is already here"
+msgstr "“%s” sudah ada di sini"
+

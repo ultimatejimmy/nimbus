@@ -1263,3 +1263,105 @@ msgstr "تعذرت إزالة %d من الملفات."
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "تم الإبقاء على المجلد '%s' لأنه لا يزال يحتوي على ملفات أخرى."
 
+msgid "%d book(s)"
+msgstr "%d كتاب"
+
+msgid "%d folder(s)"
+msgstr "%d مجلد"
+
+msgid "%d of %d in cloud"
+msgstr "%d من %d في السحابة"
+
+msgid "%d of %d on this device"
+msgstr "%d من %d على هذا الجهاز"
+
+msgid "%d%% read"
+msgstr "قُرئ %d%%"
+
+msgid "%s has something with the same name."
+msgstr "يحتوي %s على عنصر بالاسم نفسه."
+
+msgid "A folder cannot be pasted into itself."
+msgstr "لا يمكن لصق مجلد داخل نفسه."
+
+msgid "Already there"
+msgstr "الموجود"
+
+msgid "CLOUD"
+msgstr "السحابة"
+
+msgid "Cancel paste"
+msgstr "إلغاء اللصق"
+
+msgid "Copied %d item(s)."
+msgstr "تم نسخ %d عنصر."
+
+msgid "Copying %s"
+msgstr "جارٍ نسخ %s"
+
+msgid "Could not paste %d item(s)."
+msgstr "تعذر لصق %d عنصر."
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "حذف %d مجلد و%d كتاب من هذا الجهاز؟"
+
+msgid "Delete folder…"
+msgstr "حذف المجلد…"
+
+msgid "Delete from cloud…"
+msgstr "الحذف من السحابة…"
+
+msgid "Do the same for the other %d"
+msgstr "تطبيق ذلك على %d المتبقية"
+
+msgid "FOLDER"
+msgstr "المجلد"
+
+msgid "From %s: %s"
+msgstr "من %s: ‏%s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "الاحتفاظ بكليهما (إعادة تسمية الملصق)"
+
+msgid "More"
+msgstr "المزيد"
+
+msgid "Moved %d item(s)."
+msgstr "تم نقل %d عنصر."
+
+msgid "Moving %s"
+msgstr "جارٍ نقل %s"
+
+msgid "New folder inside"
+msgstr "مجلد جديد بالداخل"
+
+msgid "Not started"
+msgstr "لم تبدأ"
+
+msgid "Paste here"
+msgstr "الصق هنا"
+
+msgid "Pasting"
+msgstr "الملصق"
+
+msgid "Replace"
+msgstr "استبدال"
+
+msgid "Select all"
+msgstr "تحديد الكل"
+
+msgid "Skip"
+msgstr "تخطي"
+
+msgid "These are already in this folder."
+msgstr "هذه العناصر موجودة في هذا المجلد بالفعل."
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "هذا المجلد فارغ.\n\nالصق ما قصصته، أو أنشئ مجلدًا بداخله."
+
+msgid "Upload new books"
+msgstr "رفع الكتب الجديدة"
+
+msgid "“%s” is already here"
+msgstr "“%s” موجود هنا بالفعل"
+

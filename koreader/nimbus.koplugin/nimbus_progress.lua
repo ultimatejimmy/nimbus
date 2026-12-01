@@ -136,7 +136,7 @@ function NimbusProgress:init()
         }
     end
 
-    if ProgressWidget then
+    if ProgressWidget and not self.no_bar then
         local p_val = math.max(0, math.min(1, (self.progress or 0) / 100))
         self.pbar_widget = ProgressWidget:new{
             fillcolor = Blitbuffer and Blitbuffer.COLOR_BLACK,
@@ -149,7 +149,10 @@ function NimbusProgress:init()
     end
 
     local has_bg = (type(self.on_background) == "function") and HorizontalGroup and HorizontalSpan
-    if Button then
+    if self.no_buttons then
+        -- Nothing can interrupt the work, so the card only reports it.
+        self.cancelable = false
+    elseif Button then
         local function makeActionBtn(label, w, cb, is_enabled)
             local btn = Button:new{
                 text = label,

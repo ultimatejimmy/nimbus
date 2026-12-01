@@ -450,6 +450,16 @@ function Widgets.createCircleBadge(opts)
     opts = opts or {}
     local is_sui = theme.isSimpleUIActive and theme.isSimpleUIActive()
     local d = sc(is_sui and 26 or 24)
+    -- Drawn from SVG: a fully rounded FrameContainer border renders with gaps.
+    if opts.empty then
+        return ImageWidget:new{
+            file = Widgets.getAssetPath("circle-empty.svg"),
+            width = d,
+            height = d,
+            scale_factor = 0,
+            alpha = true,
+        }
+    end
     if opts.icon then
         local svg_file = (opts.icon == "check-white.svg" or opts.icon == "check.svg")
             and "check-circle-filled.svg" or opts.icon
@@ -554,6 +564,116 @@ end
 
 function Widgets.createMenuRow(left_text, right_widget, inner_w, callback)
     return Widgets.createSettingRow(left_text, right_widget, inner_w, callback, sc(7), sc(10))
+end
+
+--- A menu row with a leading icon and an optional note on the right.
+function Widgets.createIconMenuRow(icon_name, label, note, inner_w, callback)
+    local pad_h = sc(10)
+    local icon_sz = sc(20)
+    local note_w = TextWidget:new{ text = note or "", face = Font:getFace("cfont", 13), fgcolor = Blitbuffer.COLOR_BLACK }
+    local text_w = inner_w - pad_h * 2 - icon_sz - sc(10) - note_w:getSize().w - sc(8)
+    local label_w = TextWidget:new{ text = label, face = Font:getFace("cfont", 16), fgcolor = Blitbuffer.COLOR_BLACK, max_width = text_w }
+    local frame = FrameContainer:new{
+        bordersize = 0,
+        padding_top = sc(7),
+        padding_bottom = sc(7),
+        padding_left = pad_h,
+        padding_right = pad_h,
+        width = inner_w,
+        HorizontalGroup:new{
+            align = "center",
+            ImageWidget:new{
+                file = Widgets.getAssetPath(icon_name),
+                width = icon_sz,
+                height = icon_sz,
+                scale_factor = 0,
+                is_icon = true,
+                alpha = true,
+            },
+            HorizontalSpan:new{ width = sc(10) },
+            label_w,
+            HorizontalSpan:new{ width = math.max(sc(8), inner_w - pad_h * 2 - icon_sz - sc(10) - label_w:getSize().w - note_w:getSize().w) },
+            note_w,
+        },
+    }
+    return Widgets.makeTapItem(frame, callback)
+end
+
+--- A bordered button with its icon above its label, for rows of actions.
+-- opts: icon, label, width, height, callback, enabled
+function Widgets.createActionTile(opts)
+    local enabled = opts.enabled ~= false
+    local border = sc(1)
+    local w, h = opts.width, opts.height or sc(52)
+    local icon_sz = sc(20)
+    local frame = FrameContainer:new{
+        bordersize = border,
+        color = enabled and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_DARK_GRAY,
+        background = Blitbuffer.COLOR_WHITE,
+        radius = theme.radius_btn or sc(4),
+        padding = 0,
+        CenterContainer:new{
+            dimen = Geom:new{ w = w - border * 2, h = h - border * 2 },
+            VerticalGroup:new{
+                align = "center",
+                ImageWidget:new{
+                    file = Widgets.getAssetPath(opts.icon),
+                    width = icon_sz,
+                    height = icon_sz,
+                    scale_factor = 0,
+                    is_icon = true,
+                    alpha = true,
+                    dim = not enabled,
+                },
+                VerticalSpan:new{ width = sc(2) },
+                TextWidget:new{
+                    text = opts.label,
+                    face = Font:getFace("cfont", 13),
+                    bold = enabled,
+                    fgcolor = enabled and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_DARK_GRAY,
+                    max_width = w - sc(6),
+                },
+            },
+        },
+    }
+    if not enabled then
+        return Widgets.makeTapItem(frame, nil, nil, { focusable = false, consume_hold = true })
+    end
+    return Widgets.makeTapItem(frame, opts.callback)
+end
+
+--- Equal-width action tiles across `inner_w`. Each spec: icon, label, callback, enabled.
+function Widgets.createTileRow(specs, inner_w, height)
+    local gap = sc(6)
+    local n = math.max(1, #specs)
+    local tile_w = math.floor((inner_w - gap * (n - 1)) / n)
+    local row = { align = "center" }
+    for i, spec in ipairs(specs) do
+        if i > 1 then table.insert(row, HorizontalSpan:new{ width = gap }) end
+        table.insert(row, Widgets.createActionTile{
+            icon = spec.icon,
+            label = spec.label,
+            enabled = spec.enabled,
+            callback = spec.callback,
+            width = tile_w,
+            height = height,
+        })
+    end
+    return HorizontalGroup:new(row)
+end
+
+--- A thick frame laid over a selected cover.
+function Widgets.createSelectionFrame(w, h)
+    local border = sc(3)
+    return FrameContainer:new{
+        bordersize = border,
+        color = Blitbuffer.COLOR_BLACK,
+        padding = 0,
+        CenterContainer:new{
+            dimen = Geom:new{ w = w - border * 2, h = h - border * 2 },
+            VerticalSpan:new{ width = 0 },
+        },
+    }
 end
 
 function Widgets.createMenuList(rows, inner_w)
@@ -804,6 +924,16 @@ function Widgets.showCardDialog(opts)
         HorizontalSpan:new{ width = math.max(sc(8), inner_w - title_w:getSize().w - close_icon:getSize().w) },
         close_icon,
     }
+    if opts.header_widget then
+        -- A richer heading (thumbnail, subtitle) in place of the plain title.
+        local heading = opts.header_widget(inner_w - close_icon:getSize().w - sc(8))
+        header_row = HorizontalGroup:new{
+            align = "top",
+            heading,
+            HorizontalSpan:new{ width = math.max(sc(8), inner_w - heading:getSize().w - close_icon:getSize().w) },
+            close_icon,
+        }
+    end
 
     local content_items = {
         align = "left",

@@ -496,6 +496,47 @@ function Settings.linkBook(filepath, book_id)
     return Settings.saveBookLinks(links)
 end
 
+--- Where `path` ends up after one paste operation, or nil when the operation does not touch it.
+function Settings.remapPath(path, op)
+    if path == op.from then return op.to end
+    if op.is_dir and path:sub(1, #op.from + 1) == op.from .. "/" then
+        return op.to .. path:sub(#op.from + 1)
+    end
+    return nil
+end
+
+--- Carries book links along with moved ("cut") or copied files and folders.
+function Settings.relocateLinks(ops, mode)
+    local links = Settings.loadBookLinks()
+    local changed = false
+    for _, op in ipairs(ops or {}) do
+        local added, removed = {}, {}
+        for path, id in pairs(links.by_path) do
+            local new_path = Settings.remapPath(path, op)
+            if new_path then
+                added[new_path] = id
+                if mode ~= "copy" then table.insert(removed, path) end
+            end
+        end
+        for _, path in ipairs(removed) do links.by_path[path] = nil end
+        for path, id in pairs(added) do
+            links.by_path[path] = id
+            changed = true
+        end
+        if mode ~= "copy" then
+            for id, path in pairs(links.by_id) do
+                local new_path = Settings.remapPath(path, op)
+                if new_path then
+                    links.by_id[id] = new_path
+                    changed = true
+                end
+            end
+        end
+    end
+    if not changed then return true end
+    return Settings.saveBookLinks(links)
+end
+
 --- Drops links to removed files. A book with a surviving copy is re-linked to it.
 -- @param gone table set of removed paths
 -- @param survivors table|nil map of book id -> remaining path

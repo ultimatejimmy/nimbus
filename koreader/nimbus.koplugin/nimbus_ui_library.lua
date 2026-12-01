@@ -44,6 +44,9 @@ R.Widgets = require("nimbus_ui_widgets")
 R.theme = require("nimbus_theme")
 R.UISettings = require("nimbus_ui_settings")
 R.FolderMenu = require("nimbus_ui_folder")
+R.PasteUI = require("nimbus_ui_paste")
+R.Clipboard = require("nimbus_clipboard")
+R.KO = require("gettext")
 
 local UILibrary = {}
 R.Widgets.applyMixin(UILibrary, require("nimbus_ui_book_card"))
@@ -333,6 +336,84 @@ function UILibrary.buildView(on_open_book, opts)
         else
             R.Widgets.showToast(success_msg, 2.5)
         end
+    end
+
+    --- The device folder the shelf is showing.
+    function shelf_cache.deviceDir()
+        return current_folder or R.Scanner.getEffectiveBooksDirs()[1]
+    end
+
+    --- Opens the parent folder; false when already at the top.
+    function shelf_cache.goUp()
+        local info = shelf_cache.folder_info
+        if not (info and info.can_go_up) then return false end
+        local tab = R.Settings.load().library_active_tab or "device"
+        if tab == "device" then
+            current_folder = info.parent_dir
+        else
+            current_cloud_dir = info.parent_dir or ""
+        end
+        current_page = table.remove(shelf_cache.folder_page_stack[tab]) or 1
+        shelf_cache.data_dirty = true
+        renderShelf()
+        return true
+    end
+
+    function shelf_cache.startSelect(item)
+        select_state.active = true
+        select_state.map = {}
+        local key = UILibrary.getSelectionKey(item)
+        if key then select_state.map[key] = item end
+        renderShelf()
+    end
+
+    --- Cuts or copies books and folders, then leaves select mode so the paste bar shows.
+    function shelf_cache.copyToClipboard(mode, items)
+        local paths = {}
+        for _, item in ipairs(items) do
+            local path = item.local_path
+            if item.is_folder then path = item.path end
+            if path then table.insert(paths, path) end
+        end
+        if not R.Clipboard.set(mode, paths) then
+            R.Widgets.showToast(_("No books selected."), 2)
+            return
+        end
+        UILibrary.exitSelectMode(select_state)
+        renderShelf()
+    end
+
+    function shelf_cache.pasteInto(dir)
+        R.PasteUI.run(dir, function()
+            refreshLocalBooks(false)
+            if isAlive() then renderShelf() end
+        end)
+    end
+
+    function shelf_cache.newFolder(parent)
+        R.PasteUI.newFolder(parent, function()
+            shelf_cache.data_dirty = true
+            if isAlive() then renderShelf() end
+        end)
+    end
+
+    --- Every book inside a folder tile on the current tab, including sub-folders.
+    function shelf_cache.booksInFolder(folder)
+        local out = {}
+        if (R.Settings.load().library_active_tab or "device") == "device" then
+            for _, b in ipairs(device_books or {}) do
+                if #R.Scanner.localPathsOf(b, folder.path or "") > 0 then table.insert(out, b) end
+            end
+        else
+            local prefix = tostring(folder.path or ""):gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", "")
+            for _, b in ipairs(shelf_cache.cloud_books or {}) do
+                local rel = tostring(b.relative_dir or ""):gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", "")
+                if prefix ~= "" and (rel == prefix or rel:sub(1, #prefix + 1) == prefix .. "/") then
+                    table.insert(out, b)
+                end
+            end
+        end
+        return out
     end
 
     local function fetchCloudSilently(force)
@@ -878,6 +959,7 @@ function UILibrary.buildView(on_open_book, opts)
                     size = search_icon_sz,
                     padding = sc(3),
                     callback = function()
+                        UILibrary.exitSelectMode(select_state)
                         search_query = ""
                         current_page = 1
                         shelf_cache.folder_page_stack[active_tab] = {}
@@ -901,6 +983,7 @@ function UILibrary.buildView(on_open_book, opts)
             },
             function()
                 showSearchDialog(search_query, function(next_q)
+                    UILibrary.exitSelectMode(select_state)
                     search_query = next_q
                     current_page = 1
                     shelf_cache.folder_page_stack[active_tab] = {}
@@ -948,6 +1031,7 @@ function UILibrary.buildView(on_open_book, opts)
             local c = R.Settings.load()
             c.library_active_tab = next_tab
             R.Settings.save(c)
+            UILibrary.exitSelectMode(select_state)
             current_page = 1
             shelf_cache.data_dirty = true
             renderShelf()
@@ -959,17 +1043,31 @@ function UILibrary.buildView(on_open_book, opts)
         local sub_left_items = { align = "center" }
 
         if select_state.active then
-            local sel_count = UILibrary.countSelected(select_state)
+            local can_go_up = use_folders and folder_info and folder_info.can_go_up
+            if can_go_up then
+                table.insert(sub_left_items, R.Widgets.createIconButton{
+                    icon = "chevron-left.svg",
+                    size = sub_icon_sz,
+                    padding = sc(4),
+                    callback = function()
+                        -- Selection covers one folder level, so leaving the folder ends it.
+                        UILibrary.exitSelectMode(select_state)
+                        shelf_cache.goUp()
+                    end,
+                })
+            end
             table.insert(sub_left_items, R.TextWidget:new{
-                text = string.format(_("%d selected"), sel_count),
+                text = can_go_up and tostring(folder_info.current_label or "")
+                    or (FILTER_LABELS[current_filter] or _("All Books")),
                 face = R.Font:getFace("cfont", is_sui and R.theme.fs("body") or 15),
                 bold = true,
                 fgcolor = R.Blitbuffer.COLOR_BLACK,
+                max_width = math.floor(sw * 0.55),
             })
             sub_tools = R.HorizontalGroup:new{
                 align = "center",
                 R.Widgets.createButton{
-                    text = _("All"),
+                    text = _("Select all"),
                     padding = sc(3),
                     padding_h = sc(8),
                     text_font_size = R.theme.fs and R.theme.fs("detail") or 14,
@@ -981,69 +1079,19 @@ function UILibrary.buildView(on_open_book, opts)
                         renderShelf()
                     end,
                 },
-                R.HorizontalSpan:new{ width = sc(6) },
-                R.Widgets.createButton{
-                    text = _("Actions…"),
-                    is_primary = true,
-                    padding = sc(3),
-                    padding_h = sc(8),
-                    text_font_size = R.theme.fs and R.theme.fs("detail") or 14,
-                    callback = function()
-                        UILibrary.showBatchActionsDialog(UILibrary.getSelectedList(select_state), {
-                            current_folder = (active_tab == "device") and (current_folder or (R.Scanner.getEffectiveBooksDirs()[1])) or nil,
-                            on_exit_select = function() UILibrary.exitSelectMode(select_state) end,
-                            on_refresh = function(force_rescan)
-                                refreshLocalBooks(force_rescan)
-                                if isAlive() then renderShelf() end
-                            end,
-                            on_upload_batch = function(batch_list)
-                                UILibrary.uploadBookBatch(batch_list, opts.open_doc_info and opts.open_doc_info.open_doc, function(ok, _, toast_msg)
-                                    if ok then
-                                        catalog_data, merged_progress = R.Sync.loadCachedCatalog()
-                                        shelf_cache.mergeLocalProgressIntoMerged()
-                                        refreshLocalBooks(false)
-                                        if isAlive() then renderShelf() end
-                                    end
-                                    if toast_msg then R.Widgets.showToast(toast_msg, 3) end
-                                end)
-                            end,
-                            on_offload_batch = function(off_list)
-                                local paths = {}
-                                for _, book in ipairs(off_list) do
-                                    for _, p in ipairs(R.Scanner.localPathsOf(book)) do table.insert(paths, p) end
-                                end
-                                offloadLocalFiles(paths, string.format(_("Offloaded %d book(s)."), #off_list))
-                            end,
-                            on_delete_cloud_batch = function(cloud_list)
-                                R.Sync.deleteCloudBooksBatch(cloud_list, function(ok_bg, res)
-                                    if ok_bg and type(res) == "table" and res.ok then
-                                        if res.catalog then catalog_data = res.catalog end
-                                        refreshLocalBooks(false)
-                                        if isAlive() then renderShelf() end
-                                        R.Widgets.showToast(string.format(_("Deleted %d book(s) from Cloud."), res.count or #cloud_list), 2.5)
-                                    else
-                                        R.Widgets.showToast(_("Failed to delete from cloud: ") .. tostring((type(res) == "table" and res.err) or res), 4)
-                                    end
-                                end)
-                            end,
-                        })
-                    end,
-                },
-                R.HorizontalSpan:new{ width = sc(6) },
-                R.Widgets.createButton{
-                    text = _("Done"),
-                    padding = sc(3),
-                    padding_h = sc(8),
-                    text_font_size = R.theme.fs and R.theme.fs("detail") or 14,
-                    callback = function()
-                        UILibrary.exitSelectMode(select_state)
-                        renderShelf()
-                    end,
-                },
             }
         else
         sub_tools = R.HorizontalGroup:new{
             align = "center",
+            (active_tab == "device" and use_folders) and R.Widgets.createIconButton{
+                icon = "folder-plus.svg",
+                size = sub_icon_sz,
+                padding = sc(4),
+                callback = function()
+                    shelf_cache.newFolder(folder_info and folder_info.current_dir or shelf_cache.deviceDir())
+                end,
+            } or R.HorizontalSpan:new{ width = 0 },
+            R.HorizontalSpan:new{ width = sc(6) },
             R.Widgets.createIconButton{
                 icon = (view_mode == "cover") and "list.svg" or "grid.svg",
                 size = sub_icon_sz,
@@ -1094,16 +1142,7 @@ function UILibrary.buildView(on_open_book, opts)
                         },
                     },
                 },
-                function()
-                    if active_tab == "device" then
-                        current_folder = folder_info.parent_dir
-                    else
-                        current_cloud_dir = folder_info.parent_dir or ""
-                    end
-                    current_page = table.remove(shelf_cache.folder_page_stack[active_tab]) or 1
-                    shelf_cache.data_dirty = true
-                    renderShelf()
-                end
+                function() shelf_cache.goUp() end
             )
             table.insert(sub_left_items, up_btn)
         else
@@ -1237,6 +1276,53 @@ function UILibrary.buildView(on_open_book, opts)
         }
         local header_h = header_frame:getSize().h + sc(1) + tab_bar:getSize().h + sub_toolbar:getSize().h + sc(1)
         local footer_h = math.max(sc(48), prev_btn:getSize().h + sc(10), next_btn:getSize().h + sc(10), page_label_probe:getSize().h + sc(10))
+        local pager_h = footer_h
+        local function selectionFooter(page, total)
+            local picked = function() return UILibrary.getSelectedList(select_state) end
+            local actions = {}
+            if active_tab == "device" then
+                table.insert(actions, { icon = "scissors.svg", label = R.KO("Cut"),
+                    callback = function() shelf_cache.copyToClipboard("cut", picked()) end })
+                table.insert(actions, { icon = "copy.svg", label = R.KO("Copy"),
+                    callback = function() shelf_cache.copyToClipboard("copy", picked()) end })
+            end
+            table.insert(actions, { icon = "more-horizontal.svg", label = _("More"),
+                callback = function() shelf_cache.showSelectionActions() end })
+            table.insert(actions, { icon = "check.svg", label = _("Done"),
+                callback = function()
+                    UILibrary.exitSelectMode(select_state)
+                    renderShelf()
+                end })
+            return UILibrary.buildSelectionFooter{
+                width = sw,
+                count = UILibrary.countSelected(select_state),
+                page = page,
+                total = total,
+                on_prev = function() if current_page > 1 then current_page = current_page - 1; renderShelf() end end,
+                on_next = function() if current_page < total_pages then current_page = current_page + 1; renderShelf() end end,
+                actions = actions,
+            }
+        end
+        local dock = nil
+        if select_state.active then
+            footer_h = selectionFooter(1, 1):getSize().h
+        elseif active_tab == "device" and use_folders then
+            local clip = R.Clipboard.get()
+            if clip then
+                local dest = folder_info and folder_info.current_dir or shelf_cache.deviceDir()
+                dock = R.PasteUI.buildDock{
+                    state = clip,
+                    dest = dest,
+                    width = sw,
+                    on_paste = function() shelf_cache.pasteInto(dest) end,
+                    on_clear = function()
+                        R.Clipboard.clear()
+                        renderShelf()
+                    end,
+                }
+                footer_h = pager_h + dock:getSize().h
+            end
+        end
         local avail_h = sh - header_h - footer_h
 
         local title_fs = R.theme.fs and R.theme.fs("detail") or 14
@@ -1264,7 +1350,8 @@ function UILibrary.buildView(on_open_book, opts)
 
         local per_page = (view_mode == "cover")
             and grid.per_page
-            or math.max(1, math.floor(avail_h / sc(is_sui and 100 or 92)))
+            -- A list row is its thumbnail, padding and divider; a short estimate clips the last row.
+            or math.max(1, math.floor(avail_h / (is_sui and sc(100) or (sc(8) * 2 + sc(76) + sc(1)))))
         local cur_page_key = tostring(view_mode) .. ":" .. tostring(per_page)
 
         if not shelf_cache.pages or shelf_cache.pages_key ~= cur_page_key then
@@ -1393,13 +1480,15 @@ function UILibrary.buildView(on_open_book, opts)
                     if isAlive() then renderShelf() end
                 end,
                 current_folder = (active_tab == "device") and (current_folder or (R.Scanner.getEffectiveBooksDirs()[1])) or nil,
-                on_start_select = function(start_item)
-                    select_state.active = true
-                    select_state.map = {}
-                    local k = UILibrary.getSelectionKey(start_item)
-                    if k then select_state.map[k] = start_item end
-                    if isAlive() then renderShelf() end
-                end,
+                on_start_select = function(start_item) shelf_cache.startSelect(start_item) end,
+                on_clip = (active_tab == "device") and function(mode, clip_item)
+                    shelf_cache.copyToClipboard(mode, { clip_item })
+                end or nil,
+                on_paste = (active_tab == "device") and function()
+                    shelf_cache.pasteInto(shelf_cache.deviceDir())
+                end or nil,
+                can_paste = active_tab == "device"
+                    and R.Clipboard.canPasteInto(R.Clipboard.get(), shelf_cache.deviceDir()) == true,
                 on_show_folder = function(target_path)
                     if embedded_fm and embedded_fm._nimbus_orig_fc then
                         local slot = (embedded_fm._navbar_inner and embedded_fm._navbar_inner[1])
@@ -1430,6 +1519,11 @@ function UILibrary.buildView(on_open_book, opts)
         end
 
         local function handlePrimaryTap(item)
+            if select_state.active then
+                UILibrary.toggleItemSelection(select_state, item)
+                renderShelf()
+                return
+            end
             if item.is_folder then
                 table.insert(shelf_cache.folder_page_stack[active_tab], current_page)
                 if active_tab == "device" then
@@ -1440,11 +1534,6 @@ function UILibrary.buildView(on_open_book, opts)
                 search_query = ""
                 current_page = 1
                 shelf_cache.data_dirty = true
-                renderShelf()
-                return
-            end
-            if select_state.active then
-                UILibrary.toggleItemSelection(select_state, item)
                 renderShelf()
                 return
             end
@@ -1469,29 +1558,86 @@ function UILibrary.buildView(on_open_book, opts)
                 getSelectionKey = UILibrary.getSelectionKey,
                 closeLibrary = UILibrary.close,
                 handlePrimaryTap = handlePrimaryTap,
+                startSelect = shelf_cache.startSelect,
+                copyToClipboard = shelf_cache.copyToClipboard,
+                pasteInto = shelf_cache.pasteInto,
+                newFolder = shelf_cache.newFolder,
+                booksInFolder = shelf_cache.booksInFolder,
+                uploadBooks = function(list)
+                    UILibrary.uploadBookBatch(list, opts.open_doc_info and opts.open_doc_info.open_doc, function(ok, _, toast_msg)
+                        if ok then
+                            catalog_data, merged_progress = R.Sync.loadCachedCatalog()
+                            refreshLocalBooks(false)
+                            if isAlive() then renderShelf() end
+                        end
+                        if toast_msg then R.Widgets.showToast(toast_msg, 3) end
+                    end)
+                end,
                 refreshLocalBooks = refreshLocalBooks,
                 renderShelf = function() renderShelf() end,
                 isAlive = function() return isAlive() end,
             }
         end
 
+        shelf_cache.showSelectionActions = function()
+            UILibrary.showBatchActionsDialog(UILibrary.getSelectedList(select_state), {
+                books_in_folder = shelf_cache.booksInFolder,
+                on_delete_folders = (active_tab == "device") and function(folders, books)
+                    R.FolderMenu.confirmDelete(folders, books, folderMenuCtx(), function()
+                        UILibrary.exitSelectMode(select_state)
+                    end)
+                end or nil,
+                on_exit_select = function() UILibrary.exitSelectMode(select_state) end,
+                on_refresh = function(force_rescan)
+                    refreshLocalBooks(force_rescan)
+                    if isAlive() then renderShelf() end
+                end,
+                on_upload_batch = function(batch_list)
+                    UILibrary.uploadBookBatch(batch_list, opts.open_doc_info and opts.open_doc_info.open_doc, function(ok, _, toast_msg)
+                        if ok then
+                            catalog_data, merged_progress = R.Sync.loadCachedCatalog()
+                            shelf_cache.mergeLocalProgressIntoMerged()
+                            refreshLocalBooks(false)
+                            if isAlive() then renderShelf() end
+                        end
+                        if toast_msg then R.Widgets.showToast(toast_msg, 3) end
+                    end)
+                end,
+                on_offload_batch = function(off_list)
+                    local paths = {}
+                    for _, book in ipairs(off_list) do
+                        for _, p in ipairs(R.Scanner.localPathsOf(book, book.offload_scope)) do
+                            table.insert(paths, p)
+                        end
+                    end
+                    offloadLocalFiles(paths, string.format(_("Offloaded %d book(s)."), #off_list))
+                end,
+                on_delete_cloud_batch = function(cloud_list)
+                    R.Sync.deleteCloudBooksBatch(cloud_list, function(ok_bg, res)
+                        if ok_bg and type(res) == "table" and res.ok then
+                            if res.catalog then catalog_data = res.catalog end
+                            refreshLocalBooks(false)
+                            if isAlive() then renderShelf() end
+                            R.Widgets.showToast(string.format(_("Deleted %d book(s) from Cloud."), res.count or #cloud_list), 2.5)
+                        else
+                            R.Widgets.showToast(_("Failed to delete from cloud: ") .. tostring((type(res) == "table" and res.err) or res), 4)
+                        end
+                    end)
+                end,
+            })
+        end
+
         local function openActionsMenu(item)
-            if item.is_folder then
-                R.FolderMenu.show(item, folderMenuCtx())
-                return
-            end
             if select_state.active then
                 if not UILibrary.isItemSelected(select_state, item) then
                     UILibrary.toggleItemSelection(select_state, item)
+                    renderShelf()
                 end
-                UILibrary.showBatchActionsDialog(UILibrary.getSelectedList(select_state), {
-                    current_folder = (active_tab == "device") and (current_folder or (R.Scanner.getEffectiveBooksDirs()[1])) or nil,
-                    on_exit_select = function() UILibrary.exitSelectMode(select_state) end,
-                    on_refresh = function(force_rescan)
-                        refreshLocalBooks(force_rescan)
-                        if isAlive() then renderShelf() end
-                    end,
-                })
+                shelf_cache.showSelectionActions()
+                return
+            end
+            if item.is_folder then
+                R.FolderMenu.show(item, folderMenuCtx())
                 return
             end
             UILibrary.showBookActionsMenu(item, merged_progress[item.cloud_id or item.id], makeBookActionOpts())
@@ -1501,6 +1647,8 @@ function UILibrary.buildView(on_open_book, opts)
             local empty_msg
             if has_query or current_filter ~= "all" then
                 empty_msg = _("No books match your search or filter.\n\nTap ✕ in the search bar or change the filter above.")
+            elseif active_tab == "device" and folder_info and folder_info.can_go_up then
+                empty_msg = _("This folder is empty.\n\nPaste what you cut, or make a folder inside it.")
             elseif active_tab == "device" then
                 empty_msg = _("No books found in this folder.\n\nSet your Book Folder in Settings or open a book in KOReader.")
             elseif not configured then
@@ -1513,7 +1661,7 @@ function UILibrary.buildView(on_open_book, opts)
                 bordersize = 0,
                 width = sw,
                 R.CenterContainer:new{
-                    dimen = R.Geom:new{ w = sw - sc(48), h = sh - sc(260) },
+                    dimen = R.Geom:new{ w = sw - sc(48), h = math.max(sc(80), avail_h - sc(70)) },
                     R.TextBoxWidget:new{
                         text = empty_msg,
                         face = R.Font:getFace("cfont", R.theme.fs and R.theme.fs("body") or 16),
@@ -1543,6 +1691,9 @@ function UILibrary.buildView(on_open_book, opts)
                     dots_w and R.HorizontalSpan:new{ width = sc(4) } or R.HorizontalSpan:new{ width = 0 },
                     dots_w or R.HorizontalSpan:new{ width = 0 },
                 }
+                if select_state.active then
+                    right_cluster = R.HorizontalGroup:new{ R.HorizontalSpan:new{ width = 0 } }
+                end
                 local right_reserve = right_cluster:getSize().w + sc(8)
                 local thumb_w, thumb_h = sc(54), sc(76)
                 local text_w = content_inner - right_reserve - thumb_w - sc(10)
@@ -1604,7 +1755,7 @@ function UILibrary.buildView(on_open_book, opts)
                     local authors_str = type(item.authors) == "table" and table.concat(item.authors, ", ") or tostring(item.authors or "")
                     sub_line = (authors_str ~= "" and (authors_str .. "  ·  ") or "") .. tostring(item.format or ""):upper()
                 end
-                local sel_cb_w = (select_state.active and not item.is_folder) and R.ImageWidget:new{
+                local sel_cb_w = select_state.active and R.ImageWidget:new{
                     file = R.Widgets.getAssetPath(UILibrary.isItemSelected(select_state, item) and "check-square.svg" or "square.svg"),
                     width = R.theme.icon and R.theme.icon(20) or sc(20),
                     height = R.theme.icon and R.theme.icon(20) or sc(20),
@@ -1776,17 +1927,18 @@ function UILibrary.buildView(on_open_book, opts)
                             },
                         })
                     end
-                    if select_state.active and UILibrary.isItemSelected(select_state, item) then
-                        local sel_badge = R.Widgets.createCircleBadge{ icon = "check-white.svg" }
-                        table.insert(cover_with_badge, R.LeftContainer:new{
-                            dimen = R.Geom:new{ w = cover_slot_w, h = sel_badge:getSize().h + sc(12) },
-                            R.FrameContainer:new{
-                                padding = sc(6),
-                                bordersize = 0,
-                                sel_badge,
-                            },
-                        })
+                end
+
+                if select_state.active then
+                    local chosen = UILibrary.isItemSelected(select_state, item)
+                    if chosen then
+                        table.insert(cover_with_badge, R.Widgets.createSelectionFrame(cover_slot_w, cover_slot_h))
                     end
+                    local badge = R.Widgets.createCircleBadge(chosen and { icon = "check-white.svg" } or { empty = true })
+                    table.insert(cover_with_badge, R.LeftContainer:new{
+                        dimen = R.Geom:new{ w = cover_slot_w, h = badge:getSize().h + sc(12) },
+                        R.FrameContainer:new{ padding = sc(6), bordersize = 0, badge },
+                    })
                 end
 
                 local cell_content = R.Widgets.makeTapItem(
@@ -1832,9 +1984,9 @@ function UILibrary.buildView(on_open_book, opts)
             bordersize = 0,
             background = R.Blitbuffer.COLOR_WHITE,
             width = sw,
-            height = footer_h,
+            height = pager_h,
             R.CenterContainer:new{
-                dimen = R.Geom:new{ w = sw - sc(20), h = footer_h - sc(10) },
+                dimen = R.Geom:new{ w = sw - sc(20), h = pager_h - sc(10) },
                 R.HorizontalGroup:new{
                     align = "center",
                     current_page > 1 and prev_btn or R.HorizontalSpan:new{ width = prev_w },
@@ -1845,6 +1997,17 @@ function UILibrary.buildView(on_open_book, opts)
                 },
             },
         }
+
+        if select_state.active then
+            footer_frame = R.FrameContainer:new{
+                bordersize = 0,
+                padding = 0,
+                background = R.Blitbuffer.COLOR_WHITE,
+                selectionFooter(current_page, total_pages),
+            }
+        elseif dock then
+            footer_frame = R.VerticalGroup:new{ align = "left", dock, footer_frame }
+        end
 
         local top_margin = 0
         local shelf_bg = R.FrameContainer:new{
@@ -1909,12 +2072,12 @@ function UILibrary.buildView(on_open_book, opts)
     host_container.key_events.PrevPage = { { "PgUp" }, { "Prev" }, { "LPgBack" }, { "RPgBack" } }
     host_container.key_events.NextPage = { { "PgDn" }, { "Next" }, { "LPgFwd" }, { "RPgFwd" } }
     host_container.key_events.OpenMenu = { { "Menu" } }
-    if not is_home then
-        host_container.key_events.Close = { { "Back" }, { "Escape" } }
-    end
+    -- On the home screen Back only matters while selecting, so it gets its own handler.
+    local back_event = is_home and "EndSelect" or "Close"
+    host_container.key_events[back_event] = { { "Back" }, { "Escape" } }
     if R.Device and R.Device.input and R.Device.input.group then
-        if not is_home and R.Device.input.group.Back then
-            table.insert(host_container.key_events.Close, { R.Device.input.group.Back })
+        if R.Device.input.group.Back then
+            table.insert(host_container.key_events[back_event], { R.Device.input.group.Back })
         end
         if R.Device.input.group.PgBack then table.insert(host_container.key_events.PrevPage, { R.Device.input.group.PgBack }) end
         if R.Device.input.group.PgFwd then table.insert(host_container.key_events.NextPage, { R.Device.input.group.PgFwd }) end
@@ -1963,12 +2126,17 @@ function UILibrary.buildView(on_open_book, opts)
     host_container.onClose = function()
         if select_state.active then
             UILibrary.exitSelectMode(select_state)
-            renderShelf()
+            if not shelf_cache.goUp() then renderShelf() end
             return true
         end
         if is_home then return true end
         UILibrary.close()
         return true
+    end
+    host_container.onEndSelect = function()
+        -- Unhandled when not selecting, so Back keeps its usual KOReader meaning.
+        if not select_state.active then return false end
+        return host_container.onClose()
     end
     host_container.onCloseWidget = function()
         is_destroyed = true

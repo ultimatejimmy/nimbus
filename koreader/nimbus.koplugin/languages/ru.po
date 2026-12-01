@@ -1263,3 +1263,105 @@ msgstr "Не удалось удалить файлов: %d."
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "Папка '%s' сохранена, так как в ней остались другие файлы."
 
+msgid "%d book(s)"
+msgstr "Книг: %d"
+
+msgid "%d folder(s)"
+msgstr "Папок: %d"
+
+msgid "%d of %d in cloud"
+msgstr "%d из %d в облаке"
+
+msgid "%d of %d on this device"
+msgstr "%d из %d на этом устройстве"
+
+msgid "%d%% read"
+msgstr "Прочитано %d%%"
+
+msgid "%s has something with the same name."
+msgstr "В %s уже есть элемент с таким именем."
+
+msgid "A folder cannot be pasted into itself."
+msgstr "Нельзя вставить папку в саму себя."
+
+msgid "Already there"
+msgstr "Уже есть"
+
+msgid "CLOUD"
+msgstr "ОБЛАКО"
+
+msgid "Cancel paste"
+msgstr "Отменить вставку"
+
+msgid "Copied %d item(s)."
+msgstr "Скопировано элементов: %d."
+
+msgid "Copying %s"
+msgstr "Копирование: %s"
+
+msgid "Could not paste %d item(s)."
+msgstr "Не удалось вставить элементов: %d."
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "Удалить с устройства папки (%d) и книги (%d)?"
+
+msgid "Delete folder…"
+msgstr "Удалить папку…"
+
+msgid "Delete from cloud…"
+msgstr "Удалить из облака…"
+
+msgid "Do the same for the other %d"
+msgstr "Так же для остальных: %d"
+
+msgid "FOLDER"
+msgstr "ПАПКА"
+
+msgid "From %s: %s"
+msgstr "Из %s: %s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "Оставить оба (переименовать вставляемый)"
+
+msgid "More"
+msgstr "Ещё"
+
+msgid "Moved %d item(s)."
+msgstr "Перемещено элементов: %d."
+
+msgid "Moving %s"
+msgstr "Перемещение: %s"
+
+msgid "New folder inside"
+msgstr "Новая папка внутри"
+
+msgid "Not started"
+msgstr "Не начато"
+
+msgid "Paste here"
+msgstr "Вставить сюда"
+
+msgid "Pasting"
+msgstr "Вставляется"
+
+msgid "Replace"
+msgstr "Заменить"
+
+msgid "Select all"
+msgstr "Выбрать все"
+
+msgid "Skip"
+msgstr "Пропустить"
+
+msgid "These are already in this folder."
+msgstr "Они уже находятся в этой папке."
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "Эта папка пуста.\n\nВставьте вырезанное или создайте в ней папку."
+
+msgid "Upload new books"
+msgstr "Загрузить новые книги"
+
+msgid "“%s” is already here"
+msgstr "«%s» уже здесь"
+

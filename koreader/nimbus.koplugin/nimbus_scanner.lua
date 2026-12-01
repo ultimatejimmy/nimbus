@@ -704,6 +704,47 @@ function Scanner.unregisterLocalBook(filepath, cloud_id)
     Scanner.removeLocalPaths(paths)
 end
 
+--- Updates the cache and book links after a paste, without a re-scan.
+-- @param ops table Array of { from, to, is_dir, replaced }
+-- @param mode string "cut" or "copy"
+function Scanner.applyPaste(ops, mode)
+    local replaced = {}
+    for _, op in ipairs(ops or {}) do
+        if op.replaced then table.insert(replaced, op.to) end
+    end
+    if #replaced > 0 then Scanner.removeLocalPaths(replaced) end
+
+    local cache = loadMemCache()
+    local changed = false
+    for _, op in ipairs(ops or {}) do
+        for _, item in ipairs(cache) do
+            local paths, touched = {}, false
+            for _, p in ipairs(Scanner.localPathsOf(item)) do
+                local new_path = Settings.remapPath(p, op)
+                if new_path then
+                    touched = true
+                    if mode == "copy" then table.insert(paths, p) end
+                    table.insert(paths, new_path)
+                else
+                    table.insert(paths, p)
+                end
+            end
+            if touched then
+                changed = true
+                local primary = mode ~= "copy" and Settings.remapPath(item.local_path or "", op)
+                if primary then
+                    item.local_path = primary
+                    item.filename = primary:match("([^/]+)$")
+                    if not item.cloud_id then item.id = primary end
+                end
+                item.all_local_paths = paths
+            end
+        end
+    end
+    if changed then saveLocalBooksCacheDisk(cache) end
+    Settings.relocateLinks(ops, mode)
+end
+
 --- Deletes files from the device, then updates the cache and links for those really gone.
 -- @return table removed paths, table failed paths
 function Scanner.deleteLocalFiles(paths)
@@ -997,6 +1038,27 @@ local function buildFolderItems(folder_buckets, books, merged_progress)
     return folders, books, items
 end
 
+local function isListableFolderName(name)
+    return not name:match("^%.") and not name:match("%.sdr$") and not EXCLUDED_DIRS[name]
+end
+
+--- True when a folder tree (to `depth` levels) contains no files, ignoring hidden and .sdr entries.
+local function holdsNoFiles(dir, depth)
+    local ok, empty = pcall(function()
+        for name in lfs.dir(dir) do
+            if isListableFolderName(name) then
+                local path = dir .. "/" .. name
+                if lfs.attributes(path, "mode") ~= "directory" or depth <= 0
+                        or not holdsNoFiles(path, depth - 1) then
+                    return false
+                end
+            end
+        end
+        return true
+    end)
+    return ok and empty == true
+end
+
 --- Lists folders (containing supported books) and books directly inside `dir_path` (or root_dirs).
 function Scanner.listFolderContents(dir_path, device_books, root_dirs, merged_progress)
     root_dirs = root_dirs or Scanner.getEffectiveBooksDirs()
@@ -1013,18 +1075,42 @@ function Scanner.listFolderContents(dir_path, device_books, root_dirs, merged_pr
     local folder_buckets = {}
 
     for _, b in ipairs(device_books or {}) do
-        local lp = b.local_path
-        if lp and lp:sub(1, #prefix) == prefix then
-            local rel = lp:sub(#prefix + 1)
-            local sub = rel:match("^([^/]+)/")
-            if sub then
-                local sub_path = norm_cur .. "/" .. sub
-                folder_buckets[sub_path] = folder_buckets[sub_path] or {}
-                table.insert(folder_buckets[sub_path], b)
-            else
-                table.insert(books, b)
+        -- A book with copies is listed in every folder that holds one of them.
+        for _, lp in ipairs(Scanner.localPathsOf(b)) do
+            if lp:sub(1, #prefix) == prefix then
+                local item = b
+                if lp ~= b.local_path then
+                    item = {}
+                    for k, v in pairs(b) do item[k] = v end
+                    item.local_path = lp
+                    item.filename = lp:match("([^/]+)$")
+                end
+                local rel = lp:sub(#prefix + 1)
+                local sub = rel:match("^([^/]+)/")
+                if sub then
+                    local sub_path = norm_cur .. "/" .. sub
+                    folder_buckets[sub_path] = folder_buckets[sub_path] or {}
+                    table.insert(folder_buckets[sub_path], item)
+                else
+                    table.insert(books, item)
+                end
             end
         end
+    end
+
+    -- Folders without any files (just made, or emptied) hold no books but must still be shown.
+    if lfs and lfs.dir and lfs.attributes then
+        pcall(function()
+            for name in lfs.dir(norm_cur) do
+                if isListableFolderName(name) and not Scanner.isBookFile(name) then
+                    local sub_path = norm_cur .. "/" .. name
+                    if not folder_buckets[sub_path] and lfs.attributes(sub_path, "mode") == "directory"
+                            and holdsNoFiles(sub_path, 3) then
+                        folder_buckets[sub_path] = {}
+                    end
+                end
+            end
+        end)
     end
 
     local folders, sorted_books, items = buildFolderItems(folder_buckets, books, merged_progress)

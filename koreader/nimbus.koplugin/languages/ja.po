@@ -1263,3 +1263,105 @@ msgstr "%d 個のファイルを削除できませんでした。"
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "フォルダー「%s」には他のファイルが残っているため、保持されました。"
 
+msgid "%d book(s)"
+msgstr "%d 冊"
+
+msgid "%d folder(s)"
+msgstr "%d フォルダー"
+
+msgid "%d of %d in cloud"
+msgstr "%d / %d 件がクラウドにあります"
+
+msgid "%d of %d on this device"
+msgstr "%d / %d 件がこの端末にあります"
+
+msgid "%d%% read"
+msgstr "%d%% 読了"
+
+msgid "%s has something with the same name."
+msgstr "%s には同じ名前の項目があります。"
+
+msgid "A folder cannot be pasted into itself."
+msgstr "フォルダーをそれ自身の中には貼り付けられません。"
+
+msgid "Already there"
+msgstr "既存"
+
+msgid "CLOUD"
+msgstr "クラウド"
+
+msgid "Cancel paste"
+msgstr "貼り付けを中止"
+
+msgid "Copied %d item(s)."
+msgstr "%d 件をコピーしました。"
+
+msgid "Copying %s"
+msgstr "%s をコピー中"
+
+msgid "Could not paste %d item(s)."
+msgstr "%d 件を貼り付けられませんでした。"
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "%d 個のフォルダーと %d 冊をこの端末から削除しますか？"
+
+msgid "Delete folder…"
+msgstr "フォルダーを削除…"
+
+msgid "Delete from cloud…"
+msgstr "クラウドから削除…"
+
+msgid "Do the same for the other %d"
+msgstr "残り %d 件にも適用"
+
+msgid "FOLDER"
+msgstr "フォルダー"
+
+msgid "From %s: %s"
+msgstr "%s から: %s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "両方残す (貼り付ける方の名前を変更)"
+
+msgid "More"
+msgstr "その他"
+
+msgid "Moved %d item(s)."
+msgstr "%d 件を移動しました。"
+
+msgid "Moving %s"
+msgstr "%s を移動中"
+
+msgid "New folder inside"
+msgstr "中に新しいフォルダー"
+
+msgid "Not started"
+msgstr "未読"
+
+msgid "Paste here"
+msgstr "ここに貼り付け"
+
+msgid "Pasting"
+msgstr "貼り付ける項目"
+
+msgid "Replace"
+msgstr "置き換え"
+
+msgid "Select all"
+msgstr "すべて選択"
+
+msgid "Skip"
+msgstr "スキップ"
+
+msgid "These are already in this folder."
+msgstr "これらはすでにこのフォルダーにあります。"
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "このフォルダーは空です。\n\n切り取った項目を貼り付けるか、中にフォルダーを作成してください。"
+
+msgid "Upload new books"
+msgstr "新しい本をアップロード"
+
+msgid "“%s” is already here"
+msgstr "「%s」はすでにあります"
+

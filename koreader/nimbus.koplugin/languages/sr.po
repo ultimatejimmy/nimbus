@@ -1263,3 +1263,105 @@ msgstr "Nije moguće ukloniti datoteka: %d."
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "Fascikla '%s' je zadržana jer još sadrži druge datoteke."
 
+msgid "%d book(s)"
+msgstr "Knjige: %d"
+
+msgid "%d folder(s)"
+msgstr "Fascikle: %d"
+
+msgid "%d of %d in cloud"
+msgstr "%d od %d u oblaku"
+
+msgid "%d of %d on this device"
+msgstr "%d od %d na ovom uređaju"
+
+msgid "%d%% read"
+msgstr "Pročitano %d%%"
+
+msgid "%s has something with the same name."
+msgstr "%s već sadrži stavku sa istim imenom."
+
+msgid "A folder cannot be pasted into itself."
+msgstr "Fascikla ne može da se nalepi u samu sebe."
+
+msgid "Already there"
+msgstr "Postojeće"
+
+msgid "CLOUD"
+msgstr "OBLAK"
+
+msgid "Cancel paste"
+msgstr "Otkaži lepljenje"
+
+msgid "Copied %d item(s)."
+msgstr "Kopirano stavki: %d."
+
+msgid "Copying %s"
+msgstr "Kopiranje: %s"
+
+msgid "Could not paste %d item(s)."
+msgstr "Nije moguće nalepiti stavki: %d."
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "Obrisati sa uređaja fascikle (%d) i knjige (%d)?"
+
+msgid "Delete folder…"
+msgstr "Obriši fasciklu…"
+
+msgid "Delete from cloud…"
+msgstr "Obriši iz oblaka…"
+
+msgid "Do the same for the other %d"
+msgstr "Isto za preostale: %d"
+
+msgid "FOLDER"
+msgstr "FASCIKLA"
+
+msgid "From %s: %s"
+msgstr "Iz %s: %s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "Zadrži oba (preimenuj nalepljenu)"
+
+msgid "More"
+msgstr "Više"
+
+msgid "Moved %d item(s)."
+msgstr "Premešteno stavki: %d."
+
+msgid "Moving %s"
+msgstr "Premeštanje: %s"
+
+msgid "New folder inside"
+msgstr "Nova fascikla unutra"
+
+msgid "Not started"
+msgstr "Nije započeto"
+
+msgid "Paste here"
+msgstr "Nalepi ovde"
+
+msgid "Pasting"
+msgstr "Za lepljenje"
+
+msgid "Replace"
+msgstr "Zameni"
+
+msgid "Select all"
+msgstr "Izaberi sve"
+
+msgid "Skip"
+msgstr "Preskoči"
+
+msgid "These are already in this folder."
+msgstr "Ove stavke su već u ovoj fascikli."
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "Ova fascikla je prazna.\n\nNalepite isečeno ili napravite fasciklu unutra."
+
+msgid "Upload new books"
+msgstr "Otpremi nove knjige"
+
+msgid "“%s” is already here"
+msgstr "„%s“ je već ovde"
+

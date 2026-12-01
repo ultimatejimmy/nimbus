@@ -1263,3 +1263,105 @@ msgstr "Nie udało się usunąć plików: %d."
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "Folder '%s' został zachowany, ponieważ nadal zawiera inne pliki."
 
+msgid "%d book(s)"
+msgstr "Książki: %d"
+
+msgid "%d folder(s)"
+msgstr "Foldery: %d"
+
+msgid "%d of %d in cloud"
+msgstr "%d z %d w chmurze"
+
+msgid "%d of %d on this device"
+msgstr "%d z %d na tym urządzeniu"
+
+msgid "%d%% read"
+msgstr "Przeczytano %d%%"
+
+msgid "%s has something with the same name."
+msgstr "%s zawiera już element o tej samej nazwie."
+
+msgid "A folder cannot be pasted into itself."
+msgstr "Nie można wkleić folderu do niego samego."
+
+msgid "Already there"
+msgstr "Istniejący"
+
+msgid "CLOUD"
+msgstr "CHMURA"
+
+msgid "Cancel paste"
+msgstr "Anuluj wklejanie"
+
+msgid "Copied %d item(s)."
+msgstr "Skopiowano elementy: %d."
+
+msgid "Copying %s"
+msgstr "Kopiowanie: %s"
+
+msgid "Could not paste %d item(s)."
+msgstr "Nie udało się wkleić elementów: %d."
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "Usunąć z urządzenia foldery (%d) i książki (%d)?"
+
+msgid "Delete folder…"
+msgstr "Usuń folder…"
+
+msgid "Delete from cloud…"
+msgstr "Usuń z chmury…"
+
+msgid "Do the same for the other %d"
+msgstr "To samo dla pozostałych: %d"
+
+msgid "FOLDER"
+msgstr "FOLDER"
+
+msgid "From %s: %s"
+msgstr "Z %s: %s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "Zachowaj oba (zmień nazwę wklejanego)"
+
+msgid "More"
+msgstr "Więcej"
+
+msgid "Moved %d item(s)."
+msgstr "Przeniesiono elementy: %d."
+
+msgid "Moving %s"
+msgstr "Przenoszenie: %s"
+
+msgid "New folder inside"
+msgstr "Nowy folder wewnątrz"
+
+msgid "Not started"
+msgstr "Nierozpoczęte"
+
+msgid "Paste here"
+msgstr "Wklej tutaj"
+
+msgid "Pasting"
+msgstr "Wklejany"
+
+msgid "Replace"
+msgstr "Zastąp"
+
+msgid "Select all"
+msgstr "Zaznacz wszystko"
+
+msgid "Skip"
+msgstr "Pomiń"
+
+msgid "These are already in this folder."
+msgstr "Te elementy są już w tym folderze."
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "Ten folder jest pusty.\n\nWklej wycięte elementy lub utwórz folder wewnątrz."
+
+msgid "Upload new books"
+msgstr "Prześlij nowe książki"
+
+msgid "“%s” is already here"
+msgstr "„%s” już tu jest"
+

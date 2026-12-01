@@ -1263,3 +1263,105 @@ msgstr "Não foi possível remover %d arquivo(s)."
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "A pasta '%s' foi mantida porque ainda contém outros arquivos."
 
+msgid "%d book(s)"
+msgstr "%d livro(s)"
+
+msgid "%d folder(s)"
+msgstr "%d pasta(s)"
+
+msgid "%d of %d in cloud"
+msgstr "%d de %d na nuvem"
+
+msgid "%d of %d on this device"
+msgstr "%d de %d neste dispositivo"
+
+msgid "%d%% read"
+msgstr "%d%% lido"
+
+msgid "%s has something with the same name."
+msgstr "%s já contém algo com o mesmo nome."
+
+msgid "A folder cannot be pasted into itself."
+msgstr "Uma pasta não pode ser colada dentro dela mesma."
+
+msgid "Already there"
+msgstr "Já existente"
+
+msgid "CLOUD"
+msgstr "NUVEM"
+
+msgid "Cancel paste"
+msgstr "Cancelar colagem"
+
+msgid "Copied %d item(s)."
+msgstr "%d item(ns) copiado(s)."
+
+msgid "Copying %s"
+msgstr "Copiando %s"
+
+msgid "Could not paste %d item(s)."
+msgstr "Não foi possível colar %d item(ns)."
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "Excluir %d pasta(s) e %d livro(s) deste dispositivo?"
+
+msgid "Delete folder…"
+msgstr "Excluir pasta…"
+
+msgid "Delete from cloud…"
+msgstr "Excluir da nuvem…"
+
+msgid "Do the same for the other %d"
+msgstr "Fazer o mesmo com os outros %d"
+
+msgid "FOLDER"
+msgstr "PASTA"
+
+msgid "From %s: %s"
+msgstr "De %s: %s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "Manter ambos (renomear o colado)"
+
+msgid "More"
+msgstr "Mais"
+
+msgid "Moved %d item(s)."
+msgstr "%d item(ns) movido(s)."
+
+msgid "Moving %s"
+msgstr "Movendo %s"
+
+msgid "New folder inside"
+msgstr "Nova pasta dentro"
+
+msgid "Not started"
+msgstr "Não iniciado"
+
+msgid "Paste here"
+msgstr "Colar aqui"
+
+msgid "Pasting"
+msgstr "A colar"
+
+msgid "Replace"
+msgstr "Substituir"
+
+msgid "Select all"
+msgstr "Selecionar tudo"
+
+msgid "Skip"
+msgstr "Pular"
+
+msgid "These are already in this folder."
+msgstr "Estes já estão nesta pasta."
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "Esta pasta está vazia.\n\nCole o que você recortou ou crie uma pasta dentro dela."
+
+msgid "Upload new books"
+msgstr "Enviar livros novos"
+
+msgid "“%s” is already here"
+msgstr "“%s” já está aqui"
+

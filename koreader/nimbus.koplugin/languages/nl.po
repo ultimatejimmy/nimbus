@@ -1263,3 +1263,105 @@ msgstr "%d bestand(en) konden niet worden verwijderd."
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "Map '%s' is behouden omdat deze nog andere bestanden bevat."
 
+msgid "%d book(s)"
+msgstr "%d boek(en)"
+
+msgid "%d folder(s)"
+msgstr "%d map(pen)"
+
+msgid "%d of %d in cloud"
+msgstr "%d van %d in de cloud"
+
+msgid "%d of %d on this device"
+msgstr "%d van %d op dit apparaat"
+
+msgid "%d%% read"
+msgstr "%d%% gelezen"
+
+msgid "%s has something with the same name."
+msgstr "%s bevat al iets met dezelfde naam."
+
+msgid "A folder cannot be pasted into itself."
+msgstr "Een map kan niet in zichzelf worden geplakt."
+
+msgid "Already there"
+msgstr "Al aanwezig"
+
+msgid "CLOUD"
+msgstr "CLOUD"
+
+msgid "Cancel paste"
+msgstr "Plakken annuleren"
+
+msgid "Copied %d item(s)."
+msgstr "%d item(s) gekopieerd."
+
+msgid "Copying %s"
+msgstr "%s wordt gekopieerd"
+
+msgid "Could not paste %d item(s)."
+msgstr "%d item(s) konden niet worden geplakt."
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "%d map(pen) en %d boek(en) van dit apparaat verwijderen?"
+
+msgid "Delete folder…"
+msgstr "Map verwijderen…"
+
+msgid "Delete from cloud…"
+msgstr "Uit de cloud verwijderen…"
+
+msgid "Do the same for the other %d"
+msgstr "Hetzelfde voor de andere %d"
+
+msgid "FOLDER"
+msgstr "MAP"
+
+msgid "From %s: %s"
+msgstr "Uit %s: %s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "Beide houden (geplakte hernoemen)"
+
+msgid "More"
+msgstr "Meer"
+
+msgid "Moved %d item(s)."
+msgstr "%d item(s) verplaatst."
+
+msgid "Moving %s"
+msgstr "%s wordt verplaatst"
+
+msgid "New folder inside"
+msgstr "Nieuwe submap"
+
+msgid "Not started"
+msgstr "Niet begonnen"
+
+msgid "Paste here"
+msgstr "Hier plakken"
+
+msgid "Pasting"
+msgstr "Te plakken"
+
+msgid "Replace"
+msgstr "Vervangen"
+
+msgid "Select all"
+msgstr "Alles selecteren"
+
+msgid "Skip"
+msgstr "Overslaan"
+
+msgid "These are already in this folder."
+msgstr "Deze staan al in deze map."
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "Deze map is leeg.\n\nPlak wat u hebt geknipt of maak een submap."
+
+msgid "Upload new books"
+msgstr "Nieuwe boeken uploaden"
+
+msgid "“%s” is already here"
+msgstr "‘%s’ staat hier al"
+

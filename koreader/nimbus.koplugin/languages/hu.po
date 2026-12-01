@@ -1263,3 +1263,105 @@ msgstr "%d fájlt nem sikerült eltávolítani."
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "A(z) '%s' mappa megmaradt, mert még más fájlokat tartalmaz."
 
+msgid "%d book(s)"
+msgstr "%d könyv"
+
+msgid "%d folder(s)"
+msgstr "%d mappa"
+
+msgid "%d of %d in cloud"
+msgstr "%d / %d a felhőben"
+
+msgid "%d of %d on this device"
+msgstr "%d / %d ezen az eszközön"
+
+msgid "%d%% read"
+msgstr "%d%% elolvasva"
+
+msgid "%s has something with the same name."
+msgstr "A(z) %s már tartalmaz azonos nevű elemet."
+
+msgid "A folder cannot be pasted into itself."
+msgstr "Egy mappa nem illeszthető be saját magába."
+
+msgid "Already there"
+msgstr "Meglévő"
+
+msgid "CLOUD"
+msgstr "FELHŐ"
+
+msgid "Cancel paste"
+msgstr "Beillesztés megszakítása"
+
+msgid "Copied %d item(s)."
+msgstr "%d elem másolva."
+
+msgid "Copying %s"
+msgstr "%s másolása"
+
+msgid "Could not paste %d item(s)."
+msgstr "%d elemet nem sikerült beilleszteni."
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "Törli a(z) %d mappát és %d könyvet erről az eszközről?"
+
+msgid "Delete folder…"
+msgstr "Mappa törlése…"
+
+msgid "Delete from cloud…"
+msgstr "Törlés a felhőből…"
+
+msgid "Do the same for the other %d"
+msgstr "Ugyanez a többi %d elemnél"
+
+msgid "FOLDER"
+msgstr "MAPPA"
+
+msgid "From %s: %s"
+msgstr "Innen: %s: %s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "Mindkettő megtartása (a beillesztett átnevezése)"
+
+msgid "More"
+msgstr "Továbbiak"
+
+msgid "Moved %d item(s)."
+msgstr "%d elem áthelyezve."
+
+msgid "Moving %s"
+msgstr "%s áthelyezése"
+
+msgid "New folder inside"
+msgstr "Új almappa"
+
+msgid "Not started"
+msgstr "Nincs elkezdve"
+
+msgid "Paste here"
+msgstr "Beillesztés ide"
+
+msgid "Pasting"
+msgstr "Beillesztendő"
+
+msgid "Replace"
+msgstr "Csere"
+
+msgid "Select all"
+msgstr "Összes kijelölése"
+
+msgid "Skip"
+msgstr "Kihagyás"
+
+msgid "These are already in this folder."
+msgstr "Ezek már ebben a mappában vannak."
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "Ez a mappa üres.\n\nIllessze be a kivágott elemeket, vagy hozzon létre almappát."
+
+msgid "Upload new books"
+msgstr "Új könyvek feltöltése"
+
+msgid "“%s” is already here"
+msgstr "„%s” már itt van"
+

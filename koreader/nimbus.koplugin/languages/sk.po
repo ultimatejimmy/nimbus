@@ -1263,3 +1263,105 @@ msgstr "Nepodarilo sa odstrániť súbory: %d."
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "Priečinok '%s' bol ponechaný, pretože stále obsahuje iné súbory."
 
+msgid "%d book(s)"
+msgstr "Knihy: %d"
+
+msgid "%d folder(s)"
+msgstr "Priečinky: %d"
+
+msgid "%d of %d in cloud"
+msgstr "%d z %d v cloude"
+
+msgid "%d of %d on this device"
+msgstr "%d z %d v tomto zariadení"
+
+msgid "%d%% read"
+msgstr "Prečítané %d%%"
+
+msgid "%s has something with the same name."
+msgstr "%s už obsahuje položku s rovnakým názvom."
+
+msgid "A folder cannot be pasted into itself."
+msgstr "Priečinok nemožno vložiť do seba samého."
+
+msgid "Already there"
+msgstr "Existujúce"
+
+msgid "CLOUD"
+msgstr "CLOUD"
+
+msgid "Cancel paste"
+msgstr "Zrušiť vkladanie"
+
+msgid "Copied %d item(s)."
+msgstr "Skopírované položky: %d."
+
+msgid "Copying %s"
+msgstr "Kopíruje sa: %s"
+
+msgid "Could not paste %d item(s)."
+msgstr "Nepodarilo sa vložiť položky: %d."
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "Odstrániť zo zariadenia priečinky (%d) a knihy (%d)?"
+
+msgid "Delete folder…"
+msgstr "Odstrániť priečinok…"
+
+msgid "Delete from cloud…"
+msgstr "Odstrániť z cloudu…"
+
+msgid "Do the same for the other %d"
+msgstr "Rovnako pre ostatné: %d"
+
+msgid "FOLDER"
+msgstr "PRIEČINOK"
+
+msgid "From %s: %s"
+msgstr "Z %s: %s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "Ponechať obe (premenovať vkladanú)"
+
+msgid "More"
+msgstr "Viac"
+
+msgid "Moved %d item(s)."
+msgstr "Presunuté položky: %d."
+
+msgid "Moving %s"
+msgstr "Presúva sa: %s"
+
+msgid "New folder inside"
+msgstr "Nový priečinok vnútri"
+
+msgid "Not started"
+msgstr "Nezačaté"
+
+msgid "Paste here"
+msgstr "Vložiť sem"
+
+msgid "Pasting"
+msgstr "Vkladané"
+
+msgid "Replace"
+msgstr "Nahradiť"
+
+msgid "Select all"
+msgstr "Vybrať všetko"
+
+msgid "Skip"
+msgstr "Preskočiť"
+
+msgid "These are already in this folder."
+msgstr "Tieto už sú v tomto priečinku."
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "Tento priečinok je prázdny.\n\nVložte vystrihnuté položky alebo vytvorte priečinok vnútri."
+
+msgid "Upload new books"
+msgstr "Nahrať nové knihy"
+
+msgid "“%s” is already here"
+msgstr "„%s“ tu už je"
+

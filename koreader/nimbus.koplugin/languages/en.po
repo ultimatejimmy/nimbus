@@ -950,3 +950,105 @@ msgstr "Could not remove %d file(s)."
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "Folder '%s' was kept because it still contains other files."
 
+msgid "%d book(s)"
+msgstr "%d book(s)"
+
+msgid "%d folder(s)"
+msgstr "%d folder(s)"
+
+msgid "%d of %d in cloud"
+msgstr "%d of %d in cloud"
+
+msgid "%d of %d on this device"
+msgstr "%d of %d on this device"
+
+msgid "%d%% read"
+msgstr "%d%% read"
+
+msgid "%s has something with the same name."
+msgstr "%s has something with the same name."
+
+msgid "A folder cannot be pasted into itself."
+msgstr "A folder cannot be pasted into itself."
+
+msgid "Already there"
+msgstr "Already there"
+
+msgid "CLOUD"
+msgstr "CLOUD"
+
+msgid "Cancel paste"
+msgstr "Cancel paste"
+
+msgid "Copied %d item(s)."
+msgstr "Copied %d item(s)."
+
+msgid "Copying %s"
+msgstr "Copying %s"
+
+msgid "Could not paste %d item(s)."
+msgstr "Could not paste %d item(s)."
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "Delete %d folder(s) and %d book(s) from this device?"
+
+msgid "Delete folder…"
+msgstr "Delete folder…"
+
+msgid "Delete from cloud…"
+msgstr "Delete from cloud…"
+
+msgid "Do the same for the other %d"
+msgstr "Do the same for the other %d"
+
+msgid "FOLDER"
+msgstr "FOLDER"
+
+msgid "From %s: %s"
+msgstr "From %s: %s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "Keep both (rename the pasted one)"
+
+msgid "More"
+msgstr "More"
+
+msgid "Moved %d item(s)."
+msgstr "Moved %d item(s)."
+
+msgid "Moving %s"
+msgstr "Moving %s"
+
+msgid "New folder inside"
+msgstr "New folder inside"
+
+msgid "Not started"
+msgstr "Not started"
+
+msgid "Paste here"
+msgstr "Paste here"
+
+msgid "Pasting"
+msgstr "Pasting"
+
+msgid "Replace"
+msgstr "Replace"
+
+msgid "Select all"
+msgstr "Select all"
+
+msgid "Skip"
+msgstr "Skip"
+
+msgid "These are already in this folder."
+msgstr "These are already in this folder."
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+
+msgid "Upload new books"
+msgstr "Upload new books"
+
+msgid "“%s” is already here"
+msgstr "“%s” is already here"
+

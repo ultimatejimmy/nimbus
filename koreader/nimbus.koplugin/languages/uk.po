@@ -1263,3 +1263,105 @@ msgstr "Не вдалося видалити файлів: %d."
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "Теку '%s' збережено, оскільки в ній залишилися інші файли."
 
+msgid "%d book(s)"
+msgstr "Книг: %d"
+
+msgid "%d folder(s)"
+msgstr "Тек: %d"
+
+msgid "%d of %d in cloud"
+msgstr "%d з %d у хмарі"
+
+msgid "%d of %d on this device"
+msgstr "%d з %d на цьому пристрої"
+
+msgid "%d%% read"
+msgstr "Прочитано %d%%"
+
+msgid "%s has something with the same name."
+msgstr "У %s вже є елемент із такою назвою."
+
+msgid "A folder cannot be pasted into itself."
+msgstr "Не можна вставити теку в саму себе."
+
+msgid "Already there"
+msgstr "Наявний"
+
+msgid "CLOUD"
+msgstr "ХМАРА"
+
+msgid "Cancel paste"
+msgstr "Скасувати вставлення"
+
+msgid "Copied %d item(s)."
+msgstr "Скопійовано елементів: %d."
+
+msgid "Copying %s"
+msgstr "Копіювання: %s"
+
+msgid "Could not paste %d item(s)."
+msgstr "Не вдалося вставити елементів: %d."
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "Видалити з пристрою теки (%d) та книги (%d)?"
+
+msgid "Delete folder…"
+msgstr "Видалити теку…"
+
+msgid "Delete from cloud…"
+msgstr "Видалити з хмари…"
+
+msgid "Do the same for the other %d"
+msgstr "Так само для решти: %d"
+
+msgid "FOLDER"
+msgstr "ТЕКА"
+
+msgid "From %s: %s"
+msgstr "З %s: %s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "Залишити обидва (перейменувати вставлений)"
+
+msgid "More"
+msgstr "Більше"
+
+msgid "Moved %d item(s)."
+msgstr "Переміщено елементів: %d."
+
+msgid "Moving %s"
+msgstr "Переміщення: %s"
+
+msgid "New folder inside"
+msgstr "Нова тека всередині"
+
+msgid "Not started"
+msgstr "Не розпочато"
+
+msgid "Paste here"
+msgstr "Вставити сюди"
+
+msgid "Pasting"
+msgstr "Вставляється"
+
+msgid "Replace"
+msgstr "Замінити"
+
+msgid "Select all"
+msgstr "Вибрати все"
+
+msgid "Skip"
+msgstr "Пропустити"
+
+msgid "These are already in this folder."
+msgstr "Вони вже в цій теці."
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "Ця тека порожня.\n\nВставте вирізане або створіть у ній теку."
+
+msgid "Upload new books"
+msgstr "Завантажити нові книги"
+
+msgid "“%s” is already here"
+msgstr "«%s» вже тут"
+

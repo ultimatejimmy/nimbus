@@ -7,15 +7,25 @@ passed to FolderMenu.show (getters for values that are reassigned over time).
 --]]
 
 local Font = require("ui/font")
+local FrameContainer = require("ui/widget/container/framecontainer")
+local HorizontalGroup = require("ui/widget/horizontalgroup")
+local HorizontalSpan = require("ui/widget/horizontalspan")
 local TextWidget = require("ui/widget/textwidget")
 local UIManager = require("ui/uimanager")
+local VerticalGroup = require("ui/widget/verticalgroup")
+local VerticalSpan = require("ui/widget/verticalspan")
+local ko = require("gettext")
+local ok_lfs, lfs = pcall(require, "libs/libkoreader-lfs")
 local ok_util, util = pcall(require, "util")
 local ok_loc, Localization = pcall(require, "localization_nimbus")
 local _ = (ok_loc and Localization and Localization.getHelper) and Localization:getHelper() or require("gettext")
 
+local Clipboard = require("nimbus_clipboard")
 local Cloud = require("nimbus_cloud")
+local Covers = require("nimbus_covers")
 local Logger = require("nimbus_logger")
 local NimbusProgress = require("nimbus_progress")
+local PasteUI = require("nimbus_ui_paste")
 local Scanner = require("nimbus_scanner")
 local Settings = require("nimbus_settings")
 local Sync = require("nimbus_sync")
@@ -23,6 +33,7 @@ local Widgets = require("nimbus_ui_widgets")
 local theme = require("nimbus_theme")
 
 local FolderMenu = {}
+local sc = theme.sc
 
 local function downloadFolderBooks(folder_name, books, ctx)
     local existing_job = NimbusProgress.getActiveJob()
@@ -207,299 +218,388 @@ local function downloadFolderBooks(folder_name, books, ctx)
     end)
 end
 
+local function trimmedRel(path)
+    return (tostring(path or ""):gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", ""))
+end
+
+--- Confirms, then deletes folders (and any separately chosen books) from the device.
+-- Folders that still hold other files afterwards are kept and reported.
+function FolderMenu.confirmDelete(folders, books, ctx, before)
+    local paths, seen = {}, {}
+    local function add(path)
+        if path and not seen[path] then
+            seen[path] = true
+            table.insert(paths, path)
+        end
+    end
+    for _, folder in ipairs(folders) do
+        for _, b in ipairs(ctx.booksInFolder(folder)) do
+            for _, p in ipairs(Scanner.localPathsOf(b, folder.path or "")) do add(p) end
+        end
+    end
+    local chosen_alone = 0
+    for _, b in ipairs(books or {}) do
+        -- Books reached through a folder are already covered above.
+        if not b.offload_scope then
+            chosen_alone = chosen_alone + 1
+            add(b.local_path)
+        end
+    end
+    local first = tostring(folders[1] and (folders[1].title or folders[1].name) or "")
+    local text
+    if #folders == 1 and chosen_alone == 0 then
+        text = string.format(_("Delete folder '%s' and all %d book(s) inside it from this device?"), first, #paths)
+    else
+        text = string.format(_("Delete %d folder(s) and %d book(s) from this device?"), #folders, #paths)
+    end
+    Widgets.showConfirmDialog{
+        title = _("Delete Folder from Device"),
+        text = text,
+        ok_text = _("Delete"),
+        cancel_text = _("Cancel"),
+        ok_callback = function()
+            if before then before() end
+            local _removed, failed = Scanner.deleteLocalFiles(paths)
+            local kept = {}
+            for _, folder in ipairs(folders) do
+                if not Scanner.removeEmptyDirs(folder.path) then
+                    table.insert(kept, tostring(folder.title or folder.name))
+                end
+            end
+            ctx.refreshLocalBooks(false)
+            if ctx.isAlive() then ctx.renderShelf() end
+            if #failed > 0 then
+                Widgets.showToast(string.format(_("Could not remove %d file(s)."), #failed), 4)
+            elseif #kept > 0 then
+                Widgets.showToast(string.format(_("Folder '%s' was kept because it still contains other files."),
+                    table.concat(kept, ", ")), 4)
+            elseif #folders == 1 then
+                Widgets.showToast(string.format(_("Deleted folder '%s' from device."), first), 2.5)
+            else
+                Widgets.showToast(string.format(_("Deleted %d file(s)."), #paths), 2.5)
+            end
+        end,
+    }
+end
+
+local function renameDeviceFolder(item, new_name, ctx)
+    local old_path = Clipboard.normalize(item.path)
+    local new_path = Clipboard.parentOf(old_path) .. "/" .. new_name
+    local taken = ok_lfs and lfs and lfs.attributes(new_path, "mode")
+    -- A move keeps reading history, collections, shortcuts and cloud links with the folder.
+    if taken or not Clipboard.transfer("cut", old_path, new_path, true) then
+        Widgets.showToast(_("Rename failed: ") .. new_name, 3.5)
+        return
+    end
+    Scanner.applyPaste({ { from = old_path, to = new_path, is_dir = true } }, "cut")
+    ctx.refreshLocalBooks(false)
+    if ctx.isAlive() then ctx.renderShelf() end
+    Widgets.showToast(string.format(_("Renamed to '%s'."), new_name), 2.5)
+end
+
+local function renameCloudFolder(item, new_name, ctx)
+    local old_prefix = trimmedRel(item.path)
+    local parent_prefix = old_prefix:match("^(.*)/[^/]+$") or ""
+    local new_prefix = (parent_prefix ~= "") and (parent_prefix .. "/" .. new_name) or new_name
+    local id_to_dir, affected = {}, 0
+    for _, b in ipairs(ctx.booksInFolder(item)) do
+        local book_id = b.cloud_id or b.id
+        if book_id then
+            id_to_dir[book_id] = new_prefix .. trimmedRel(b.relative_dir):sub(#old_prefix + 1)
+            affected = affected + 1
+        end
+    end
+    if affected == 0 then
+        Widgets.showToast(_("No cloud books to rename."), 2)
+        return
+    end
+    Sync.setCloudRelativeDirs(id_to_dir, function(ok_bg, res)
+        if ok_bg and type(res) == "table" and res.ok then
+            if res.catalog then ctx.setCatalog(res.catalog) end
+            ctx.shelf_cache.data_dirty = true
+            if ctx.isAlive() then ctx.renderShelf() end
+            Widgets.showToast(string.format(_("Renamed to '%s' in Cloud."), new_name), 2.5)
+        else
+            local why = (type(res) == "table" and res.err) or res
+            Widgets.showToast(_("Failed to update cloud catalog: ") .. tostring(why), 3.5)
+        end
+    end)
+end
+
+local function askNewName(item, folder_name, ctx)
+    Widgets.showInputDialog{
+        title = _("Rename Folder"),
+        description = _("Enter new folder name:"),
+        input = folder_name,
+        buttons = {
+            { text = _("Cancel") },
+            {
+                text = ko("Rename"),
+                is_primary = true,
+                callback = function(value)
+                    local new_name = value and value:gsub("^%s+", ""):gsub("%s+$", "") or ""
+                    if new_name == "" or new_name == folder_name then return end
+                    if new_name:find('[\\/:*?"<>|]') or new_name:match("^%.") then
+                        Widgets.showToast(_("Folder name contains invalid characters."), 3)
+                        return
+                    end
+                    if ctx.active_tab == "device" then
+                        renameDeviceFolder(item, new_name, ctx)
+                    else
+                        renameCloudFolder(item, new_name, ctx)
+                    end
+                end,
+            },
+        },
+    }
+end
+
+local function showInFiles(item, ctx)
+    local fm = ctx.embedded_fm
+    if fm and fm._nimbus_orig_fc then
+        local slot = (fm._navbar_inner and fm._navbar_inner[1]) and fm._navbar_inner or fm[1]
+        fm._nimbus_browsing_files = true
+        slot[1] = fm._nimbus_orig_fc
+        fm.layout = fm._nimbus_orig_fc.layout
+        if fm.file_chooser and fm.file_chooser.changeToPath then
+            fm.file_chooser:changeToPath(item.path)
+        end
+        UIManager:setDirty(fm, "ui")
+    else
+        ctx.closeLibrary()
+        local ok_fm, FileManager = pcall(require, "apps/filemanager/filemanager")
+        local inst = ok_fm and FileManager and FileManager.instance
+        if inst and inst.file_chooser and inst.file_chooser.changeToPath then
+            inst.file_chooser:changeToPath(item.path)
+        end
+    end
+end
+
+local function offloadAll(item, books, ctx, folder_name)
+    Widgets.showConfirmDialog{
+        title = _("Offload Folder"),
+        text = string.format(_("Remove local files for %d book(s) in '%s'? They remain safe in Nimbus Cloud."),
+            #books, folder_name),
+        ok_text = _("Offload"),
+        cancel_text = _("Cancel"),
+        ok_callback = function()
+            -- On the Device tab only copies inside this folder are removed.
+            local scope = nil
+            if ctx.active_tab == "device" then scope = item.path or "" end
+            local paths = {}
+            for _, b in ipairs(books) do
+                for _, p in ipairs(Scanner.localPathsOf(b, scope)) do table.insert(paths, p) end
+            end
+            local _removed, failed = Scanner.deleteLocalFiles(paths)
+            ctx.refreshLocalBooks(false)
+            if ctx.isAlive() then ctx.renderShelf() end
+            if #failed > 0 then
+                Widgets.showToast(string.format(_("Could not remove %d file(s)."), #failed), 4)
+            else
+                Widgets.showToast(string.format(_("Offloaded %d book(s)."), #books), 2.5)
+            end
+        end,
+    }
+end
+
+local function deleteFromCloud(books, ctx, folder_name)
+    if #books == 0 then
+        Widgets.showToast(_("Folder is empty."), 2)
+        return
+    end
+    Widgets.showConfirmDialog{
+        title = _("Delete Folder from Cloud"),
+        text = string.format(
+            _("Permanently delete %d book(s) in '%s' from Nimbus Cloud? Local copies will stay on device."),
+            #books, folder_name),
+        ok_text = _("Delete"),
+        cancel_text = _("Cancel"),
+        ok_callback = function()
+            Sync.deleteCloudBooksBatch(books, function(ok_bg, res)
+                if ok_bg and type(res) == "table" and res.ok then
+                    if res.catalog then ctx.setCatalog(res.catalog) end
+                    Sync.saveCachedCatalog(ctx.getCatalog(), ctx.getMerged())
+                    ctx.refreshLocalBooks(false)
+                    if ctx.isAlive() then ctx.renderShelf() end
+                    Widgets.showToast(string.format(_("Deleted %d book(s) from Cloud."), res.count or #books), 2.5)
+                else
+                    Widgets.showToast(_("Failed to delete from cloud: ") .. tostring((type(res) == "table" and res.err) or res), 4)
+                end
+            end)
+        end,
+    }
+end
+
+--- Thumbnail, name, contents and cloud status at the top of the card.
+local function buildHeading(item, folder_name, subtitle, status, max_w)
+    local thumb_w, thumb_h = sc(46), sc(64)
+    local thumb = Covers.createFolderMosaicWidget(item.sample_books, thumb_w, thumb_h, nil, nil,
+        function() return false end)
+    local text_w = max_w - thumb_w - sc(12)
+    local text = VerticalGroup:new{
+        align = "left",
+        TextWidget:new{ text = folder_name, face = Font:getFace("cfont", 20), bold = true, max_width = text_w },
+        TextWidget:new{ text = subtitle, face = Font:getFace("cfont", 14), max_width = text_w },
+    }
+    if status then
+        table.insert(text, VerticalSpan:new{ width = sc(3) })
+        table.insert(text, FrameContainer:new{
+            bordersize = sc(1),
+            radius = sc(8),
+            padding = 0,
+            padding_left = sc(8),
+            padding_right = sc(8),
+            TextWidget:new{ text = status, face = Font:getFace("cfont", 12), max_width = text_w - sc(18) },
+        })
+    end
+    return HorizontalGroup:new{ align = "center", thumb, HorizontalSpan:new{ width = sc(12) }, text }
+end
+
 --- Opens the folder actions card for `item`.
--- ctx: active_tab, shelf_cache, embedded_fm, select_state (values);
--- getDeviceBooks/getCatalog/setCatalog/getMerged (getters); renderShelf, refreshLocalBooks,
--- isAlive, handlePrimaryTap, closeLibrary, getSelectionKey (callbacks).
+-- ctx: active_tab, shelf_cache, embedded_fm (values); getDeviceBooks/getCatalog/setCatalog/getMerged;
+-- callbacks renderShelf, refreshLocalBooks, isAlive, closeLibrary, startSelect, copyToClipboard,
+-- pasteInto, newFolder, uploadBooks and booksInFolder.
 function FolderMenu.show(item, ctx)
     local folder_name = tostring(item.title or item.name or _("Folder"))
-    local chevron = function()
-        return TextWidget:new{
-            text = "›",
-            face = Font:getFace("cfont", theme.fs and theme.fs("subtitle") or 18),
-            fgcolor = theme.color_label_dim,
-        }
+    local on_device = ctx.active_tab == "device"
+    local books = ctx.booksInFolder(item)
+    local configured = Cloud.isConfigured()
+
+    local unsynced, offloadable, missing, synced = {}, {}, {}, 0
+    for _, b in ipairs(books) do
+        local in_cloud = b.is_in_cloud or (b.folder ~= nil)
+        if in_cloud then synced = synced + 1 end
+        if b.local_path then
+            if in_cloud then
+                table.insert(offloadable, b)
+            else
+                table.insert(unsynced, b)
+            end
+        elseif in_cloud then
+            table.insert(missing, b)
+        end
     end
 
-    local function getFolderBooks()
-        local all_books = {}
-        if ctx.active_tab == "device" then
-            for _, b in ipairs(ctx.getDeviceBooks() or {}) do
-                if #Scanner.localPathsOf(b, item.path or "") > 0 then
-                    table.insert(all_books, b)
-                end
-            end
+    local listing = on_device
+        and Scanner.listFolderContents(item.path, ctx.getDeviceBooks(), nil, ctx.getMerged())
+        or Scanner.listCloudFolderContents(item.path, ctx.shelf_cache.cloud_books, ctx.getMerged())
+    local subtitle = PasteUI.describe(#(listing.folders or {}), #books)
+    local status = nil
+    if configured and #books > 0 then
+        if on_device then
+            status = string.format(_("%d of %d in cloud"), synced, #books)
         else
-            local prefix = tostring(item.path or ""):gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", "")
-            for _, b in ipairs(ctx.shelf_cache.cloud_books or {}) do
-                local b_rel = tostring(b.relative_dir or ""):gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", "")
-                if b_rel == prefix or b_rel:sub(1, #prefix + 1) == prefix .. "/" then
-                    table.insert(all_books, b)
-                end
-            end
+            status = string.format(_("%d of %d on this device"), #books - #missing, #books)
         end
-        return all_books
     end
 
     Widgets.showCardDialog{
-        title = folder_name,
-        body_widget = function(inner_w, closeDlg)
-            local rows = {}
-
-            -- 1. Open Folder
-            table.insert(rows, Widgets.createMenuRow(_("Open Folder"), chevron(), inner_w, function()
-                closeDlg()
-                ctx.handlePrimaryTap(item)
-            end))
-
-            -- 2. Select (Multi-select)
-            table.insert(rows, Widgets.createMenuRow(_("Select Books in Folder"), chevron(), inner_w, function()
-                closeDlg()
-                local books = getFolderBooks()
-                if #books == 0 then
-                    Widgets.showToast(_("No books in this folder to select."), 2)
-                    return
-                end
-                ctx.select_state.active = true
-                ctx.select_state.map = {}
-                for _, b in ipairs(books) do
-                    local k = ctx.getSelectionKey(b)
-                    if k then ctx.select_state.map[k] = b end
-                end
-                if ctx.isAlive() then ctx.renderShelf() end
-            end))
-
-            -- 3. Show in Files (Device tab only)
-            if ctx.active_tab == "device" and item.path and item.path ~= "" then
-                table.insert(rows, Widgets.createMenuRow(_("Show in Files"), chevron(), inner_w, function()
-                    closeDlg()
-                    if ctx.embedded_fm and ctx.embedded_fm._nimbus_orig_fc then
-                        local slot = (ctx.embedded_fm._navbar_inner and ctx.embedded_fm._navbar_inner[1])
-                            and ctx.embedded_fm._navbar_inner or ctx.embedded_fm[1]
-                        ctx.embedded_fm._nimbus_browsing_files = true
-                        slot[1] = ctx.embedded_fm._nimbus_orig_fc
-                        ctx.embedded_fm.layout = ctx.embedded_fm._nimbus_orig_fc.layout
-                        if ctx.embedded_fm.file_chooser and ctx.embedded_fm.file_chooser.changeToPath then
-                            ctx.embedded_fm.file_chooser:changeToPath(item.path)
-                        end
-                        UIManager:setDirty(ctx.embedded_fm, "ui")
-                    else
-                        ctx.closeLibrary()
-                        local ok_fm_mod, FM = pcall(require, "apps/filemanager/filemanager")
-                        local inst = ok_fm_mod and FM and FM.instance
-                        if inst and inst.file_chooser and inst.file_chooser.changeToPath then
-                            inst.file_chooser:changeToPath(item.path)
-                        end
-                    end
-                end))
-
-                -- Set as HOME folder (Device tab only)
-                table.insert(rows, Widgets.createMenuRow(_("Set as HOME folder"), chevron(), inner_w, function()
-                    closeDlg()
-                    local cur_cfg = Settings.load()
-                    cur_cfg.download_dir = item.path
-                    Settings.save(cur_cfg)
-                    Widgets.showToast(string.format(_("Set '%s' as primary books folder."), folder_name), 2.5)
-                end))
-            end
-
-            -- 4. Download All (Cloud tab only)
-            if ctx.active_tab == "cloud" then
-                table.insert(rows, Widgets.createMenuRow(_("Download All"), chevron(), inner_w, function()
-                    closeDlg()
-                    downloadFolderBooks(folder_name, getFolderBooks(), ctx)
-                end))
-            end
-
-            -- 5. Rename Folder
-            table.insert(rows, Widgets.createMenuRow(_("Rename Folder"), chevron(), inner_w, function()
-                closeDlg()
-                Widgets.showInputDialog{
-                    title = _("Rename Folder"),
-                    description = _("Enter new folder name:"),
-                    input = folder_name,
-                    buttons = {
-                        { text = _("Cancel") },
-                        {
-                            text = _("Rename"),
-                            is_primary = true,
-                            callback = function(new_name)
-                                new_name = new_name and new_name:gsub("^%s+", ""):gsub("%s+$", "") or ""
-                                if new_name == "" or new_name == folder_name then return end
-                                if new_name:find('[\\/:*?"<>|]') or new_name == "." or new_name == ".." then
-                                    Widgets.showToast(_("Folder name contains invalid characters."), 3)
-                                    return
-                                end
-
-                                if ctx.active_tab == "device" then
-                                    local old_path = item.path
-                                    local parent_dir = old_path:match("^(.*)[/\\][^/\\]+$") or ""
-                                    local new_path = (parent_dir ~= "") and (parent_dir .. "/" .. new_name) or new_name
-                                    local ok_ren, ren_err = os.rename(old_path, new_path)
-                                    if ok_ren then
-                                        -- Update local_path on affected cached books
-                                        local old_prefix = old_path:gsub("\\", "/"):gsub("/+$", "") .. "/"
-                                        local new_prefix = new_path:gsub("\\", "/"):gsub("/+$", "") .. "/"
-                                        for _, b in ipairs(ctx.getDeviceBooks() or {}) do
-                                            if b.local_path then
-                                                local norm_lp = b.local_path:gsub("\\", "/")
-                                                if (norm_lp .. "/"):sub(1, #old_prefix) == old_prefix then
-                                                    b.local_path = new_prefix .. norm_lp:sub(#old_prefix + 1)
-                                                end
-                                            end
-                                        end
-                                        ctx.refreshLocalBooks(true)
-                                        if ctx.isAlive() then ctx.renderShelf() end
-                                        Widgets.showToast(string.format(_("Renamed to '%s'."), new_name), 2.5)
-                                    else
-                                        Widgets.showToast(_("Rename failed: ") .. tostring(ren_err or "error"), 3.5)
-                                    end
-                                else
-                                    -- Cloud virtual folder rename
-                                    local old_prefix = tostring(item.path or ""):gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", "")
-                                    local parent_prefix = old_prefix:match("^(.*)/[^/]+$") or ""
-                                    local new_prefix = (parent_prefix ~= "") and (parent_prefix .. "/" .. new_name) or new_name
-                                    local id_to_dir, affected = {}, 0
-                                    for _, b in ipairs(ctx.shelf_cache.cloud_books or {}) do
-                                        local b_rel = tostring(b.relative_dir or ""):gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", "")
-                                        local book_id = b.cloud_id or b.id
-                                        if book_id and (b_rel == old_prefix or b_rel:sub(1, #old_prefix + 1) == old_prefix .. "/") then
-                                            id_to_dir[book_id] = new_prefix .. b_rel:sub(#old_prefix + 1)
-                                            affected = affected + 1
-                                        end
-                                    end
-                                    if affected > 0 then
-                                        Sync.setCloudRelativeDirs(id_to_dir, function(ok_bg, res)
-                                            if ok_bg and type(res) == "table" and res.ok then
-                                                if res.catalog then ctx.setCatalog(res.catalog) end
-                                                ctx.shelf_cache.data_dirty = true
-                                                if ctx.isAlive() then ctx.renderShelf() end
-                                                Widgets.showToast(string.format(_("Renamed to '%s' in Cloud."), new_name), 2.5)
-                                            else
-                                                local why = (type(res) == "table" and res.err) or res
-                                                Widgets.showToast(_("Failed to update cloud catalog: ") .. tostring(why), 3.5)
-                                            end
-                                        end)
-                                    else
-                                        Widgets.showToast(_("No cloud books to rename."), 2)
-                                    end
-                                end
-                            end,
-                        },
-                    },
-                }
-            end))
-
-            -- 6. Offload All (books with local file and cloud sync)
-            table.insert(rows, Widgets.createMenuRow(_("Offload All"), chevron(), inner_w, function()
-                closeDlg()
-                local books = getFolderBooks()
-                local offloadable = {}
-                for _, b in ipairs(books) do
-                    if b.local_path and (b.cloud_id or b.is_in_cloud) then
-                        table.insert(offloadable, b)
-                    end
-                end
-                if #offloadable == 0 then
-                    Widgets.showToast(_("No local books in this folder are linked to cloud."), 2.5)
-                    return
-                end
-                Widgets.showConfirmDialog{
-                    title = _("Offload Folder"),
-                    text = string.format(
-                        _("Remove local files for %d book(s) in '%s'? They remain safe in Nimbus Cloud."),
-                        #offloadable, folder_name
-                    ),
-                    ok_text = _("Offload"),
-                    cancel_text = _("Cancel"),
-                    ok_callback = function()
-                        -- On the Device tab only copies inside this folder are removed.
-                        local scope = nil
-                        if ctx.active_tab == "device" then scope = item.path or "" end
-                        local paths = {}
-                        for _, b in ipairs(offloadable) do
-                            for _, p in ipairs(Scanner.localPathsOf(b, scope)) do table.insert(paths, p) end
-                        end
-                        local _removed, failed = Scanner.deleteLocalFiles(paths)
-                        ctx.refreshLocalBooks(false)
-                        if ctx.isAlive() then ctx.renderShelf() end
-                        if #failed > 0 then
-                            Widgets.showToast(string.format(_("Could not remove %d file(s)."), #failed), 4)
-                        else
-                            Widgets.showToast(string.format(_("Offloaded %d book(s)."), #offloadable), 2.5)
-                        end
-                    end,
-                }
-            end))
-
-            -- 7. Delete Folder
-            table.insert(rows, Widgets.createMenuRow(_("Delete Folder"), chevron(), inner_w, function()
-                closeDlg()
-                if ctx.active_tab == "device" then
-                    local books = getFolderBooks()
-                    Widgets.showConfirmDialog{
-                        title = _("Delete Folder from Device"),
-                        text = string.format(
-                            _("Delete folder '%s' and all %d book(s) inside it from this device?"),
-                            folder_name, #books
-                        ),
-                        ok_text = _("Delete"),
-                        cancel_text = _("Cancel"),
-                        ok_callback = function()
-                            local paths = {}
-                            for _, b in ipairs(books) do
-                                for _, p in ipairs(Scanner.localPathsOf(b, item.path or "")) do table.insert(paths, p) end
-                            end
-                            local _removed, failed = Scanner.deleteLocalFiles(paths)
-                            local folder_gone = Scanner.removeEmptyDirs(item.path)
-                            ctx.refreshLocalBooks(false)
-                            if ctx.isAlive() then ctx.renderShelf() end
-                            if #failed > 0 then
-                                Widgets.showToast(string.format(_("Could not remove %d file(s)."), #failed), 4)
-                            elseif folder_gone then
-                                Widgets.showToast(string.format(_("Deleted folder '%s' from device."), folder_name), 2.5)
-                            else
-                                Widgets.showToast(string.format(_("Folder '%s' was kept because it still contains other files."), folder_name), 4)
-                            end
-                        end,
-                    }
-                else
-                    -- Cloud Tab Delete
-                    local cloud_books_in_folder = getFolderBooks()
-                    if #cloud_books_in_folder == 0 then
-                        Widgets.showToast(_("Folder is empty."), 2)
-                        return
-                    end
-                    Widgets.showConfirmDialog{
-                        title = _("Delete Folder from Cloud"),
-                        text = string.format(
-                            _("Permanently delete %d book(s) in '%s' from Nimbus Cloud? Local copies will stay on device."),
-                            #cloud_books_in_folder, folder_name
-                        ),
-                        ok_text = _("Delete"),
-                        cancel_text = _("Cancel"),
-                        ok_callback = function()
-                            if Sync.deleteCloudBooksBatch then
-                                Sync.deleteCloudBooksBatch(cloud_books_in_folder, function(ok_bg, res)
-                                    if ok_bg and type(res) == "table" and res.ok then
-                                        if res.catalog then ctx.setCatalog(res.catalog) end
-                                        Sync.saveCachedCatalog(ctx.getCatalog(), ctx.getMerged())
-                                        ctx.refreshLocalBooks(false)
-                                        if ctx.isAlive() then ctx.renderShelf() end
-                                        Widgets.showToast(string.format(_("Deleted %d book(s) from Cloud."), res.count or #cloud_books_in_folder), 2.5)
-                                    else
-                                        Widgets.showToast(_("Failed to delete from cloud: ") .. tostring((type(res) == "table" and res.err) or res), 4)
-                                    end
-                                end)
-                            end
-                        end,
-                    }
-                end
-            end))
-
-            return Widgets.createMenuList(rows, inner_w)
+        header_widget = function(max_w)
+            return buildHeading(item, folder_name, subtitle, status, max_w)
         end,
-        buttons = { { text = _("Close") } },
+        body_widget = function(inner_w, closeDlg)
+            local function act(fn)
+                return function()
+                    closeDlg()
+                    fn()
+                end
+            end
+            local function count(list)
+                return string.format(_("%d book(s)"), #list)
+            end
+            local body = VerticalGroup:new{ align = "left" }
+            local function section(heading, rows)
+                if #rows == 0 then return end
+                table.insert(body, VerticalSpan:new{ width = sc(8) })
+                table.insert(body, TextWidget:new{ text = heading, face = Font:getFace("cfont", 12), bold = true })
+                table.insert(body, VerticalSpan:new{ width = sc(3) })
+                table.insert(body, Widgets.createMenuList(rows, inner_w))
+            end
+            local row_w = inner_w - sc(2)
+            local function row(icon, label, note, fn)
+                return Widgets.createIconMenuRow(icon, label, note, row_w, act(fn))
+            end
+
+            local quick = {
+                { icon = "select.svg", label = ko("Select"), callback = act(function() ctx.startSelect(item) end) },
+            }
+            if on_device then
+                table.insert(quick, { icon = "scissors.svg", label = ko("Cut"),
+                    callback = act(function() ctx.copyToClipboard("cut", { item }) end) })
+                table.insert(quick, { icon = "copy.svg", label = ko("Copy"),
+                    callback = act(function() ctx.copyToClipboard("copy", { item }) end) })
+                table.insert(quick, { icon = "clipboard.svg", label = ko("Paste"),
+                    enabled = Clipboard.canPasteInto(Clipboard.get(), item.path) == true,
+                    callback = act(function() ctx.pasteInto(item.path) end) })
+            end
+            table.insert(quick, { icon = "edit.svg", label = ko("Rename"),
+                callback = act(function() askNewName(item, folder_name, ctx) end) })
+            table.insert(body, Widgets.createTileRow(quick, inner_w, sc(56)))
+
+            local delete_label, delete_fn
+            if on_device then
+                local cloud_rows = {}
+                if configured and #unsynced > 0 then
+                    table.insert(cloud_rows, row("upload.svg", _("Upload new books"), count(unsynced),
+                        function() ctx.uploadBooks(unsynced) end))
+                end
+                if configured and #offloadable > 0 then
+                    table.insert(cloud_rows, row("cloud.svg", _("Offload All"), count(offloadable),
+                        function() offloadAll(item, offloadable, ctx, folder_name) end))
+                end
+                section(_("CLOUD"), cloud_rows)
+
+                local folder_rows = {
+                    row("folder-plus.svg", _("New folder inside"), nil, function() ctx.newFolder(item.path) end),
+                    row("home.svg", _("Set as HOME folder"), nil, function()
+                        local cur_cfg = Settings.load()
+                        cur_cfg.download_dir = item.path
+                        Settings.save(cur_cfg)
+                        Widgets.showToast(string.format(_("Set '%s' as primary books folder."), folder_name), 2.5)
+                    end),
+                }
+                local ok_fm, FileManager = pcall(require, "apps/filemanager/filemanager")
+                local shortcuts = ok_fm and FileManager and FileManager.instance and FileManager.instance.folder_shortcuts
+                if shortcuts and shortcuts.genAddRemoveShortcutButton then
+                    local button = shortcuts:genAddRemoveShortcutButton(item.path, function() closeDlg() end,
+                        function() end)
+                    if button and button.callback then
+                        table.insert(folder_rows, Widgets.createIconMenuRow("star.svg", button.text, nil, row_w,
+                            button.callback))
+                    end
+                end
+                table.insert(folder_rows, row("file.svg", _("Show in Files"), nil,
+                    function() showInFiles(item, ctx) end))
+                section(_("FOLDER"), folder_rows)
+
+                delete_label = _("Delete folder…")
+                delete_fn = function() FolderMenu.confirmDelete({ item }, {}, ctx) end
+            else
+                local cloud_rows = {}
+                if #missing > 0 then
+                    table.insert(cloud_rows, row("download.svg", _("Download All"), count(missing), function()
+                        downloadFolderBooks(folder_name, books, ctx)
+                    end))
+                end
+                if #offloadable > 0 then
+                    table.insert(cloud_rows, row("cloud.svg", _("Offload All"), count(offloadable),
+                        function() offloadAll(item, offloadable, ctx, folder_name) end))
+                end
+                section(_("CLOUD"), cloud_rows)
+                delete_label = _("Delete from cloud…")
+                delete_fn = function() deleteFromCloud(books, ctx, folder_name) end
+            end
+
+            local border = sc(2)
+            table.insert(body, VerticalSpan:new{ width = sc(10) })
+            table.insert(body, FrameContainer:new{
+                bordersize = border,
+                radius = sc(4),
+                padding = 0,
+                Widgets.createIconMenuRow("trash.svg", delete_label, nil, inner_w - border * 2, act(delete_fn)),
+            })
+            return body
+        end,
     }
 end
 

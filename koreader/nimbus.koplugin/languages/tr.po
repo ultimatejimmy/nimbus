@@ -1263,3 +1263,105 @@ msgstr "%d dosya kaldırılamadı."
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "'%s' klasörü hâlâ başka dosyalar içerdiği için korundu."
 
+msgid "%d book(s)"
+msgstr "%d kitap"
+
+msgid "%d folder(s)"
+msgstr "%d klasör"
+
+msgid "%d of %d in cloud"
+msgstr "Bulutta %d / %d"
+
+msgid "%d of %d on this device"
+msgstr "Bu cihazda %d / %d"
+
+msgid "%d%% read"
+msgstr "%d%% okundu"
+
+msgid "%s has something with the same name."
+msgstr "%s içinde aynı adlı bir öğe var."
+
+msgid "A folder cannot be pasted into itself."
+msgstr "Bir klasör kendi içine yapıştırılamaz."
+
+msgid "Already there"
+msgstr "Mevcut olan"
+
+msgid "CLOUD"
+msgstr "BULUT"
+
+msgid "Cancel paste"
+msgstr "Yapıştırmayı iptal et"
+
+msgid "Copied %d item(s)."
+msgstr "%d öğe kopyalandı."
+
+msgid "Copying %s"
+msgstr "%s kopyalanıyor"
+
+msgid "Could not paste %d item(s)."
+msgstr "%d öğe yapıştırılamadı."
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "%d klasör ve %d kitap bu cihazdan silinsin mi?"
+
+msgid "Delete folder…"
+msgstr "Klasörü sil…"
+
+msgid "Delete from cloud…"
+msgstr "Buluttan sil…"
+
+msgid "Do the same for the other %d"
+msgstr "Diğer %d öğe için de aynısını yap"
+
+msgid "FOLDER"
+msgstr "KLASÖR"
+
+msgid "From %s: %s"
+msgstr "%s içinden: %s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "İkisini de tut (yapıştırılanı yeniden adlandır)"
+
+msgid "More"
+msgstr "Diğer"
+
+msgid "Moved %d item(s)."
+msgstr "%d öğe taşındı."
+
+msgid "Moving %s"
+msgstr "%s taşınıyor"
+
+msgid "New folder inside"
+msgstr "İçinde yeni klasör"
+
+msgid "Not started"
+msgstr "Başlanmadı"
+
+msgid "Paste here"
+msgstr "Buraya yapıştır"
+
+msgid "Pasting"
+msgstr "Yapıştırılan"
+
+msgid "Replace"
+msgstr "Değiştir"
+
+msgid "Select all"
+msgstr "Tümünü seç"
+
+msgid "Skip"
+msgstr "Atla"
+
+msgid "These are already in this folder."
+msgstr "Bunlar zaten bu klasörde."
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "Bu klasör boş.\n\nKestiklerinizi yapıştırın veya içinde bir klasör oluşturun."
+
+msgid "Upload new books"
+msgstr "Yeni kitapları yükle"
+
+msgid "“%s” is already here"
+msgstr "“%s” zaten burada"
+

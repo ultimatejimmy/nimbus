@@ -40,6 +40,8 @@ for _, m in ipairs({
     "ui/widget/inputtext",
     "ui/widget/linewidget",
     "ui/widget/overlapgroup",
+    "ui/widget/container/leftcontainer",
+    "ui/widget/container/rightcontainer",
     "ui/widget/textboxwidget",
     "ui/widget/textwidget",
     "ui/uimanager",
@@ -106,6 +108,19 @@ describe("nimbus_ui_widgets action grid & select", function()
         assert.are.equal("/books/a.epub", SelectMixin.getSelectionKey({ local_path = "/books/a.epub", cloud_id = "c1" }))
         assert.are.equal("c2", SelectMixin.getSelectionKey({ cloud_id = "c2" }))
         assert.are.equal("c3", SelectMixin.getSelectionKey({ id = "c3" }))
-        assert.is_nil(SelectMixin.getSelectionKey({ is_folder = true, path = "/books/sub" }))
+        assert.are.equal("folder:/books/sub", SelectMixin.getSelectionKey({ is_folder = true, path = "/books/sub" }))
+        assert.is_nil(SelectMixin.getSelectionKey({ is_folder = true }))
+    end)
+
+    it("expands selected folders into their books without repeating chosen ones", function()
+        local a = { local_path = "/books/sub/a.epub" }
+        local b = { local_path = "/books/sub/b.epub" }
+        local folder = { is_folder = true, path = "/books/sub" }
+        local folders, books = SelectMixin.expandSelection({ folder, a }, function() return { a, b } end)
+        assert.are.equal(1, #folders)
+        assert.are.equal(2, #books)
+        assert.is_nil(books[1].offload_scope) -- chosen on its own
+        assert.are.equal("/books/sub", books[2].offload_scope)
+        assert.is_nil(b.offload_scope) -- the library's own record is untouched
     end)
 end)

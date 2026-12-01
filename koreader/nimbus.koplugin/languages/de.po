@@ -1263,3 +1263,105 @@ msgstr "%d Datei(en) konnten nicht entfernt werden."
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "Ordner '%s' wurde behalten, da er noch andere Dateien enthält."
 
+msgid "%d book(s)"
+msgstr "%d Buch/Bücher"
+
+msgid "%d folder(s)"
+msgstr "%d Ordner"
+
+msgid "%d of %d in cloud"
+msgstr "%d von %d in der Cloud"
+
+msgid "%d of %d on this device"
+msgstr "%d von %d auf diesem Gerät"
+
+msgid "%d%% read"
+msgstr "%d%% gelesen"
+
+msgid "%s has something with the same name."
+msgstr "%s enthält bereits etwas mit demselben Namen."
+
+msgid "A folder cannot be pasted into itself."
+msgstr "Ein Ordner kann nicht in sich selbst eingefügt werden."
+
+msgid "Already there"
+msgstr "Vorhanden"
+
+msgid "CLOUD"
+msgstr "CLOUD"
+
+msgid "Cancel paste"
+msgstr "Einfügen abbrechen"
+
+msgid "Copied %d item(s)."
+msgstr "%d Element(e) kopiert."
+
+msgid "Copying %s"
+msgstr "%s wird kopiert"
+
+msgid "Could not paste %d item(s)."
+msgstr "%d Element(e) konnten nicht eingefügt werden."
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "%d Ordner und %d Buch/Bücher von diesem Gerät löschen?"
+
+msgid "Delete folder…"
+msgstr "Ordner löschen…"
+
+msgid "Delete from cloud…"
+msgstr "Aus der Cloud löschen…"
+
+msgid "Do the same for the other %d"
+msgstr "Für die übrigen %d ebenso"
+
+msgid "FOLDER"
+msgstr "ORDNER"
+
+msgid "From %s: %s"
+msgstr "Aus %s: %s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "Beide behalten (eingefügte umbenennen)"
+
+msgid "More"
+msgstr "Mehr"
+
+msgid "Moved %d item(s)."
+msgstr "%d Element(e) verschoben."
+
+msgid "Moving %s"
+msgstr "%s wird verschoben"
+
+msgid "New folder inside"
+msgstr "Neuer Unterordner"
+
+msgid "Not started"
+msgstr "Nicht begonnen"
+
+msgid "Paste here"
+msgstr "Hier einfügen"
+
+msgid "Pasting"
+msgstr "Einzufügen"
+
+msgid "Replace"
+msgstr "Ersetzen"
+
+msgid "Select all"
+msgstr "Alle auswählen"
+
+msgid "Skip"
+msgstr "Überspringen"
+
+msgid "These are already in this folder."
+msgstr "Diese befinden sich bereits in diesem Ordner."
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "Dieser Ordner ist leer.\n\nFügen Sie Ausgeschnittenes ein oder erstellen Sie einen Unterordner."
+
+msgid "Upload new books"
+msgstr "Neue Bücher hochladen"
+
+msgid "“%s” is already here"
+msgstr "„%s“ ist hier bereits vorhanden"
+

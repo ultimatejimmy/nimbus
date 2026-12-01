@@ -426,9 +426,8 @@ local function buildClipboardButtonsRow(ctx, item, inner_w, closeDlg, opts)
     local local_path = item.local_path
     local fm = ctx and ctx.fm
     local can_select = type(opts.on_start_select) == "function"
-    local can_cut_copy = (local_path ~= nil and fm ~= nil)
-    local can_paste = (fm ~= nil and fm.clipboard ~= nil and fm.pasteFileFromClipboard ~= nil
-        and (local_path ~= nil or (opts.current_folder ~= nil and opts.current_folder ~= "")))
+    local can_cut_copy = local_path ~= nil and type(opts.on_clip) == "function"
+    local can_paste = type(opts.on_paste) == "function" and opts.can_paste == true
     if not (can_select or can_cut_copy or can_paste) then
         return nil
     end
@@ -444,20 +443,18 @@ local function buildClipboardButtonsRow(ctx, item, inner_w, closeDlg, opts)
         },
         {
             text = ko_gettext("Cut"),
-            enabled = can_cut_copy and fm.cutFile ~= nil,
+            enabled = can_cut_copy,
             callback = function()
                 closeDlg()
-                fm:cutFile(local_path)
-                Widgets.showToast(_("Cut book to clipboard."), 2)
+                opts.on_clip("cut", item)
             end,
         },
         {
             text = ko_gettext("Copy"),
-            enabled = can_cut_copy and fm.copyFile ~= nil,
+            enabled = can_cut_copy,
             callback = function()
                 closeDlg()
-                fm:copyFile(local_path)
-                Widgets.showToast(_("Copied book to clipboard."), 2)
+                opts.on_clip("copy", item)
             end,
         },
         {
@@ -465,8 +462,7 @@ local function buildClipboardButtonsRow(ctx, item, inner_w, closeDlg, opts)
             enabled = can_paste,
             callback = function()
                 closeDlg()
-                fm:pasteFileFromClipboard(opts.current_folder or local_path)
-                if opts.on_refresh then opts.on_refresh(true) end
+                opts.on_paste()
             end,
         },
     }

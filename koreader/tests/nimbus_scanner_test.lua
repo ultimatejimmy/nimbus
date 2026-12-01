@@ -172,21 +172,25 @@ describe("nimbus_scanner", function()
         local root_view = Scanner.listFolderContents(nil, scanned, { tmp_root .. "/tree" })
 
         assert.is_false(root_view.can_go_up)
-        assert.are.equal(1, #root_view.folders)
-        assert.are.equal("Sci-Fi", root_view.folders[1].name)
-        assert.are.equal(1, root_view.folders[1].book_count)
+        -- Empty folders are listed too, so they can be opened and pasted into.
+        assert.are.equal(2, #root_view.folders)
+        assert.are.equal("EmptyFolder", root_view.folders[1].name)
+        assert.are.equal(0, root_view.folders[1].book_count)
+        local scifi = root_view.folders[2]
+        assert.are.equal("Sci-Fi", scifi.name)
+        assert.are.equal(1, scifi.book_count)
         assert.are.equal(1, #root_view.books)
         assert.are.equal("RootBook", root_view.books[1].title)
 
-        local sub_view = Scanner.listFolderContents(root_view.folders[1].path, scanned, { tmp_root .. "/tree" })
+        local sub_view = Scanner.listFolderContents(scifi.path, scanned, { tmp_root .. "/tree" })
         assert.is_true(sub_view.can_go_up)
         assert.are.equal(0, #sub_view.folders)
         assert.are.equal(1, #sub_view.books)
         assert.are.equal("Dune", sub_view.books[1].title)
 
         -- Verify sample_books for 2x2 folder mosaic
-        assert.are.equal(1, #root_view.folders[1].sample_books)
-        assert.are.equal("Dune", root_view.folders[1].sample_books[1].title)
+        assert.are.equal(1, #scifi.sample_books)
+        assert.are.equal("Dune", scifi.sample_books[1].title)
     end)
 
     it("respects KOReader collate_mixed and reverse_collate settings and caches local books", function()

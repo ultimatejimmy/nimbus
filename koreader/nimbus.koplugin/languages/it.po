@@ -1263,3 +1263,105 @@ msgstr "Impossibile rimuovere %d file."
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "La cartella '%s' è stata mantenuta perché contiene ancora altri file."
 
+msgid "%d book(s)"
+msgstr "%d libro/i"
+
+msgid "%d folder(s)"
+msgstr "%d cartella/e"
+
+msgid "%d of %d in cloud"
+msgstr "%d di %d nel cloud"
+
+msgid "%d of %d on this device"
+msgstr "%d di %d su questo dispositivo"
+
+msgid "%d%% read"
+msgstr "%d%% letto"
+
+msgid "%s has something with the same name."
+msgstr "%s contiene già un elemento con lo stesso nome."
+
+msgid "A folder cannot be pasted into itself."
+msgstr "Una cartella non può essere incollata in se stessa."
+
+msgid "Already there"
+msgstr "Già presente"
+
+msgid "CLOUD"
+msgstr "CLOUD"
+
+msgid "Cancel paste"
+msgstr "Annulla incolla"
+
+msgid "Copied %d item(s)."
+msgstr "%d elemento/i copiato/i."
+
+msgid "Copying %s"
+msgstr "Copia di %s"
+
+msgid "Could not paste %d item(s)."
+msgstr "Impossibile incollare %d elemento/i."
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "Eliminare %d cartella/e e %d libro/i da questo dispositivo?"
+
+msgid "Delete folder…"
+msgstr "Elimina cartella…"
+
+msgid "Delete from cloud…"
+msgstr "Elimina dal cloud…"
+
+msgid "Do the same for the other %d"
+msgstr "Fai lo stesso per gli altri %d"
+
+msgid "FOLDER"
+msgstr "CARTELLA"
+
+msgid "From %s: %s"
+msgstr "Da %s: %s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "Mantieni entrambi (rinomina quello incollato)"
+
+msgid "More"
+msgstr "Altro"
+
+msgid "Moved %d item(s)."
+msgstr "%d elemento/i spostato/i."
+
+msgid "Moving %s"
+msgstr "Spostamento di %s"
+
+msgid "New folder inside"
+msgstr "Nuova sottocartella"
+
+msgid "Not started"
+msgstr "Non iniziato"
+
+msgid "Paste here"
+msgstr "Incolla qui"
+
+msgid "Pasting"
+msgstr "Da incollare"
+
+msgid "Replace"
+msgstr "Sostituisci"
+
+msgid "Select all"
+msgstr "Seleziona tutto"
+
+msgid "Skip"
+msgstr "Salta"
+
+msgid "These are already in this folder."
+msgstr "Sono già in questa cartella."
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "Questa cartella è vuota.\n\nIncolla ciò che hai tagliato o crea una sottocartella."
+
+msgid "Upload new books"
+msgstr "Carica i nuovi libri"
+
+msgid "“%s” is already here"
+msgstr "«%s» è già presente"
+

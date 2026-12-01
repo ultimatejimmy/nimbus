@@ -3,8 +3,17 @@ nimbus_ui_select.lua
 Mixin for UILibrary: Multi-select mode helpers and 2-column batch actions dialog.
 --]]
 
+local Blitbuffer = require("ffi/blitbuffer")
+local Font = require("ui/font")
+local FrameContainer = require("ui/widget/container/framecontainer")
+local Geom = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan = require("ui/widget/horizontalspan")
+local LeftContainer = require("ui/widget/container/leftcontainer")
+local LineWidget = require("ui/widget/linewidget")
+local OverlapGroup = require("ui/widget/overlapgroup")
+local RightContainer = require("ui/widget/container/rightcontainer")
+local TextWidget = require("ui/widget/textwidget")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
 local ko_gettext = require("gettext")
@@ -21,8 +30,89 @@ local SelectMixin = {}
 local sc = theme.sc
 
 function SelectMixin.getSelectionKey(item)
-    if not item or item.is_folder then return nil end
+    if not item then return nil end
+    if item.is_folder then return item.path and ("folder:" .. item.path) or nil end
     return item.local_path or item.cloud_id or item.id
+end
+
+--- Splits a selection into folders and the books it covers (chosen books plus those in folders).
+-- Books reached through a folder carry `offload_scope`, so only copies inside it are touched.
+function SelectMixin.expandSelection(items, books_in_folder)
+    local folders, books, seen = {}, {}, {}
+    local function add(book, scope)
+        local key = book.local_path or book.cloud_id or book.id
+        if not key or seen[key] then return end
+        seen[key] = true
+        if scope then
+            local copy = {}
+            for k, v in pairs(book) do copy[k] = v end
+            copy.offload_scope = scope
+            book = copy
+        end
+        table.insert(books, book)
+    end
+    for _, item in ipairs(items or {}) do
+        if item.is_folder then table.insert(folders, item) else add(item) end
+    end
+    for _, folder in ipairs(folders) do
+        for _, book in ipairs(books_in_folder and books_in_folder(folder) or {}) do
+            add(book, book.local_path and folder.path or nil)
+        end
+    end
+    return folders, books
+end
+
+--- The bar under the shelf while selecting: count and pages, then the actions.
+-- opts: width, count, page, total, on_prev, on_next, actions = { {icon, label, callback, enabled} }
+function SelectMixin.buildSelectionFooter(opts)
+    local margin = sc(10)
+    local inner_w = opts.width - margin * 2
+    local count = TextWidget:new{
+        text = string.format(_("%d selected"), opts.count),
+        face = Font:getFace("cfont", 15),
+        bold = true,
+        fgcolor = Blitbuffer.COLOR_BLACK,
+    }
+    local function arrow(label, enabled, callback)
+        return Widgets.createButton{ text = label, enabled = enabled, padding = sc(3), padding_h = sc(12), callback = callback }
+    end
+    local pager = HorizontalGroup:new{
+        align = "center",
+        arrow("‹", opts.page > 1, opts.on_prev),
+        HorizontalSpan:new{ width = sc(8) },
+        TextWidget:new{
+            text = string.format("%d / %d", opts.page, opts.total),
+            face = Font:getFace("cfont", 14),
+            fgcolor = Blitbuffer.COLOR_BLACK,
+        },
+        HorizontalSpan:new{ width = sc(8) },
+        arrow("›", opts.page < opts.total, opts.on_next),
+    }
+    local row_h = math.max(count:getSize().h, pager:getSize().h)
+    return VerticalGroup:new{
+        align = "left",
+        LineWidget:new{ dimen = Geom:new{ w = opts.width, h = sc(2) }, background = Blitbuffer.COLOR_BLACK },
+        FrameContainer:new{
+            bordersize = 0,
+            padding = 0,
+            padding_top = sc(4),
+            padding_bottom = sc(4),
+            padding_left = margin,
+            padding_right = margin,
+            width = opts.width,
+            background = Blitbuffer.COLOR_WHITE,
+            VerticalGroup:new{
+                align = "left",
+                OverlapGroup:new{
+                    dimen = Geom:new{ w = inner_w, h = row_h },
+                    LeftContainer:new{ dimen = Geom:new{ w = inner_w, h = row_h }, count },
+                    RightContainer:new{ dimen = Geom:new{ w = inner_w, h = row_h }, pager },
+                },
+                VerticalSpan:new{ width = sc(4) },
+                Widgets.createTileRow(opts.actions, inner_w, sc(52)),
+            },
+        },
+    }
 end
 
 function SelectMixin.countSelected(state)
@@ -159,6 +249,9 @@ function SelectMixin.showBatchActionsDialog(selected_items, opts)
         Widgets.showToast(_("No books selected."), 2)
         return
     end
+    local selection_count = #selected_items
+    local folders, expanded = SelectMixin.expandSelection(selected_items, opts.books_in_folder)
+    selected_items = expanded
 
     local ok_fm, FileManager = pcall(require, "apps/filemanager/filemanager")
     local ok_fmu, filemanagerutil = pcall(require, "apps/filemanager/filemanagerutil")
@@ -184,7 +277,7 @@ function SelectMixin.showBatchActionsDialog(selected_items, opts)
     end
 
     Widgets.showCardDialog{
-        title = string.format(_("%d Selected"), #selected_items),
+        title = string.format(_("%d Selected"), selection_count),
         body_widget = function(inner_w, closeDlg)
             local actions = {}
             local noop = function() end
@@ -220,53 +313,6 @@ function SelectMixin.showBatchActionsDialog(selected_items, opts)
                                 opts.on_offload_batch(offload_items)
                             end,
                         }
-                    end,
-                })
-            end
-
-            if #local_items > 0 and fm then
-                table.insert(actions, {
-                    text = ko_gettext("Cut"),
-                    callback = function()
-                        closeDlg()
-                        if #local_items == 1 and fm.cutFile then
-                            fm:cutFile(local_items[1].local_path)
-                        else
-                            fm.selected_files = local_map
-                            fm.cutfile = true
-                        end
-                        if opts.on_exit_select then opts.on_exit_select() end
-                        Widgets.showToast(string.format(_("Cut %d book(s) to clipboard."), #local_items), 2)
-                    end,
-                })
-                table.insert(actions, {
-                    text = ko_gettext("Copy"),
-                    callback = function()
-                        closeDlg()
-                        if #local_items == 1 and fm.copyFile then
-                            fm:copyFile(local_items[1].local_path)
-                        else
-                            fm.selected_files = local_map
-                            fm.cutfile = false
-                        end
-                        if opts.on_exit_select then opts.on_exit_select() end
-                        Widgets.showToast(string.format(_("Copied %d book(s) to clipboard."), #local_items), 2)
-                    end,
-                })
-            end
-
-            local has_batch_clip = fm and fm.selected_files and next(fm.selected_files) ~= nil
-            if fm and opts.current_folder and (fm.clipboard or has_batch_clip) then
-                table.insert(actions, {
-                    text = ko_gettext("Paste"),
-                    callback = function()
-                        closeDlg()
-                        if fm.clipboard and fm.pasteFileFromClipboard then
-                            fm:pasteFileFromClipboard(opts.current_folder)
-                            finish_refresh()
-                        elseif has_batch_clip and fm.showCopyMoveSelectedFilesDialog then
-                            fm:showCopyMoveSelectedFilesDialog(finish_refresh, opts.current_folder)
-                        end
                     end,
                 })
             end
@@ -311,7 +357,15 @@ function SelectMixin.showBatchActionsDialog(selected_items, opts)
                 end
             end
 
-            if #local_items > 0 then
+            if #folders > 0 and opts.on_delete_folders then
+                table.insert(actions, {
+                    text = string.format(_("Delete (%d)"), selection_count),
+                    callback = function()
+                        closeDlg()
+                        opts.on_delete_folders(folders, selected_items)
+                    end,
+                })
+            elseif #local_items > 0 then
                 table.insert(actions, {
                     text = string.format(_("Delete (%d)"), #local_items),
                     callback = function()
@@ -356,7 +410,9 @@ function SelectMixin.showBatchActionsDialog(selected_items, opts)
                 })
             end
 
-            local status_row = buildBatchStatusRow(selected_items, inner_w, closeDlg, opts)
+            local status_row = #selected_items > 0
+                and buildBatchStatusRow(selected_items, inner_w, closeDlg, opts)
+                or VerticalSpan:new{ width = 0 }
             local grid_w = Widgets.createActionGrid(actions, inner_w, {
                 cols = 2,
                 gap = sc(8),

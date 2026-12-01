@@ -1263,3 +1263,105 @@ msgstr "파일 %d개를 삭제할 수 없습니다."
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "'%s' 폴더에 다른 파일이 남아 있어 유지했습니다."
 
+msgid "%d book(s)"
+msgstr "책 %d권"
+
+msgid "%d folder(s)"
+msgstr "폴더 %d개"
+
+msgid "%d of %d in cloud"
+msgstr "클라우드에 %d / %d"
+
+msgid "%d of %d on this device"
+msgstr "이 기기에 %d / %d"
+
+msgid "%d%% read"
+msgstr "%d%% 읽음"
+
+msgid "%s has something with the same name."
+msgstr "%s에 같은 이름의 항목이 있습니다."
+
+msgid "A folder cannot be pasted into itself."
+msgstr "폴더를 자기 자신 안에 붙여넣을 수 없습니다."
+
+msgid "Already there"
+msgstr "기존 항목"
+
+msgid "CLOUD"
+msgstr "클라우드"
+
+msgid "Cancel paste"
+msgstr "붙여넣기 취소"
+
+msgid "Copied %d item(s)."
+msgstr "%d개 항목을 복사했습니다."
+
+msgid "Copying %s"
+msgstr "%s 복사 중"
+
+msgid "Could not paste %d item(s)."
+msgstr "%d개 항목을 붙여넣지 못했습니다."
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "이 기기에서 폴더 %d개와 책 %d권을 삭제할까요?"
+
+msgid "Delete folder…"
+msgstr "폴더 삭제…"
+
+msgid "Delete from cloud…"
+msgstr "클라우드에서 삭제…"
+
+msgid "Do the same for the other %d"
+msgstr "나머지 %d개에도 적용"
+
+msgid "FOLDER"
+msgstr "폴더"
+
+msgid "From %s: %s"
+msgstr "%s에서: %s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "둘 다 유지 (붙여넣는 항목 이름 변경)"
+
+msgid "More"
+msgstr "더보기"
+
+msgid "Moved %d item(s)."
+msgstr "%d개 항목을 이동했습니다."
+
+msgid "Moving %s"
+msgstr "%s 이동 중"
+
+msgid "New folder inside"
+msgstr "안에 새 폴더"
+
+msgid "Not started"
+msgstr "읽기 전"
+
+msgid "Paste here"
+msgstr "여기에 붙여넣기"
+
+msgid "Pasting"
+msgstr "붙여넣을 항목"
+
+msgid "Replace"
+msgstr "바꾸기"
+
+msgid "Select all"
+msgstr "모두 선택"
+
+msgid "Skip"
+msgstr "건너뛰기"
+
+msgid "These are already in this folder."
+msgstr "이미 이 폴더에 있습니다."
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "이 폴더는 비어 있습니다.\n\n잘라낸 항목을 붙여넣거나 안에 폴더를 만드세요."
+
+msgid "Upload new books"
+msgstr "새 책 업로드"
+
+msgid "“%s” is already here"
+msgstr "“%s” 항목이 이미 있습니다"
+

@@ -1263,3 +1263,105 @@ msgstr "无法删除 %d 个文件。"
 msgid "Folder '%s' was kept because it still contains other files."
 msgstr "文件夹“%s”中仍有其他文件，已保留。"
 
+msgid "%d book(s)"
+msgstr "%d 本书"
+
+msgid "%d folder(s)"
+msgstr "%d 个文件夹"
+
+msgid "%d of %d in cloud"
+msgstr "云端 %d / %d"
+
+msgid "%d of %d on this device"
+msgstr "本机 %d / %d"
+
+msgid "%d%% read"
+msgstr "已读 %d%%"
+
+msgid "%s has something with the same name."
+msgstr "%s 中已有同名项目。"
+
+msgid "A folder cannot be pasted into itself."
+msgstr "不能将文件夹粘贴到它自身内部。"
+
+msgid "Already there"
+msgstr "已有项目"
+
+msgid "CLOUD"
+msgstr "云端"
+
+msgid "Cancel paste"
+msgstr "取消粘贴"
+
+msgid "Copied %d item(s)."
+msgstr "已复制 %d 项。"
+
+msgid "Copying %s"
+msgstr "正在复制 %s"
+
+msgid "Could not paste %d item(s)."
+msgstr "有 %d 项无法粘贴。"
+
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "从本机删除 %d 个文件夹和 %d 本书？"
+
+msgid "Delete folder…"
+msgstr "删除文件夹…"
+
+msgid "Delete from cloud…"
+msgstr "从云端删除…"
+
+msgid "Do the same for the other %d"
+msgstr "对其余 %d 项执行相同操作"
+
+msgid "FOLDER"
+msgstr "文件夹"
+
+msgid "From %s: %s"
+msgstr "来自 %s：%s"
+
+msgid "Keep both (rename the pasted one)"
+msgstr "两者都保留（重命名粘贴项）"
+
+msgid "More"
+msgstr "更多"
+
+msgid "Moved %d item(s)."
+msgstr "已移动 %d 项。"
+
+msgid "Moving %s"
+msgstr "正在移动 %s"
+
+msgid "New folder inside"
+msgstr "在其中新建文件夹"
+
+msgid "Not started"
+msgstr "未开始"
+
+msgid "Paste here"
+msgstr "粘贴到此处"
+
+msgid "Pasting"
+msgstr "要粘贴的项目"
+
+msgid "Replace"
+msgstr "替换"
+
+msgid "Select all"
+msgstr "全选"
+
+msgid "Skip"
+msgstr "跳过"
+
+msgid "These are already in this folder."
+msgstr "这些项目已在此文件夹中。"
+
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "此文件夹为空。\n\n粘贴剪切的项目，或在其中新建文件夹。"
+
+msgid "Upload new books"
+msgstr "上传新书"
+
+msgid "“%s” is already here"
+msgstr "“%s”已在此处"
+
