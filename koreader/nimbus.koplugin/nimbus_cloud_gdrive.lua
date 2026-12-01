@@ -138,6 +138,46 @@ local function resolveFileSync(token, remote_path)
     return item, nil, parent_id
 end
 
+-- The next byte Drive expects, from the "Range: bytes=0-N" header of a 308 reply.
+local function nextResumableOffset(headers)
+    local range = headers and headers["range"]
+    local last = range and tonumber(range:match("bytes=%d+%-(%d+)"))
+    return last and (last + 1) or 0
+end
+
+--- Sends one chunk of a resumable upload; see Http.uploadInChunks for the return values.
+local function putResumableChunk(upload_url, f, offset, length, size, opts)
+    local _, code, headers = Http.request({
+        url = upload_url,
+        method = "PUT",
+        headers = {
+            ["Content-Length"] = tostring(length),
+            ["Content-Range"] = string.format("bytes %d-%d/%d", offset, offset + length - 1, size),
+            ["Content-Type"] = "application/octet-stream",
+            -- A 308 reply may carry no length; closing avoids waiting for more on a kept-alive socket.
+            ["Connection"] = "close",
+        },
+        source = Http.makeSliceSource(f, offset, length, size, opts.on_progress, opts.is_canceled),
+        total_timeout = 300,
+    })
+    if code == 200 or code == 201 then return true end
+    if code == 308 then return nextResumableOffset(headers) end
+    if not Http.isTransientCode(code) then return nil, "HTTP " .. tostring(code), false end
+    -- Ask Drive how much arrived before sending anything again.
+    local _, status_code, status_headers = Http.request({
+        url = upload_url,
+        method = "PUT",
+        headers = {
+            ["Content-Length"] = "0",
+            ["Content-Range"] = string.format("bytes */%d", size),
+            ["Connection"] = "close",
+        },
+    })
+    if status_code == 200 or status_code == 201 then return true end
+    if status_code == 308 then return nextResumableOffset(status_headers) end
+    return nil, "HTTP " .. tostring(code), true
+end
+
 function GDrive.testConnection(creds, cb)
     withToken(creds, function(ok, token_or_err)
         if not ok then return cb(false, token_or_err) end
@@ -253,6 +293,18 @@ function GDrive.uploadFile(remote_path, local_path, creds, cb, opts)
         end
 
         opts = opts or {}
+        if Http.shouldChunk(size) then
+            local unregister = Http.onAbandon(function() f:close() end)
+            local ok_up, why = Http.uploadInChunks(size, function(offset, length)
+                return putResumableChunk(upload_url, f, offset, length, size, opts)
+            end, opts.is_canceled)
+            unregister()
+            pcall(function() f:close() end)
+            if opts.is_canceled and opts.is_canceled() then return cb(false, "canceled") end
+            if ok_up then return cb(true) end
+            return cb(false, "File upload failed (" .. tostring(why) .. ")")
+        end
+
         local source = Http.makeFileProgressSource(f, size, opts.on_progress, opts.is_canceled)
         local _, up_code, _, _, up_body = Http.request({
             url = upload_url,
@@ -320,24 +372,19 @@ function GDrive.downloadFile(remote_path, local_dest_path, creds, cb, opts)
         if not ok then return cb(false, token_or_err) end
         local item, err = resolveFileSync(token_or_err, remote_path)
         if not item then return cb(false, err) end
-        local f = io.open(local_dest_path, "wb")
-        if not f then return cb(false, "Cannot write local file: " .. tostring(local_dest_path)) end
-        local total_size = tonumber(item.size) or opts.expected_size or 0
-        local _, code = Http.request({
+        local ok_dl, result = Http.downloadToFile({
             url = DRIVE_API .. "/files/" .. item.id .. "?alt=media",
             method = "GET",
             headers = { ["Authorization"] = "Bearer " .. token_or_err },
-            sink = Http.makeFileProgressSink(f, total_size, opts.on_progress, opts.is_canceled),
             total_timeout = opts.total_timeout or 300,
+        }, local_dest_path, {
+            expected_size = tonumber(item.size) or opts.expected_size or 0,
+            on_progress = opts.on_progress,
+            is_canceled = opts.is_canceled,
         })
-        pcall(function() f:close() end)
-        if opts.is_canceled and opts.is_canceled() then
-            os.remove(local_dest_path)
-            return cb(false, "canceled")
-        end
-        if code == 200 then return cb(true) end
-        os.remove(local_dest_path)
-        cb(false, "Download failed (HTTP " .. tostring(code) .. ")")
+        if ok_dl then return cb(true) end
+        if result == "canceled" then return cb(false, "canceled") end
+        cb(false, "Download failed (HTTP " .. tostring(result) .. ")")
     end)
 end
 

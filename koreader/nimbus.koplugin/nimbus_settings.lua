@@ -130,7 +130,7 @@ function Settings.readJsonCache(path, legacy_lua_path)
             if raw and raw ~= "" then
                 local ok, data = pcall(codec.decode, raw)
                 if ok and type(data) == "table" then
-                    return data
+                    return Constants.stripJsonNulls(data)
                 end
             end
         end
@@ -493,6 +493,30 @@ function Settings.linkBook(filepath, book_id)
     end
     links.by_path[filepath] = book_id
     links.by_id[book_id] = filepath
+    return Settings.saveBookLinks(links)
+end
+
+--- Drops links to removed files. A book with a surviving copy is re-linked to it.
+-- @param gone table set of removed paths
+-- @param survivors table|nil map of book id -> remaining path
+function Settings.unlinkPaths(gone, survivors)
+    local links = Settings.loadBookLinks()
+    local changed = false
+    for path in pairs(gone or {}) do
+        if links.by_path[path] then
+            links.by_path[path] = nil
+            changed = true
+        end
+    end
+    for id, path in pairs(links.by_id) do
+        if gone and gone[path] then
+            local survivor = survivors and survivors[id]
+            links.by_id[id] = survivor
+            if survivor then links.by_path[survivor] = id end
+            changed = true
+        end
+    end
+    if not changed then return true end
     return Settings.saveBookLinks(links)
 end
 

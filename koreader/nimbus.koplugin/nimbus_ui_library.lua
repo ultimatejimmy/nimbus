@@ -1,51 +1,56 @@
 --[[--
 nimbus_ui_library.lua
 Full-screen Option A (Kindle-style) Library Shelf & Embeddable FileManager Home Screen.
-Composes nimbus_ui_book_card.lua and nimbus_ui_upload.lua via Widgets.applyMixin.
+Composes nimbus_ui_book_card.lua and nimbus_ui_upload.lua via R.Widgets.applyMixin.
 --]]
 
-local Blitbuffer = require("ffi/blitbuffer")
-local BottomContainer = require("ui/widget/container/bottomcontainer")
-local CenterContainer = require("ui/widget/container/centercontainer")
-local Device = require("device")
+local R = {} -- modules and widget classes, grouped to keep renderShelf under LuaJIT's upvalue limit
+R.Blitbuffer = require("ffi/blitbuffer")
+R.BottomContainer = require("ui/widget/container/bottomcontainer")
+R.CenterContainer = require("ui/widget/container/centercontainer")
+R.Device = require("device")
 local ok_fm, FocusManager = pcall(require, "ui/widget/focusmanager")
-local Font = require("ui/font")
-local FrameContainer = require("ui/widget/container/framecontainer")
-local Geom = require("ui/geometry")
-local GestureRange = require("ui/gesturerange")
-local HorizontalGroup = require("ui/widget/horizontalgroup")
-local HorizontalSpan = require("ui/widget/horizontalspan")
-local ImageWidget = require("ui/widget/imagewidget")
-local InputContainer = require("ui/widget/container/inputcontainer")
-local LeftContainer = require("ui/widget/container/leftcontainer")
-local LineWidget = require("ui/widget/linewidget")
-local OverlapGroup = require("ui/widget/overlapgroup")
-local RightContainer = require("ui/widget/container/rightcontainer")
-local TextBoxWidget = require("ui/widget/textboxwidget")
-local TextWidget = require("ui/widget/textwidget")
-local UIManager = require("ui/uimanager")
-local VerticalGroup = require("ui/widget/verticalgroup")
-local VerticalSpan = require("ui/widget/verticalspan")
+R.Font = require("ui/font")
+R.FrameContainer = require("ui/widget/container/framecontainer")
+R.Geom = require("ui/geometry")
+R.GestureRange = require("ui/gesturerange")
+R.HorizontalGroup = require("ui/widget/horizontalgroup")
+R.HorizontalSpan = require("ui/widget/horizontalspan")
+R.ImageWidget = require("ui/widget/imagewidget")
+R.InputContainer = require("ui/widget/container/inputcontainer")
+R.LeftContainer = require("ui/widget/container/leftcontainer")
+R.LineWidget = require("ui/widget/linewidget")
+R.OverlapGroup = require("ui/widget/overlapgroup")
+R.RightContainer = require("ui/widget/container/rightcontainer")
+R.TextBoxWidget = require("ui/widget/textboxwidget")
+R.TextWidget = require("ui/widget/textwidget")
+R.UIManager = require("ui/uimanager")
+R.VerticalGroup = require("ui/widget/verticalgroup")
+R.VerticalSpan = require("ui/widget/verticalspan")
+local ok_util, util = pcall(require, "util")
+local ok_lfs, lfs = pcall(require, "libs/libkoreader-lfs")
 local ok_loc, Localization = pcall(require, "localization_nimbus")
 local _ = (ok_loc and Localization and Localization.getHelper) and Localization:getHelper() or require("gettext")
 
-local Settings = require("nimbus_settings")
-local Cloud = require("nimbus_cloud")
-local Sync = require("nimbus_sync")
-local Merge = require("nimbus_merge")
-local Scanner = require("nimbus_scanner")
-local Covers = require("nimbus_covers")
-local NimbusProgress = require("nimbus_progress")
-local Widgets = require("nimbus_ui_widgets")
-local theme = require("nimbus_theme")
-local UISettings = require("nimbus_ui_settings")
+R.Settings = require("nimbus_settings")
+R.Cloud = require("nimbus_cloud")
+R.Sync = require("nimbus_sync")
+R.Merge = require("nimbus_merge")
+R.Scanner = require("nimbus_scanner")
+R.Logger = require("nimbus_logger")
+R.Covers = require("nimbus_covers")
+R.NimbusProgress = require("nimbus_progress")
+R.Widgets = require("nimbus_ui_widgets")
+R.theme = require("nimbus_theme")
+R.UISettings = require("nimbus_ui_settings")
+R.FolderMenu = require("nimbus_ui_folder")
 
 local UILibrary = {}
-Widgets.applyMixin(UILibrary, require("nimbus_ui_book_card"))
-Widgets.applyMixin(UILibrary, require("nimbus_ui_upload"))
-Widgets.applyMixin(UILibrary, require("nimbus_ui_select"))
+R.Widgets.applyMixin(UILibrary, require("nimbus_ui_book_card"))
+R.Widgets.applyMixin(UILibrary, require("nimbus_ui_upload"))
+R.Widgets.applyMixin(UILibrary, require("nimbus_ui_select"))
 
-local sc = theme.sc
+local sc = R.theme.sc
 local active_shelf_overlay = nil
 
 local FILTER_LABELS = {
@@ -66,8 +71,28 @@ function UILibrary.formatActiveJobStatus(active_job)
     return string.format(_("· Uploading (%d/%d)..."), active_job.current or 1, active_job.total or 1)
 end
 
-local function fileExists(path)
+--- Existence check backed by one directory listing per folder. Opening every candidate file on
+-- each shelf rebuild takes seconds on slow storage. `listings` is dropped when books change.
+local function fileExists(path, listings)
     if not path then return false end
+    local dir, name = path:match("^(.*)/([^/]+)$")
+    if listings and dir and ok_lfs and lfs and lfs.dir then
+        local names = listings[dir]
+        if not names then
+            names = {}
+            pcall(function()
+                for entry in lfs.dir(dir) do
+                    names[entry] = true
+                    local lower = entry:lower()
+                    if names[lower] == nil then names[lower] = "other case" end
+                end
+            end)
+            listings[dir] = names
+        end
+        if names[name] == true then return true end
+        if not names[name:lower()] then return false end
+        -- Only the letter case differs: let the file system decide.
+    end
     local f = io.open(path, "rb")
     if f then f:close() return true end
     return false
@@ -87,24 +112,24 @@ local function openKOReaderTopMenu(embedded_fm)
     return false
 end
 
-local function getLocalCloudBookPath(entry, device_by_cloud_id, links, download_dir)
+local function getLocalCloudBookPath(entry, device_by_cloud_id, links, download_dir, listings)
     local b = device_by_cloud_id and device_by_cloud_id[entry.id]
     if b and b.local_path then
         return b.local_path, b.all_local_paths, b
     end
     local linked = links and links.by_id and links.by_id[entry.id]
-    if linked and fileExists(linked) then
+    if linked and fileExists(linked, listings) then
         return linked, { linked }, nil
     end
     local candidate = (download_dir or "") .. "/" .. (entry.filename or (entry.id .. "." .. (entry.format or "epub")))
-    if candidate ~= "/" and fileExists(candidate) then
+    if candidate ~= "/" and fileExists(candidate, listings) then
         return candidate, { candidate }, nil
     end
     return nil, nil, nil
 end
 
 local function showSearchDialog(search_query, on_apply_query)
-    Widgets.showInputDialog{
+    R.Widgets.showInputDialog{
         title = _("Search Library"),
         description = _("Filter books by title, author, or series:"),
         input = search_query or "",
@@ -131,10 +156,10 @@ local function showSearchDialog(search_query, on_apply_query)
 end
 
 local function showFilterDialog(current_filter, on_apply)
-    Widgets.showCardDialog{
+    R.Widgets.showCardDialog{
         title = _("Filter Books"),
         body_widget = function(inner_w, closeDlg)
-            local vg = VerticalGroup:new{ align = "left" }
+            local vg = R.VerticalGroup:new{ align = "left" }
             local opts_list = {
                 { "all", FILTER_LABELS.all },
                 { "reading", FILTER_LABELS.reading },
@@ -144,7 +169,7 @@ local function showFilterDialog(current_filter, on_apply)
             }
             for _, opt in ipairs(opts_list) do
                 local fid, flabel = opt[1], opt[2]
-                table.insert(vg, Widgets.createRadioRow(flabel, nil, current_filter == fid, inner_w, function()
+                table.insert(vg, R.Widgets.createRadioRow(flabel, nil, current_filter == fid, inner_w, function()
                     closeDlg()
                     on_apply(fid)
                 end))
@@ -160,7 +185,7 @@ function UILibrary.close()
         local ov = active_shelf_overlay
         active_shelf_overlay = nil
         ov.onClose = nil
-        UIManager:close(ov, "ui")
+        R.UIManager:close(ov, "ui")
     end
 end
 
@@ -181,12 +206,13 @@ function UILibrary.isOpen()
     return false
 end
 
+
 --- Builds an embeddable or overlay-hosted Nimbus shelf container.
 function UILibrary.buildView(on_open_book, opts)
     opts = opts or {}
     local embedded_fm = opts.embedded_fm
     local is_home = (opts.is_home_screen == true) or (embedded_fm ~= nil)
-    local sw, sh = theme.resolveHomeViewport(opts, is_home)
+    local sw, sh = R.theme.resolveHomeViewport(opts, is_home)
 
     local current_page = 1
     local total_pages = 1
@@ -197,13 +223,15 @@ function UILibrary.buildView(on_open_book, opts)
         cloud_books = {},
         folder_info = nil,
         display_books = {},
+        pages = nil,
+        pages_key = nil,
         data_dirty = true,
     }
     local search_query = ""
     local select_state = { active = false, map = {} }
-    local catalog_data, merged_progress, catalog_saved_at = Sync.loadCachedCatalog()
+    local catalog_data, merged_progress, catalog_saved_at = R.Sync.loadCachedCatalog()
     function shelf_cache.mergeLocalProgressIntoMerged()
-        local local_st = Sync.loadLocalState()
+        local local_st = R.Sync.loadLocalState()
         if type(local_st) == "table" and type(local_st.progress) == "table" then
             merged_progress = merged_progress or {}
             for cid, rec in pairs(local_st.progress) do
@@ -228,13 +256,13 @@ function UILibrary.buildView(on_open_book, opts)
     local is_destroyed = false
     local render_gen = 0
 
-    local BaseContainer = (ok_fm and FocusManager) or InputContainer
+    local BaseContainer = (ok_fm and FocusManager) or R.InputContainer
     local host_container = BaseContainer:new{
-        dimen = Geom:new{ w = sw, h = sh },
+        dimen = R.Geom:new{ w = sw, h = sh },
         layout = {},
     }
     if BaseContainer == FocusManager then
-        Widgets.installLazyFocus(host_container)
+        R.Widgets.installLazyFocus(host_container)
     end
 
     local function isAlive()
@@ -248,27 +276,30 @@ function UILibrary.buildView(on_open_book, opts)
     local function dirtyHost()
         local target = embedded_fm or active_shelf_overlay
         if target then
-            UIManager:setDirty(target, "ui")
+            R.UIManager:setDirty(target, "ui")
         elseif isAlive() then
-            UIManager:setDirty("all", "ui")
+            R.UIManager:setDirty("all", "ui")
         end
     end
 
+    local renderShelf
+
     local function refreshLocalBooks(force_rescan)
+        shelf_cache.listings = nil
         if force_rescan then
-            device_books = Scanner.scanLocalBooks(catalog_data, opts.open_doc_info)
-        elseif Scanner.hasCachedLocalBooks and not Scanner.hasCachedLocalBooks() then
+            device_books = R.Scanner.scanLocalBooks(catalog_data, opts.open_doc_info)
+        elseif R.Scanner.hasCachedLocalBooks and not R.Scanner.hasCachedLocalBooks() then
             device_books = {}
-            Sync.runInBackground(function()
-                Scanner.scanLocalBooks(catalog_data, opts.open_doc_info and {
+            R.Sync.runInBackground(function()
+                R.Scanner.scanLocalBooks(catalog_data, opts.open_doc_info and {
                     filepath = opts.open_doc_info.filepath,
                     props = opts.open_doc_info.props,
                 } or nil)
                 return true
             end, function(ok_sc)
                 if ok_sc and isAlive() then
-                    device_books = Scanner.getCachedLocalBooks(catalog_data, opts.open_doc_info)
-                    if not Cloud.isConfigured() then
+                    device_books = R.Scanner.getCachedLocalBooks(catalog_data, opts.open_doc_info)
+                    if not R.Cloud.isConfigured() then
                         for _, b in ipairs(device_books) do b.is_in_cloud = false end
                     end
                     shelf_cache.data_dirty = true
@@ -280,9 +311,9 @@ function UILibrary.buildView(on_open_book, opts)
                 dedupe_key = "nimbus:cold_local_scan",
             })
         else
-            device_books = Scanner.getCachedLocalBooks(catalog_data, opts.open_doc_info)
+            device_books = R.Scanner.getCachedLocalBooks(catalog_data, opts.open_doc_info)
         end
-        if not Cloud.isConfigured() then
+        if not R.Cloud.isConfigured() then
             for _, b in ipairs(device_books) do
                 b.is_in_cloud = false
             end
@@ -290,32 +321,44 @@ function UILibrary.buildView(on_open_book, opts)
         shelf_cache.data_dirty = true
     end
 
-    local renderShelf
+
+    --- Deletes local files for an offload, then refreshes the shelf from the cache.
+    local function offloadLocalFiles(paths, success_msg)
+        local _removed, failed = R.Scanner.deleteLocalFiles(paths)
+        refreshLocalBooks(false)
+        if isAlive() then renderShelf() end
+        if #failed > 0 then
+            R.Logger.warn("Offload could not remove: " .. table.concat(failed, ", "))
+            R.Widgets.showToast(string.format(_("Could not remove %d file(s)."), #failed), 4)
+        else
+            R.Widgets.showToast(success_msg, 2.5)
+        end
+    end
 
     local function fetchCloudSilently(force)
-        if not Cloud.isConfigured() then return end
+        if not R.Cloud.isConfigured() then return end
         if bg_syncing and not force then return end
         bg_syncing = false
-        local started = Sync.startBackgroundCatalogSync(function(ok, info)
+        local started = R.Sync.startBackgroundCatalogSync(function(ok, info)
             bg_syncing = false
             if ok then
-                catalog_data, merged_progress = Sync.loadCachedCatalog()
+                catalog_data, merged_progress = R.Sync.loadCachedCatalog()
                 shelf_cache.mergeLocalProgressIntoMerged()
                 sync_error = nil
                 refreshLocalBooks(false)
-                if type(info) == "table" and #info > 0 and Sync.startBackgroundAutoDownloads then
-                    Sync.startBackgroundAutoDownloads(info, function(ok_dl, dl_n)
+                if type(info) == "table" and #info > 0 and R.Sync.startBackgroundAutoDownloads then
+                    R.Sync.startBackgroundAutoDownloads(info, function(ok_dl, dl_n)
                         local n = tonumber(dl_n) or 0
                         if ok_dl and n > 0 and isAlive() then
                             refreshLocalBooks(false)
                             if renderShelf then renderShelf() end
-                            Widgets.showToast(string.format(_("Downloaded %d new book(s) from Nimbus Cloud."), n), 3)
+                            R.Widgets.showToast(string.format(_("Downloaded %d new book(s) from Nimbus Cloud."), n), 3)
                         end
                     end)
                 else
                     local dl_n = tonumber(info) or 0
                     if dl_n > 0 and isAlive() then
-                        Widgets.showToast(string.format(_("Downloaded %d new book(s) from Nimbus Cloud."), dl_n), 3)
+                        R.Widgets.showToast(string.format(_("Downloaded %d new book(s) from Nimbus Cloud."), dl_n), 3)
                     end
                 end
             elseif info == "low_memory" or info == "suspended" or info == "canceled" then
@@ -332,17 +375,17 @@ function UILibrary.buildView(on_open_book, opts)
     end
 
     local function fetchCloudWithBar(run_extra_sync, post_toast_msg)
-        if not Cloud.isConfigured() then
+        if not R.Cloud.isConfigured() then
             catalog_data = { books = {} }
             merged_progress = {}
             sync_error = nil
             refreshLocalBooks()
             if isAlive() then renderShelf() end
-            if post_toast_msg then Widgets.showToast(post_toast_msg, 3) end
+            if post_toast_msg then R.Widgets.showToast(post_toast_msg, 3) end
             return
         end
 
-        local existing_job = NimbusProgress.getActiveJob()
+        local existing_job = R.NimbusProgress.getActiveJob()
         if existing_job then
             if existing_job.reopen then existing_job.reopen() end
             return
@@ -352,7 +395,7 @@ function UILibrary.buildView(on_open_book, opts)
         local finished = false
         local is_canceled = false
         local prog_dlg
-        local provider_label = Cloud.getProviderLabel(Settings.load().provider)
+        local provider_label = R.Cloud.getProviderLabel(R.Settings.load().provider)
 
         local job = {
             kind = "sync",
@@ -361,13 +404,13 @@ function UILibrary.buildView(on_open_book, opts)
             detail = provider_label,
             is_background = false,
         }
-        NimbusProgress.setActiveJob(job)
+        R.NimbusProgress.setActiveJob(job)
 
         local function cleanupAndClose()
             if prog_dlg and not prog_dlg.is_closed then
                 prog_dlg:close()
             end
-            NimbusProgress.clearActiveJob(job)
+            R.NimbusProgress.clearActiveJob(job)
         end
 
         local function cancelSync()
@@ -380,14 +423,14 @@ function UILibrary.buildView(on_open_book, opts)
                 pcall(c_fn)
             end
             cleanupAndClose()
-            Widgets.showToast(_("Sync canceled."), 2)
+            R.Widgets.showToast(_("Sync canceled."), 2)
         end
 
         local function openProgressDialog()
             if finished then return end
             if prog_dlg and not prog_dlg.is_closed then return end
             job.is_background = false
-            prog_dlg = NimbusProgress:new{
+            prog_dlg = R.NimbusProgress:new{
                 title = _("Syncing Library"),
                 subtitle = job.subtitle,
                 detail = job.detail,
@@ -396,13 +439,13 @@ function UILibrary.buildView(on_open_book, opts)
                 on_background = function()
                     if finished then return end
                     job.is_background = true
-                    NimbusProgress.notifyStatus(false)
-                    Widgets.showToast(_("Syncing library in background..."), 2.5)
+                    R.NimbusProgress.notifyStatus(false)
+                    R.Widgets.showToast(_("Syncing library in background..."), 2.5)
                 end,
                 on_cancel = cancelSync,
             }
             prog_dlg:show()
-            NimbusProgress.notifyStatus(false)
+            R.NimbusProgress.notifyStatus(false)
         end
 
         job.reopen = openProgressDialog
@@ -418,7 +461,7 @@ function UILibrary.buildView(on_open_book, opts)
                 prog_dlg:setProgress(job.pct, job.subtitle, job.detail)
             end
             if job.is_background then
-                NimbusProgress.notifyStatus(true)
+                R.NimbusProgress.notifyStatus(true)
             end
         end
 
@@ -429,13 +472,16 @@ function UILibrary.buildView(on_open_book, opts)
 
         local function startBackgroundSync()
             if finished or is_canceled then return end
-            local _started, cancel_fn = Sync.runInBackground(function(report_progress)
+            local _started, cancel_fn = R.Sync.runInBackground(function(report_progress)
                 if report_progress then report_progress(25, _("Scanning local books..."), provider_label) end
-                local local_snapshot = Scanner.scanLocalBooks(nil, open_doc_meta)
+                R.Sync.yield()
+                local local_snapshot = R.Scanner.scanLocalBooks(nil, open_doc_meta)
+                R.Sync.yield()
 
                 if report_progress then report_progress(40, _("Loading library catalog..."), provider_label) end
+                R.Sync.yield()
                 local ok_cat, cat_or_err, cat_meta = false, nil, nil
-                Sync.loadCatalog(function(ok, res, meta)
+                R.Sync.loadCatalog(function(ok, res, meta)
                     ok_cat = ok
                     cat_or_err = res
                     cat_meta = meta
@@ -443,42 +489,54 @@ function UILibrary.buildView(on_open_book, opts)
                 if not ok_cat or type(cat_or_err) ~= "table" then
                     return { ok = false, err = tostring(cat_or_err or "sync_error") }
                 end
+                R.Sync.yield()
                 -- Re-scan/re-link cached local books against the fresh catalog
-                local_snapshot = Scanner.getCachedLocalBooks(cat_or_err, open_doc_meta)
-                if Covers and Covers.pruneStaleCovers then
-                    pcall(Covers.pruneStaleCovers, cat_or_err.books)
+                local_snapshot = R.Scanner.getCachedLocalBooks(cat_or_err, open_doc_meta)
+                if R.Covers and R.Covers.pruneStaleCovers then
+                    pcall(R.Covers.pruneStaleCovers, cat_or_err.books)
                 end
+                R.Sync.yield()
 
-                if run_extra_sync and Sync.syncStats then
+                if run_extra_sync and R.Sync.syncStats then
                     if report_progress then report_progress(55, _("Syncing reading stats..."), provider_label) end
-                    pcall(Sync.syncStats, nil, cat_or_err)
+                    R.Sync.yield()
+                    pcall(R.Sync.syncStats, nil, cat_or_err)
+                    R.Sync.yield()
                 end
 
                 if report_progress then report_progress(70, _("Merging reading progress..."), provider_label) end
+                R.Sync.yield()
                 local merged = {}
-                Sync.fetchAllDeviceShards("progress.json", function(ok_p, shards)
+                R.Sync.fetchAllDeviceShards("progress.json", function(ok_p, shards)
                     if ok_p then
-                        merged = Merge.mergeProgress(shards)
+                        merged = R.Merge.mergeProgress(shards)
                     end
                 end)
+                R.Sync.yield()
 
-                merged = Sync.collectAndUploadLocalProgress(cat_or_err, local_snapshot, merged)
-                if Sync.reuploadFixedCovers and Covers and Covers.hasPendingCloudCoverReupload and Covers.hasPendingCloudCoverReupload() then
-                    pcall(Sync.reuploadFixedCovers, cat_or_err, local_snapshot, function(idx, total)
+                merged = R.Sync.collectAndUploadLocalProgress(cat_or_err, local_snapshot, merged)
+                R.Sync.yield()
+                if R.Sync.reuploadFixedCovers and R.Covers and R.Covers.hasPendingCloudCoverReupload and R.Covers.hasPendingCloudCoverReupload() then
+                    pcall(R.Sync.reuploadFixedCovers, cat_or_err, local_snapshot, function(idx, total)
                         if report_progress then
                             local p = math.min(96, 82 + math.floor((idx / math.max(1, total)) * 14))
                             report_progress(p, string.format(_("Upgrading cloud covers (%d/%d)..."), idx, total), provider_label)
                         end
+                        R.Sync.yieldIfNeeded()
                     end)
+                    R.Sync.yield()
                 end
-                if Sync.backfillRelativeDirs(cat_or_err, local_snapshot) then
-                    Sync.saveCatalog(cat_or_err, function() end)
+                if R.Sync.backfillRelativeDirs(cat_or_err, local_snapshot) then
+                    R.Sync.saveCatalog(cat_or_err, function() end)
+                    R.Sync.yield()
                 end
-                Sync.saveCachedCatalog(cat_or_err, merged)
-                if Sync.cleanupCloudBookFolders and type(cat_meta) == "table" and (cat_meta.removed or 0) > 0 then
-                    pcall(Sync.cleanupCloudBookFolders, cat_or_err)
+                R.Sync.saveCachedCatalog(cat_or_err, merged)
+                if R.Sync.cleanupCloudBookFolders and type(cat_meta) == "table" and (cat_meta.removed or 0) > 0 then
+                    pcall(R.Sync.cleanupCloudBookFolders, cat_or_err)
+                    R.Sync.yield()
                 end
                 if report_progress then report_progress(100, _("Sync complete"), provider_label) end
+                R.Sync.yield()
                 return { ok = true }
             end, function(ok_bg, res)
                 active_cancel_fn = nil
@@ -486,7 +544,7 @@ function UILibrary.buildView(on_open_book, opts)
                 finished = true
                 cleanupAndClose()
                 if ok_bg and type(res) == "table" and res.ok then
-                    catalog_data, merged_progress = Sync.loadCachedCatalog()
+                    catalog_data, merged_progress = R.Sync.loadCachedCatalog()
                     shelf_cache.mergeLocalProgressIntoMerged()
                     sync_error = nil
                     refreshLocalBooks(false)
@@ -495,9 +553,9 @@ function UILibrary.buildView(on_open_book, opts)
                 end
                 if isAlive() then renderShelf() end
                 if post_toast_msg then
-                    Widgets.showToast(post_toast_msg, 3)
+                    R.Widgets.showToast(post_toast_msg, 3)
                 elseif sync_error then
-                    Widgets.showToast(_("Sync failed: ") .. tostring(sync_error), 3.5)
+                    R.Widgets.showToast(_("Sync failed: ") .. tostring(sync_error), 3.5)
                 end
             end, {
                 user_initiated = true,
@@ -513,18 +571,18 @@ function UILibrary.buildView(on_open_book, opts)
             active_cancel_fn = cancel_fn
         end
 
-        UIManager:nextTick(function()
+        R.UIManager:nextTick(function()
             if finished or is_canceled then return end
             startBackgroundSync()
         end)
     end
 
-    function shelf_cache.rebuildDisplayData()
-        local cfg = Settings.load()
+    function shelf_cache.rebuildDisplayData(cfg_param, links_param)
+        local cfg = cfg_param or R.Settings.load()
         local active_tab = cfg.library_active_tab or "device"
         local current_filter = cfg.library_filter or "all"
         local q_lower = tostring(search_query or ""):lower()
-        local links = Settings.loadBookLinks()
+        local links = links_param or R.Settings.loadBookLinks()
         local download_dir = cfg.download_dir
 
         local device_by_cloud_id = {}
@@ -535,11 +593,13 @@ function UILibrary.buildView(on_open_book, opts)
         end
 
         -- Build Cloud list in O(N)
-        local root_dirs = Scanner.getEffectiveBooksDirs()
+        local root_dirs = R.Scanner.getEffectiveBooksDirs()
         shelf_cache.cloud_books = {}
         for _, entry in pairs((catalog_data and catalog_data.books) or {}) do
             if not entry.deleted then
-                local lp, all_lp, dev_b = getLocalCloudBookPath(entry, device_by_cloud_id, links, download_dir)
+                shelf_cache.listings = shelf_cache.listings or {}
+                local lp, all_lp, dev_b = getLocalCloudBookPath(entry, device_by_cloud_id, links, download_dir,
+                    shelf_cache.listings)
                 local copy = {}
                 for k, v in pairs(entry) do copy[k] = v end
                 copy.local_path = lp
@@ -551,8 +611,12 @@ function UILibrary.buildView(on_open_book, opts)
                     if not copy.status or copy.status == "unread" then copy.status = dev_b.status end
                     if not copy.last_read_ts then copy.last_read_ts = dev_b.last_read_ts end
                 end
-                if (not copy.relative_dir or copy.relative_dir == "") and lp then
-                    copy.relative_dir = Scanner.getRelativeDir(lp, root_dirs)
+                if not copy.relative_dir or copy.relative_dir == "" then
+                    if lp then
+                        copy.relative_dir = R.Scanner.getRelativeDir(lp, root_dirs)
+                    elseif copy.series and type(copy.series) == "string" and copy.series ~= "" then
+                        copy.relative_dir = R.Scanner.folderNameFromSeries(copy.series)
+                    end
                 end
                 table.insert(shelf_cache.cloud_books, copy)
             end
@@ -564,16 +628,29 @@ function UILibrary.buildView(on_open_book, opts)
 
         if use_folders then
             if active_tab == "device" then
-                shelf_cache.folder_info = Scanner.listFolderContents(current_folder, device_books, nil, merged_progress)
+                shelf_cache.folder_info = R.Scanner.listFolderContents(current_folder, device_books, nil, merged_progress)
                 current_folder = shelf_cache.folder_info.current_dir
             else
-                shelf_cache.folder_info = Scanner.listCloudFolderContents(current_cloud_dir, shelf_cache.cloud_books, merged_progress)
+                shelf_cache.folder_info = R.Scanner.listCloudFolderContents(current_cloud_dir, shelf_cache.cloud_books, merged_progress)
                 current_cloud_dir = shelf_cache.folder_info.current_dir
             end
             for _, entry in ipairs(shelf_cache.folder_info.items or {}) do
                 table.insert(shelf_cache.display_books, entry)
             end
         else
+            local matching_folders = {}
+            if q_lower ~= "" and current_filter == "all" then
+                local fi = (active_tab == "device")
+                    and R.Scanner.listFolderContents(current_folder, device_books, nil, merged_progress)
+                    or R.Scanner.listCloudFolderContents(current_cloud_dir, shelf_cache.cloud_books, merged_progress)
+                for _, f in ipairs((fi and fi.folders) or {}) do
+                    local fname = tostring(f.title or f.name or ""):lower()
+                    if fname:find(q_lower, 1, true) ~= nil then
+                        table.insert(matching_folders, f)
+                    end
+                end
+            end
+
             local source_list = (active_tab == "device") and device_books or shelf_cache.cloud_books
             for _, item in ipairs(source_list) do
                 local prog = merged_progress[item.cloud_id or item.id]
@@ -585,15 +662,24 @@ function UILibrary.buildView(on_open_book, opts)
                     or (current_filter == "finished" and (status == "finished" or status == "complete"))
 
                 local authors_str = type(item.authors) == "table" and table.concat(item.authors, ", ") or tostring(item.authors or "")
-                local hay = (tostring(item.title or "") .. " " .. authors_str .. " " .. tostring(item.series or "")):lower()
+                local folder_str = tostring(item.relative_dir or "")
+                if folder_str == "" and item.local_path and R.Scanner.getRelativeDir then
+                    folder_str = R.Scanner.getRelativeDir(item.local_path, root_dirs) or ""
+                end
+                local hay = (tostring(item.title or "") .. " " .. authors_str .. " " .. tostring(item.series or "") .. " " .. folder_str):lower()
                 local pass_search = (q_lower == "") or hay:find(q_lower, 1, true) ~= nil
                 if pass_filter and pass_search then
                     table.insert(shelf_cache.display_books, item)
                 end
             end
 
-            Scanner.sortItems(shelf_cache.display_books, merged_progress)
+            R.Scanner.sortItems(shelf_cache.display_books, merged_progress)
+            for i = #matching_folders, 1, -1 do
+                table.insert(shelf_cache.display_books, 1, matching_folders[i])
+            end
         end
+        shelf_cache.pages = nil
+        shelf_cache.pages_key = nil
         shelf_cache.data_dirty = false
     end
 
@@ -601,21 +687,21 @@ function UILibrary.buildView(on_open_book, opts)
         if not isAlive() then return end
         render_gen = render_gen + 1
         local my_gen = render_gen
-        Covers.clearFetchQueue()
-        if Covers.beginRenderPass then Covers.beginRenderPass() end
-        sw, sh = theme.resolveHomeViewport(opts, is_home)
+        R.Covers.clearFetchQueue()
+        if R.Covers.beginRenderPass then R.Covers.beginRenderPass() end
+        sw, sh = R.theme.resolveHomeViewport(opts, is_home)
         if host_container.dimen then
             host_container.dimen.w = sw
             host_container.dimen.h = sh
         end
+        local cfg = R.Settings.load()
         if shelf_cache.data_dirty then
-            shelf_cache.rebuildDisplayData()
+            shelf_cache.rebuildDisplayData(cfg)
         end
-        local cfg = Settings.load()
         local active_tab = cfg.library_active_tab or "device"
         local view_mode = cfg.library_view_mode or "cover"
         local current_filter = cfg.library_filter or "all"
-        local configured = Cloud.isConfigured()
+        local configured = R.Cloud.isConfigured()
         local q_lower = tostring(search_query or ""):lower()
         local use_folders = (q_lower == "" and current_filter == "all")
         local cloud_books = shelf_cache.cloud_books
@@ -623,41 +709,41 @@ function UILibrary.buildView(on_open_book, opts)
         local display_books = shelf_cache.display_books
 
         local function showMoreMenu()
-            Widgets.showCardDialog{
+            R.Widgets.showCardDialog{
                 title = is_home and _("Library Menu") or _("Nimbus Menu"),
                 body_widget = function(inner_w, closeDlg)
                     local chevron = function()
-                        return TextWidget:new{ text = "›", face = Font:getFace("cfont", 18), fgcolor = theme.color_label_dim }
+                        return R.TextWidget:new{ text = "›", face = R.Font:getFace("cfont", 18), fgcolor = R.theme.color_label_dim }
                     end
                     local rows = {
-                        Widgets.createMenuRow(_("Upload Books..."), chevron(), inner_w, function()
+                        R.Widgets.createMenuRow(_("Upload Books..."), chevron(), inner_w, function()
                             closeDlg()
                             UILibrary.showUploadDialog(device_books, opts.open_doc_info, function(uploaded, _, toast_msg)
                                 if uploaded then
-                                    catalog_data, merged_progress = Sync.loadCachedCatalog()
+                                    catalog_data, merged_progress = R.Sync.loadCachedCatalog()
                                     refreshLocalBooks(false)
                                     if isAlive() then renderShelf() end
                                 end
                                 if toast_msg then
-                                    Widgets.showToast(toast_msg, 3)
+                                    R.Widgets.showToast(toast_msg, 3)
                                 end
                             end)
                         end),
-                        Widgets.createMenuRow(_("Sync Now"), chevron(), inner_w, function()
+                        R.Widgets.createMenuRow(_("Sync Now"), chevron(), inner_w, function()
                             closeDlg()
                             fetchCloudWithBar(true)
                         end),
-                        Widgets.createMenuRow(_("Nimbus Settings..."), chevron(), inner_w, function()
+                        R.Widgets.createMenuRow(_("Nimbus Settings..."), chevron(), inner_w, function()
                             closeDlg()
-                            local before_cfg = Settings.load()
+                            local before_cfg = R.Settings.load()
                             local prev_root = before_cfg.remote_root or ""
                             local prev_prov = before_cfg.provider or ""
-                            local prev_conn = Cloud.isConfigured()
+                            local prev_conn = R.Cloud.isConfigured()
                             local prev_dl = before_cfg.download_dir or ""
                             local prev_scan = table.concat(before_cfg.scan_dirs or {}, "\0")
-                            UISettings.showSettingsDialog(function()
-                                local after_cfg = Settings.load()
-                                local now_conn = Cloud.isConfigured()
+                            R.UISettings.showSettingsDialog(function()
+                                local after_cfg = R.Settings.load()
+                                local now_conn = R.Cloud.isConfigured()
                                 local local_dirs_changed = (after_cfg.download_dir or "") ~= prev_dl
                                     or table.concat(after_cfg.scan_dirs or {}, "\0") ~= prev_scan
                                 local cloud_changed = (after_cfg.remote_root or "") ~= prev_root
@@ -680,7 +766,7 @@ function UILibrary.buildView(on_open_book, opts)
                         end),
                     }
                     if is_home then
-                        table.insert(rows, Widgets.createMenuRow(_("Open File Browser"), chevron(), inner_w, function()
+                        table.insert(rows, R.Widgets.createMenuRow(_("Open File Browser"), chevron(), inner_w, function()
                             closeDlg()
                             if embedded_fm and embedded_fm._nimbus_orig_fc then
                                 local slot = (embedded_fm._navbar_inner and embedded_fm._navbar_inner[1])
@@ -688,24 +774,24 @@ function UILibrary.buildView(on_open_book, opts)
                                 embedded_fm._nimbus_browsing_files = true
                                 slot[1] = embedded_fm._nimbus_orig_fc
                                 embedded_fm.layout = embedded_fm._nimbus_orig_fc.layout
-                                UIManager:setDirty(embedded_fm, "ui")
+                                R.UIManager:setDirty(embedded_fm, "ui")
                             else
                                 UILibrary.close()
                             end
                         end))
                     end
-                    return Widgets.createMenuList(rows, inner_w)
+                    return R.Widgets.createMenuList(rows, inner_w)
                 end,
                 buttons = { { text = _("Close") } },
             }
         end
 
         -- Option A Header with deterministic OverlapGroup (LeftContainer / CenterContainer / RightContainer)
-        local is_sui = theme.isSimpleUIActive and theme.isSimpleUIActive()
-        local icon_sz = theme.icon and theme.icon(24) or sc(24)
+        local is_sui = R.theme.isSimpleUIActive and R.theme.isSimpleUIActive()
+        local icon_sz = R.theme.icon and R.theme.icon(24) or sc(24)
         local icon_pad = sc(5)
         local left_btn = is_home
-            and Widgets.createIconButton{
+            and R.Widgets.createIconButton{
                 icon = "menu.svg",
                 size = icon_sz,
                 padding = icon_pad,
@@ -713,8 +799,8 @@ function UILibrary.buildView(on_open_book, opts)
                     openKOReaderTopMenu(embedded_fm)
                 end,
             }
-            or ImageWidget:new{
-                file = Widgets.getAssetPath("cloud-lightning.svg"),
+            or R.ImageWidget:new{
+                file = R.Widgets.getAssetPath("cloud-lightning.svg"),
                 width = sc(26),
                 height = sc(26),
                 scale_factor = 0,
@@ -723,7 +809,7 @@ function UILibrary.buildView(on_open_book, opts)
             }
 
         local right_buttons = {
-            Widgets.createIconButton{
+            R.Widgets.createIconButton{
                 icon = "more-vertical.svg",
                 size = icon_sz,
                 padding = icon_pad,
@@ -731,8 +817,8 @@ function UILibrary.buildView(on_open_book, opts)
             },
         }
         if not is_home then
-            table.insert(right_buttons, HorizontalSpan:new{ width = sc(4) })
-            table.insert(right_buttons, Widgets.createIconButton{
+            table.insert(right_buttons, R.HorizontalSpan:new{ width = sc(4) })
+            table.insert(right_buttons, R.Widgets.createIconButton{
                 icon = "x.svg",
                 size = icon_sz,
                 padding = icon_pad,
@@ -741,7 +827,7 @@ function UILibrary.buildView(on_open_book, opts)
                 end,
             })
         end
-        local right_group = HorizontalGroup:new(right_buttons)
+        local right_group = R.HorizontalGroup:new(right_buttons)
 
         local header_pad_h = sc(10)
         local header_inner_w = sw - (header_pad_h * 2)
@@ -751,9 +837,9 @@ function UILibrary.buildView(on_open_book, opts)
         local side_reserve = math.max(left_w, right_w)
         local search_bar_w = math.max(sc(140), header_inner_w - (side_reserve * 2) - (gap_w * 2))
 
-        local search_icon_sz = theme.icon and theme.icon(16) or sc(16)
-        local search_icon = ImageWidget:new{
-            file = Widgets.getAssetPath("search.svg"),
+        local search_icon_sz = R.theme.icon and R.theme.icon(16) or sc(16)
+        local search_icon = R.ImageWidget:new{
+            file = R.Widgets.getAssetPath("search.svg"),
             width = search_icon_sz,
             height = search_icon_sz,
             scale_factor = 0,
@@ -764,30 +850,30 @@ function UILibrary.buildView(on_open_book, opts)
         local clear_btn_w = has_query and (search_icon_sz + sc(8)) or 0
         local search_inner_w = search_bar_w - sc(20)
         local search_text_w = math.max(sc(60), search_inner_w - search_icon_sz - sc(8) - clear_btn_w)
-        local search_label = TextWidget:new{
+        local search_label = R.TextWidget:new{
             text = has_query and search_query or _("Search library..."),
-            face = Font:getFace("cfont", is_sui and theme.fs("body") or 15),
+            face = R.Font:getFace("cfont", is_sui and R.theme.fs("body") or 15),
             bold = has_query,
-            fgcolor = has_query and Blitbuffer.COLOR_BLACK or theme.color_label_dim,
+            fgcolor = has_query and R.Blitbuffer.COLOR_BLACK or R.theme.color_label_dim,
             max_width = search_text_w,
         }
         local search_inner_h = math.max(sc(24), search_label:getSize().h + sc(2))
-        local search_content = OverlapGroup:new{
-            dimen = Geom:new{ w = search_inner_w, h = search_inner_h },
-            LeftContainer:new{
-                dimen = Geom:new{ w = search_inner_w, h = search_inner_h },
-                HorizontalGroup:new{
+        local search_content = R.OverlapGroup:new{
+            dimen = R.Geom:new{ w = search_inner_w, h = search_inner_h },
+            R.LeftContainer:new{
+                dimen = R.Geom:new{ w = search_inner_w, h = search_inner_h },
+                R.HorizontalGroup:new{
                     align = "center",
                     search_icon,
-                    HorizontalSpan:new{ width = sc(8) },
+                    R.HorizontalSpan:new{ width = sc(8) },
                     search_label,
                 },
             },
         }
         if has_query then
-            table.insert(search_content, RightContainer:new{
-                dimen = Geom:new{ w = search_inner_w, h = search_inner_h },
-                Widgets.createIconButton{
+            table.insert(search_content, R.RightContainer:new{
+                dimen = R.Geom:new{ w = search_inner_w, h = search_inner_h },
+                R.Widgets.createIconButton{
                     icon = "x.svg",
                     size = search_icon_sz,
                     padding = sc(3),
@@ -801,15 +887,15 @@ function UILibrary.buildView(on_open_book, opts)
                 },
             })
         end
-        local search_bar = Widgets.makeTapItem(
-            FrameContainer:new{
+        local search_bar = R.Widgets.makeTapItem(
+            R.FrameContainer:new{
                 padding = sc(5),
                 padding_left = sc(9),
                 padding_right = sc(9),
                 bordersize = sc(1),
-                color = has_query and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_DARK_GRAY,
-                radius = theme.radius_btn or sc(4),
-                background = Blitbuffer.COLOR_WHITE,
+                color = has_query and R.Blitbuffer.COLOR_BLACK or R.Blitbuffer.COLOR_DARK_GRAY,
+                radius = R.theme.radius_btn or sc(4),
+                background = R.Blitbuffer.COLOR_WHITE,
                 width = search_bar_w,
                 search_content,
             },
@@ -825,68 +911,68 @@ function UILibrary.buildView(on_open_book, opts)
         )
 
         local header_row_h = math.max(left_btn:getSize().h, search_bar:getSize().h, right_group:getSize().h)
-        local header_row = OverlapGroup:new{
-            dimen = Geom:new{ w = header_inner_w, h = header_row_h },
-            LeftContainer:new{
-                dimen = Geom:new{ w = header_inner_w, h = header_row_h },
+        local header_row = R.OverlapGroup:new{
+            dimen = R.Geom:new{ w = header_inner_w, h = header_row_h },
+            R.LeftContainer:new{
+                dimen = R.Geom:new{ w = header_inner_w, h = header_row_h },
                 left_btn,
             },
-            CenterContainer:new{
-                dimen = Geom:new{ w = header_inner_w, h = header_row_h },
+            R.CenterContainer:new{
+                dimen = R.Geom:new{ w = header_inner_w, h = header_row_h },
                 search_bar,
             },
-            RightContainer:new{
-                dimen = Geom:new{ w = header_inner_w, h = header_row_h },
+            R.RightContainer:new{
+                dimen = R.Geom:new{ w = header_inner_w, h = header_row_h },
                 right_group,
             },
         }
-        local header_frame = FrameContainer:new{
+        local header_frame = R.FrameContainer:new{
             padding = sc(8),
             padding_left = header_pad_h,
             padding_right = header_pad_h,
             bordersize = 0,
-            background = Blitbuffer.COLOR_WHITE,
+            background = R.Blitbuffer.COLOR_WHITE,
             width = sw,
             header_row,
         }
-        local header_divider = LineWidget:new{
-            dimen = Geom:new{ w = sw, h = sc(1) },
-            background = Blitbuffer.COLOR_BLACK,
+        local header_divider = R.LineWidget:new{
+            dimen = R.Geom:new{ w = sw, h = sc(1) },
+            background = R.Blitbuffer.COLOR_BLACK,
         }
 
         -- Kindle-Style Two-Tab Switcher (On Device | Cloud)
-        local tab_bar = Widgets.createTwoTabBar({
+        local tab_bar = R.Widgets.createTwoTabBar({
             { id = "device", label = string.format(_("On Device (%d)"), #device_books) },
             { id = "cloud", label = string.format(_("Cloud (%d)"), #cloud_books) },
         }, active_tab, sw, function(next_tab)
-            local c = Settings.load()
+            local c = R.Settings.load()
             c.library_active_tab = next_tab
-            Settings.save(c)
+            R.Settings.save(c)
             current_page = 1
             shelf_cache.data_dirty = true
             renderShelf()
         end)
 
         -- Sub-toolbar: Selection bar (when select_mode) or Filter/Folder Up + Grid/List + Sync
-        local sub_icon_sz = theme.icon and theme.icon(20) or sc(20)
+        local sub_icon_sz = R.theme.icon and R.theme.icon(20) or sc(20)
         local sub_tools
         local sub_left_items = { align = "center" }
 
         if select_state.active then
             local sel_count = UILibrary.countSelected(select_state)
-            table.insert(sub_left_items, TextWidget:new{
+            table.insert(sub_left_items, R.TextWidget:new{
                 text = string.format(_("%d selected"), sel_count),
-                face = Font:getFace("cfont", is_sui and theme.fs("body") or 15),
+                face = R.Font:getFace("cfont", is_sui and R.theme.fs("body") or 15),
                 bold = true,
-                fgcolor = Blitbuffer.COLOR_BLACK,
+                fgcolor = R.Blitbuffer.COLOR_BLACK,
             })
-            sub_tools = HorizontalGroup:new{
+            sub_tools = R.HorizontalGroup:new{
                 align = "center",
-                Widgets.createButton{
+                R.Widgets.createButton{
                     text = _("All"),
                     padding = sc(3),
                     padding_h = sc(8),
-                    text_font_size = theme.fs and theme.fs("detail") or 14,
+                    text_font_size = R.theme.fs and R.theme.fs("detail") or 14,
                     callback = function()
                         for _, it in ipairs(display_books) do
                             local k = UILibrary.getSelectionKey(it)
@@ -895,16 +981,16 @@ function UILibrary.buildView(on_open_book, opts)
                         renderShelf()
                     end,
                 },
-                HorizontalSpan:new{ width = sc(6) },
-                Widgets.createButton{
+                R.HorizontalSpan:new{ width = sc(6) },
+                R.Widgets.createButton{
                     text = _("Actions…"),
                     is_primary = true,
                     padding = sc(3),
                     padding_h = sc(8),
-                    text_font_size = theme.fs and theme.fs("detail") or 14,
+                    text_font_size = R.theme.fs and R.theme.fs("detail") or 14,
                     callback = function()
                         UILibrary.showBatchActionsDialog(UILibrary.getSelectedList(select_state), {
-                            current_folder = (active_tab == "device") and (current_folder or (Scanner.getEffectiveBooksDirs()[1])) or nil,
+                            current_folder = (active_tab == "device") and (current_folder or (R.Scanner.getEffectiveBooksDirs()[1])) or nil,
                             on_exit_select = function() UILibrary.exitSelectMode(select_state) end,
                             on_refresh = function(force_rescan)
                                 refreshLocalBooks(force_rescan)
@@ -913,47 +999,42 @@ function UILibrary.buildView(on_open_book, opts)
                             on_upload_batch = function(batch_list)
                                 UILibrary.uploadBookBatch(batch_list, opts.open_doc_info and opts.open_doc_info.open_doc, function(ok, _, toast_msg)
                                     if ok then
-                                        catalog_data, merged_progress = Sync.loadCachedCatalog()
+                                        catalog_data, merged_progress = R.Sync.loadCachedCatalog()
                                         shelf_cache.mergeLocalProgressIntoMerged()
                                         refreshLocalBooks(false)
                                         if isAlive() then renderShelf() end
                                     end
-                                    if toast_msg then Widgets.showToast(toast_msg, 3) end
+                                    if toast_msg then R.Widgets.showToast(toast_msg, 3) end
                                 end)
                             end,
                             on_offload_batch = function(off_list)
-                                for _, offloaded in ipairs(off_list) do
-                                    local paths = offloaded.all_local_paths or { offloaded.local_path }
-                                    local target_path = offloaded.local_path
-                                    local target_cloud_id = offloaded.cloud_id or offloaded.id
-                                    for _, p in ipairs(paths) do pcall(os.remove, p) end
-                                    Settings.unlinkBook(target_cloud_id, target_path)
+                                local paths = {}
+                                for _, book in ipairs(off_list) do
+                                    for _, p in ipairs(R.Scanner.localPathsOf(book)) do table.insert(paths, p) end
                                 end
-                                refreshLocalBooks(true)
-                                if isAlive() then renderShelf() end
-                                Widgets.showToast(string.format(_("Offloaded %d book(s)."), #off_list), 2.5)
+                                offloadLocalFiles(paths, string.format(_("Offloaded %d book(s)."), #off_list))
                             end,
                             on_delete_cloud_batch = function(cloud_list)
-                                Sync.deleteCloudBooksBatch(cloud_list, function(ok_bg, res)
+                                R.Sync.deleteCloudBooksBatch(cloud_list, function(ok_bg, res)
                                     if ok_bg and type(res) == "table" and res.ok then
                                         if res.catalog then catalog_data = res.catalog end
                                         refreshLocalBooks(false)
                                         if isAlive() then renderShelf() end
-                                        Widgets.showToast(string.format(_("Deleted %d book(s) from Cloud."), res.count or #cloud_list), 2.5)
+                                        R.Widgets.showToast(string.format(_("Deleted %d book(s) from Cloud."), res.count or #cloud_list), 2.5)
                                     else
-                                        Widgets.showToast(_("Failed to delete from cloud: ") .. tostring((type(res) == "table" and res.err) or res), 4)
+                                        R.Widgets.showToast(_("Failed to delete from cloud: ") .. tostring((type(res) == "table" and res.err) or res), 4)
                                     end
                                 end)
                             end,
                         })
                     end,
                 },
-                HorizontalSpan:new{ width = sc(6) },
-                Widgets.createButton{
+                R.HorizontalSpan:new{ width = sc(6) },
+                R.Widgets.createButton{
                     text = _("Done"),
                     padding = sc(3),
                     padding_h = sc(8),
-                    text_font_size = theme.fs and theme.fs("detail") or 14,
+                    text_font_size = R.theme.fs and R.theme.fs("detail") or 14,
                     callback = function()
                         UILibrary.exitSelectMode(select_state)
                         renderShelf()
@@ -961,22 +1042,24 @@ function UILibrary.buildView(on_open_book, opts)
                 },
             }
         else
-        sub_tools = HorizontalGroup:new{
+        sub_tools = R.HorizontalGroup:new{
             align = "center",
-            Widgets.createIconButton{
+            R.Widgets.createIconButton{
                 icon = (view_mode == "cover") and "list.svg" or "grid.svg",
                 size = sub_icon_sz,
                 padding = sc(4),
                 callback = function()
-                    local c = Settings.load()
+                    local c = R.Settings.load()
                     c.library_view_mode = (view_mode == "cover") and "list" or "cover"
-                    Settings.save(c)
+                    R.Settings.save(c)
                     current_page = 1
+                    shelf_cache.pages = nil
+                    shelf_cache.pages_key = nil
                     renderShelf()
                 end,
             },
-            HorizontalSpan:new{ width = sc(6) },
-            Widgets.createIconButton{
+            R.HorizontalSpan:new{ width = sc(6) },
+            R.Widgets.createIconButton{
                 icon = "refresh-cw.svg",
                 size = sub_icon_sz,
                 padding = sc(4),
@@ -986,28 +1069,28 @@ function UILibrary.buildView(on_open_book, opts)
             },
         }
         if use_folders and folder_info and folder_info.can_go_up then
-            local up_btn = Widgets.makeTapItem(
-                FrameContainer:new{
+            local up_btn = R.Widgets.makeTapItem(
+                R.FrameContainer:new{
                     padding = sc(3),
                     padding_left = 0,
                     padding_right = sc(6),
                     bordersize = 0,
-                    HorizontalGroup:new{
+                    R.HorizontalGroup:new{
                         align = "center",
-                        ImageWidget:new{
-                            file = Widgets.getAssetPath("chevron-left.svg"),
-                            width = theme.icon and theme.icon(18) or sc(18),
-                            height = theme.icon and theme.icon(18) or sc(18),
+                        R.ImageWidget:new{
+                            file = R.Widgets.getAssetPath("chevron-left.svg"),
+                            width = R.theme.icon and R.theme.icon(18) or sc(18),
+                            height = R.theme.icon and R.theme.icon(18) or sc(18),
                             scale_factor = 0,
                             is_icon = true,
                             alpha = true,
                         },
-                        HorizontalSpan:new{ width = sc(2) },
-                        TextWidget:new{
+                        R.HorizontalSpan:new{ width = sc(2) },
+                        R.TextWidget:new{
                             text = tostring(folder_info.current_label or ""),
-                            face = Font:getFace("cfont", is_sui and theme.fs("body") or 15),
+                            face = R.Font:getFace("cfont", is_sui and R.theme.fs("body") or 15),
                             bold = true,
-                            fgcolor = Blitbuffer.COLOR_BLACK,
+                            fgcolor = R.Blitbuffer.COLOR_BLACK,
                         },
                     },
                 },
@@ -1025,24 +1108,24 @@ function UILibrary.buildView(on_open_book, opts)
             table.insert(sub_left_items, up_btn)
         else
             local filter_lbl_text = (FILTER_LABELS[current_filter] or _("All Books")) .. " ▾"
-            local filter_btn = Widgets.makeTapItem(
-                FrameContainer:new{
+            local filter_btn = R.Widgets.makeTapItem(
+                R.FrameContainer:new{
                     padding = sc(3),
                     padding_left = sc(2),
                     padding_right = sc(6),
                     bordersize = 0,
-                    TextWidget:new{
+                    R.TextWidget:new{
                         text = filter_lbl_text,
-                        face = Font:getFace("cfont", is_sui and (theme.fs("detail") + 1) or 14),
+                        face = R.Font:getFace("cfont", is_sui and (R.theme.fs("detail") + 1) or 14),
                         bold = (current_filter ~= "all"),
-                        fgcolor = Blitbuffer.COLOR_BLACK,
+                        fgcolor = R.Blitbuffer.COLOR_BLACK,
                     },
                 },
                 function()
                     showFilterDialog(current_filter, function(next_f)
-                        local c = Settings.load()
+                        local c = R.Settings.load()
                         c.library_filter = next_f
-                        Settings.save(c)
+                        R.Settings.save(c)
                         current_page = 1
                         shelf_cache.folder_page_stack[active_tab] = {}
                         shelf_cache.data_dirty = true
@@ -1056,7 +1139,7 @@ function UILibrary.buildView(on_open_book, opts)
         shelf_cache.active_status_widget = nil
         if not select_state.active then
             local status_suffix
-            local active_job = NimbusProgress.getActiveJob and NimbusProgress.getActiveJob()
+            local active_job = R.NimbusProgress.getActiveJob and R.NimbusProgress.getActiveJob()
             if active_job then
                 status_suffix = UILibrary.formatActiveJobStatus(active_job)
             elseif bg_syncing then
@@ -1071,17 +1154,17 @@ function UILibrary.buildView(on_open_book, opts)
             local left_fixed_w = sub_left_items[1]:getSize().w
             local status_max_w = math.max(sc(60), sw - sc(24) - left_fixed_w - sub_tools:getSize().w - sc(8))
             local is_tappable = (active_job ~= nil and type(active_job.reopen) == "function") or sync_error ~= nil
-            local status_lbl = TextWidget:new{
+            local status_lbl = R.TextWidget:new{
                 text = status_suffix,
-                face = Font:getFace("cfont", is_sui and theme.fs("detail") or 13),
+                face = R.Font:getFace("cfont", is_sui and R.theme.fs("detail") or 13),
                 bold = active_job ~= nil,
-                fgcolor = (active_job ~= nil) and Blitbuffer.COLOR_BLACK or theme.color_label_dim,
+                fgcolor = (active_job ~= nil) and R.Blitbuffer.COLOR_BLACK or R.theme.color_label_dim,
                 max_width = status_max_w,
             }
             shelf_cache.active_status_widget = status_lbl
             if is_tappable then
-                table.insert(sub_left_items, Widgets.makeTapItem(
-                    FrameContainer:new{
+                table.insert(sub_left_items, R.Widgets.makeTapItem(
+                    R.FrameContainer:new{
                         padding = sc(3),
                         padding_left = sc(4),
                         padding_right = sc(4),
@@ -1089,7 +1172,7 @@ function UILibrary.buildView(on_open_book, opts)
                         status_lbl,
                     },
                     function()
-                        local cur_job = NimbusProgress.getActiveJob and NimbusProgress.getActiveJob()
+                        local cur_job = R.NimbusProgress.getActiveJob and R.NimbusProgress.getActiveJob()
                         if cur_job and cur_job.reopen then
                             cur_job.reopen()
                         elseif sync_error then
@@ -1102,33 +1185,33 @@ function UILibrary.buildView(on_open_book, opts)
             end
         end
         end
-        local sub_left = HorizontalGroup:new(sub_left_items)
+        local sub_left = R.HorizontalGroup:new(sub_left_items)
 
-        local sub_toolbar = FrameContainer:new{
+        local sub_toolbar = R.FrameContainer:new{
             padding = sc(4),
             padding_left = sc(12),
             padding_right = sc(10),
             bordersize = 0,
             width = sw,
-            background = Blitbuffer.COLOR_WHITE,
-            OverlapGroup:new{
-                dimen = Geom:new{ w = sw - sc(22), h = math.max(sub_left:getSize().h, sub_tools:getSize().h) },
-                LeftContainer:new{
-                    dimen = Geom:new{ w = sw - sc(22), h = math.max(sub_left:getSize().h, sub_tools:getSize().h) },
+            background = R.Blitbuffer.COLOR_WHITE,
+            R.OverlapGroup:new{
+                dimen = R.Geom:new{ w = sw - sc(22), h = math.max(sub_left:getSize().h, sub_tools:getSize().h) },
+                R.LeftContainer:new{
+                    dimen = R.Geom:new{ w = sw - sc(22), h = math.max(sub_left:getSize().h, sub_tools:getSize().h) },
                     sub_left,
                 },
-                RightContainer:new{
-                    dimen = Geom:new{ w = sw - sc(22), h = math.max(sub_left:getSize().h, sub_tools:getSize().h) },
+                R.RightContainer:new{
+                    dimen = R.Geom:new{ w = sw - sc(22), h = math.max(sub_left:getSize().h, sub_tools:getSize().h) },
                     sub_tools,
                 },
             },
         }
-        local sub_divider = LineWidget:new{
-            dimen = Geom:new{ w = sw, h = sc(1) },
-            background = theme.color_bg_dim,
+        local sub_divider = R.LineWidget:new{
+            dimen = R.Geom:new{ w = sw, h = sc(1) },
+            background = R.theme.color_bg_dim,
         }
 
-        local prev_btn = Widgets.createButton{
+        local prev_btn = R.Widgets.createButton{
             text = _("‹ Prev"),
             padding = sc(8),
             padding_h = sc(14),
@@ -1137,7 +1220,7 @@ function UILibrary.buildView(on_open_book, opts)
                 if current_page > 1 then current_page = current_page - 1; renderShelf() end
             end,
         }
-        local next_btn = Widgets.createButton{
+        local next_btn = R.Widgets.createButton{
             text = _("Next ›"),
             padding = sc(8),
             padding_h = sc(14),
@@ -1146,18 +1229,18 @@ function UILibrary.buildView(on_open_book, opts)
                 if current_page < total_pages then current_page = current_page + 1; renderShelf() end
             end,
         }
-        local page_label_fs = is_sui and theme.fs("body") or 16
-        local page_label_probe = TextWidget:new{
+        local page_label_fs = is_sui and R.theme.fs("body") or 16
+        local page_label_probe = R.TextWidget:new{
             text = string.format("%d / %d", 1, 1),
-            face = Font:getFace("cfont", page_label_fs),
-            fgcolor = theme.color_label_dim,
+            face = R.Font:getFace("cfont", page_label_fs),
+            fgcolor = R.theme.color_label_dim,
         }
         local header_h = header_frame:getSize().h + sc(1) + tab_bar:getSize().h + sub_toolbar:getSize().h + sc(1)
         local footer_h = math.max(sc(48), prev_btn:getSize().h + sc(10), next_btn:getSize().h + sc(10), page_label_probe:getSize().h + sc(10))
         local avail_h = sh - header_h - footer_h
 
-        local title_fs = theme.fs and theme.fs("detail") or 14
-        local grid = theme.computeCoverGrid{
+        local title_fs = R.theme.fs and R.theme.fs("detail") or 14
+        local grid = R.theme.computeCoverGrid{
             avail_h = avail_h,
             sw = sw,
             cols = 3,
@@ -1179,24 +1262,31 @@ function UILibrary.buildView(on_open_book, opts)
         local cover_slot_h = grid.cover_slot_h
         local cover_row_h = grid.cover_row_h
 
-        local pages = {}
-        if #display_books > 0 then
-            local per_page = (view_mode == "cover")
-                and grid.per_page
-                or math.max(1, math.floor(avail_h / sc(is_sui and 100 or 92)))
-            for i = 1, #display_books, per_page do
-                local chunk = {}
-                for k = i, math.min(#display_books, i + per_page - 1) do
-                    table.insert(chunk, display_books[k])
+        local per_page = (view_mode == "cover")
+            and grid.per_page
+            or math.max(1, math.floor(avail_h / sc(is_sui and 100 or 92)))
+        local cur_page_key = tostring(view_mode) .. ":" .. tostring(per_page)
+
+        if not shelf_cache.pages or shelf_cache.pages_key ~= cur_page_key then
+            local p_list = {}
+            if #display_books > 0 then
+                for i = 1, #display_books, per_page do
+                    local chunk = {}
+                    for k = i, math.min(#display_books, i + per_page - 1) do
+                        table.insert(chunk, display_books[k])
+                    end
+                    table.insert(p_list, chunk)
                 end
-                table.insert(pages, chunk)
             end
+            shelf_cache.pages = p_list
+            shelf_cache.pages_key = cur_page_key
         end
 
+        local pages = shelf_cache.pages or {}
         total_pages = math.max(1, #pages)
         if current_page > total_pages then current_page = total_pages end
         local cur_page_books = pages[current_page] or {}
-        local page_content_vg = VerticalGroup:new{ align = "left" }
+        local page_content_vg = R.VerticalGroup:new{ align = "left" }
 
         local function getProgressBadge(item)
             if item.is_folder then return nil end
@@ -1232,51 +1322,54 @@ function UILibrary.buildView(on_open_book, opts)
                 on_upload_single = function(single)
                     UILibrary.uploadBookBatch({ single }, opts.open_doc_info and opts.open_doc_info.open_doc, function(ok, _, toast_msg)
                         if ok then
-                            catalog_data, merged_progress = Sync.loadCachedCatalog()
+                            catalog_data, merged_progress = R.Sync.loadCachedCatalog()
                             refreshLocalBooks(false)
                             if isAlive() then renderShelf() end
                         end
                         if toast_msg then
-                            Widgets.showToast(toast_msg, 3)
+                            R.Widgets.showToast(toast_msg, 3)
                         end
                     end)
                 end,
                 on_downloaded = function(dl_item, dest)
                     dl_item.local_path = dest
                     dl_item.all_local_paths = { dest }
-                    refreshLocalBooks()
+                    local reg_item = R.Scanner.registerDownloadedBook and R.Scanner.registerDownloadedBook(dest, dl_item)
+                    if reg_item then
+                        local found = false
+                        for idx, b in ipairs(device_books) do
+                            if b.local_path == dest or (dl_item.id and b.cloud_id == dl_item.id) then
+                                device_books[idx] = reg_item
+                                found = true
+                                break
+                            end
+                        end
+                        if not found then
+                            table.insert(device_books, reg_item)
+                            table.sort(device_books, function(a, b)
+                                return tostring(a.title or ""):lower() < tostring(b.title or ""):lower()
+                            end)
+                        end
+                    else
+                        refreshLocalBooks(false)
+                    end
+                    shelf_cache.data_dirty = true
                     if isAlive() then renderShelf() end
                 end,
                 on_offload_local = function(offloaded)
-                    local paths = offloaded.all_local_paths or { offloaded.local_path }
-                    local target_path = offloaded.local_path
-                    local target_cloud_id = offloaded.cloud_id or offloaded.id
-                    for i = #device_books, 1, -1 do
-                        local b = device_books[i]
-                        if b.local_path == target_path or (target_cloud_id and b.cloud_id == target_cloud_id) then
-                            table.remove(device_books, i)
-                        end
-                    end
-                    renderShelf()
-                    Widgets.showToast(_("Offloaded from device."), 2)
-                    UIManager:nextTick(function()
-                        for _, p in ipairs(paths) do
-                            pcall(os.remove, p)
-                        end
-                        Settings.unlinkBook(target_cloud_id, target_path)
-                    end)
+                    offloadLocalFiles(R.Scanner.localPathsOf(offloaded), _("Offloaded from device."))
                 end,
                 on_delete_cloud = function(target_item)
                     local target_id = target_item.cloud_id or target_item.id
-                    local prog_dlg = NimbusProgress:new{
+                    local prog_dlg = R.NimbusProgress:new{
                         title = _("Delete from Cloud"),
                         subtitle = tostring(target_item.title or _("Book")),
                         detail = _("Updating cloud catalog..."),
                         progress = 30,
                     }
                     prog_dlg:show()
-                    UIManager:nextTick(function()
-                        Sync.deleteCloudBook(target_id, target_item, function(ok, res)
+                    R.UIManager:nextTick(function()
+                        R.Sync.deleteCloudBook(target_id, target_item, function(ok, res)
                             prog_dlg:close()
                             if ok then
                                 if type(res) == "table" and res.books then
@@ -1284,12 +1377,12 @@ function UILibrary.buildView(on_open_book, opts)
                                 elseif catalog_data and catalog_data.books and catalog_data.books[target_id] then
                                     catalog_data.books[target_id].deleted = true
                                 end
-                                Sync.saveCachedCatalog(catalog_data, merged_progress)
+                                R.Sync.saveCachedCatalog(catalog_data, merged_progress)
                                 refreshLocalBooks(false)
                                 if isAlive() then renderShelf() end
-                                Widgets.showToast(_("Deleted from Nimbus Cloud."), 2)
+                                R.Widgets.showToast(_("Deleted from Nimbus Cloud."), 2)
                             else
-                                Widgets.showToast(_("Failed to delete from cloud: ") .. tostring(res), 4)
+                                R.Widgets.showToast(_("Failed to delete from cloud: ") .. tostring(res), 4)
                             end
                         end)
                     end)
@@ -1299,7 +1392,7 @@ function UILibrary.buildView(on_open_book, opts)
                     shelf_cache.data_dirty = true
                     if isAlive() then renderShelf() end
                 end,
-                current_folder = (active_tab == "device") and (current_folder or (Scanner.getEffectiveBooksDirs()[1])) or nil,
+                current_folder = (active_tab == "device") and (current_folder or (R.Scanner.getEffectiveBooksDirs()[1])) or nil,
                 on_start_select = function(start_item)
                     select_state.active = true
                     select_state.map = {}
@@ -1318,7 +1411,7 @@ function UILibrary.buildView(on_open_book, opts)
                             local dir = target_path:match("^(.*)[/\\][^/\\]+$") or target_path
                             embedded_fm.file_chooser:changeToPath(dir, target_path)
                         end
-                        UIManager:setDirty(embedded_fm, "ui")
+                        R.UIManager:setDirty(embedded_fm, "ui")
                     else
                         UILibrary.close()
                         local ok_fm_mod, FM = pcall(require, "apps/filemanager/filemanager")
@@ -1344,6 +1437,7 @@ function UILibrary.buildView(on_open_book, opts)
                 else
                     current_cloud_dir = item.path
                 end
+                search_query = ""
                 current_page = 1
                 shelf_cache.data_dirty = true
                 renderShelf()
@@ -1362,9 +1456,28 @@ function UILibrary.buildView(on_open_book, opts)
             end
         end
 
+        local function folderMenuCtx()
+            return {
+                active_tab = active_tab,
+                shelf_cache = shelf_cache,
+                embedded_fm = embedded_fm,
+                select_state = select_state,
+                getDeviceBooks = function() return device_books end,
+                getCatalog = function() return catalog_data end,
+                setCatalog = function(c) catalog_data = c end,
+                getMerged = function() return merged_progress end,
+                getSelectionKey = UILibrary.getSelectionKey,
+                closeLibrary = UILibrary.close,
+                handlePrimaryTap = handlePrimaryTap,
+                refreshLocalBooks = refreshLocalBooks,
+                renderShelf = function() renderShelf() end,
+                isAlive = function() return isAlive() end,
+            }
+        end
+
         local function openActionsMenu(item)
             if item.is_folder then
-                handlePrimaryTap(item)
+                R.FolderMenu.show(item, folderMenuCtx())
                 return
             end
             if select_state.active then
@@ -1372,7 +1485,7 @@ function UILibrary.buildView(on_open_book, opts)
                     UILibrary.toggleItemSelection(select_state, item)
                 end
                 UILibrary.showBatchActionsDialog(UILibrary.getSelectedList(select_state), {
-                    current_folder = (active_tab == "device") and (current_folder or (Scanner.getEffectiveBooksDirs()[1])) or nil,
+                    current_folder = (active_tab == "device") and (current_folder or (R.Scanner.getEffectiveBooksDirs()[1])) or nil,
                     on_exit_select = function() UILibrary.exitSelectMode(select_state) end,
                     on_refresh = function(force_rescan)
                         refreshLocalBooks(force_rescan)
@@ -1395,16 +1508,16 @@ function UILibrary.buildView(on_open_book, opts)
             else
                 empty_msg = _("No books in Cloud yet.\n\nSwitch to On Device or tap ⋯ → Upload Books to add books.")
             end
-            table.insert(page_content_vg, FrameContainer:new{
+            table.insert(page_content_vg, R.FrameContainer:new{
                 padding = sc(30),
                 bordersize = 0,
                 width = sw,
-                CenterContainer:new{
-                    dimen = Geom:new{ w = sw - sc(48), h = sh - sc(260) },
-                    TextBoxWidget:new{
+                R.CenterContainer:new{
+                    dimen = R.Geom:new{ w = sw - sc(48), h = sh - sc(260) },
+                    R.TextBoxWidget:new{
                         text = empty_msg,
-                        face = Font:getFace("cfont", theme.fs and theme.fs("body") or 16),
-                        fgcolor = Blitbuffer.COLOR_BLACK,
+                        face = R.Font:getFace("cfont", R.theme.fs and R.theme.fs("body") or 16),
+                        fgcolor = R.Blitbuffer.COLOR_BLACK,
                         width = sw - sc(48),
                         alignment = "center",
                     },
@@ -1413,22 +1526,22 @@ function UILibrary.buildView(on_open_book, opts)
         elseif view_mode == "list" then
             for idx, item in ipairs(cur_page_books) do
                 local p_text, p_hl = getProgressBadge(item)
-                local prog_w = p_text and Widgets.createBadge(p_text, p_hl) or nil
+                local prog_w = p_text and R.Widgets.createBadge(p_text, p_hl) or nil
                 local s_text, s_hl = getStatusBadge(item)
-                local status_w = Widgets.createBadge(s_text, s_hl)
-                local dots_w = (not item.is_folder) and Widgets.createIconButton{
+                local status_w = R.Widgets.createBadge(s_text, s_hl)
+                local dots_w = (not item.is_folder) and R.Widgets.createIconButton{
                     icon = "more-vertical.svg",
-                    size = theme.icon and theme.icon(18) or sc(18),
+                    size = R.theme.icon and R.theme.icon(18) or sc(18),
                     padding = sc(4),
                     callback = function() openActionsMenu(item) end,
                 } or nil
-                local right_cluster = HorizontalGroup:new{
+                local right_cluster = R.HorizontalGroup:new{
                     align = "center",
-                    status_w or HorizontalSpan:new{ width = 0 },
-                    (status_w and prog_w) and HorizontalSpan:new{ width = sc(4) } or HorizontalSpan:new{ width = 0 },
-                    prog_w or HorizontalSpan:new{ width = 0 },
-                    dots_w and HorizontalSpan:new{ width = sc(4) } or HorizontalSpan:new{ width = 0 },
-                    dots_w or HorizontalSpan:new{ width = 0 },
+                    status_w or R.HorizontalSpan:new{ width = 0 },
+                    (status_w and prog_w) and R.HorizontalSpan:new{ width = sc(4) } or R.HorizontalSpan:new{ width = 0 },
+                    prog_w or R.HorizontalSpan:new{ width = 0 },
+                    dots_w and R.HorizontalSpan:new{ width = sc(4) } or R.HorizontalSpan:new{ width = 0 },
+                    dots_w or R.HorizontalSpan:new{ width = 0 },
                 }
                 local right_reserve = right_cluster:getSize().w + sc(8)
                 local thumb_w, thumb_h = sc(54), sc(76)
@@ -1436,17 +1549,17 @@ function UILibrary.buildView(on_open_book, opts)
 
                 local thumb_frame
                 if item.is_folder then
-                    thumb_frame = FrameContainer:new{
+                    thumb_frame = R.FrameContainer:new{
                         bordersize = sc(1),
-                        color = Blitbuffer.COLOR_DARK_GRAY,
-                        background = Blitbuffer.COLOR_LIGHT_GRAY,
+                        color = R.Blitbuffer.COLOR_DARK_GRAY,
+                        background = R.Blitbuffer.COLOR_LIGHT_GRAY,
                         padding = 0,
                         width = thumb_w,
                         height = thumb_h,
-                        CenterContainer:new{
-                            dimen = Geom:new{ w = thumb_w, h = thumb_h },
-                            ImageWidget:new{
-                                file = Widgets.getAssetPath("folder.svg"),
+                        R.CenterContainer:new{
+                            dimen = R.Geom:new{ w = thumb_w, h = thumb_h },
+                            R.ImageWidget:new{
+                                file = R.Widgets.getAssetPath("folder.svg"),
                                 width = sc(28),
                                 height = sc(28),
                                 scale_factor = 0,
@@ -1456,18 +1569,18 @@ function UILibrary.buildView(on_open_book, opts)
                         },
                     }
                 else
-                    local cached_cover = Covers.getCachedCoverPath(item)
-                    local thumb_widget = cached_cover and Covers.createCoverImageWidget(cached_cover, thumb_w, thumb_h)
+                    local cached_cover = R.Covers.getCachedCoverPath(item)
+                    local thumb_widget = cached_cover and R.Covers.createCoverImageWidget(cached_cover, thumb_w, thumb_h)
                     if not thumb_widget then
-                        thumb_widget = Covers.createPlaceholderWidget(thumb_w, thumb_h, item.title)
+                        thumb_widget = R.Covers.createPlaceholderWidget(thumb_w, thumb_h, item.title)
                     end
-                    thumb_frame = FrameContainer:new{
+                    thumb_frame = R.FrameContainer:new{
                         bordersize = 0,
                         padding = 0,
                         width = thumb_w,
                         height = thumb_h,
-                        CenterContainer:new{
-                            dimen = Geom:new{ w = thumb_w, h = thumb_h },
+                        R.CenterContainer:new{
+                            dimen = R.Geom:new{ w = thumb_w, h = thumb_h },
                             thumb_widget,
                         },
                     }
@@ -1477,9 +1590,9 @@ function UILibrary.buildView(on_open_book, opts)
                         dirtyHost()
                     end
                     if not cached_cover then
-                        Covers.enqueueFetchCover(item, function(loaded_path)
+                        R.Covers.enqueueFetchCover(item, function(loaded_path)
                             if my_gen ~= render_gen or not loaded_path or not isAlive() then return end
-                            Covers.enqueueDecodeCover(loaded_path, thumb_w, thumb_h, applyListThumb)
+                            R.Covers.enqueueDecodeCover(loaded_path, thumb_w, thumb_h, applyListThumb)
                         end, opts.open_doc_info and opts.open_doc_info.open_doc)
                     end
                 end
@@ -1491,10 +1604,10 @@ function UILibrary.buildView(on_open_book, opts)
                     local authors_str = type(item.authors) == "table" and table.concat(item.authors, ", ") or tostring(item.authors or "")
                     sub_line = (authors_str ~= "" and (authors_str .. "  ·  ") or "") .. tostring(item.format or ""):upper()
                 end
-                local sel_cb_w = (select_state.active and not item.is_folder) and ImageWidget:new{
-                    file = Widgets.getAssetPath(UILibrary.isItemSelected(select_state, item) and "check-square.svg" or "square.svg"),
-                    width = theme.icon and theme.icon(20) or sc(20),
-                    height = theme.icon and theme.icon(20) or sc(20),
+                local sel_cb_w = (select_state.active and not item.is_folder) and R.ImageWidget:new{
+                    file = R.Widgets.getAssetPath(UILibrary.isItemSelected(select_state, item) and "check-square.svg" or "square.svg"),
+                    width = R.theme.icon and R.theme.icon(20) or sc(20),
+                    height = R.theme.icon and R.theme.icon(20) or sc(20),
                     scale_factor = 0,
                     is_icon = true,
                     alpha = true,
@@ -1503,58 +1616,58 @@ function UILibrary.buildView(on_open_book, opts)
                 local row_left_items = { align = "center" }
                 if sel_cb_w then
                     table.insert(row_left_items, sel_cb_w)
-                    table.insert(row_left_items, HorizontalSpan:new{ width = sc(8) })
+                    table.insert(row_left_items, R.HorizontalSpan:new{ width = sc(8) })
                 end
                 table.insert(row_left_items, thumb_frame)
-                table.insert(row_left_items, HorizontalSpan:new{ width = sc(10) })
-                table.insert(row_left_items, VerticalGroup:new{
+                table.insert(row_left_items, R.HorizontalSpan:new{ width = sc(10) })
+                table.insert(row_left_items, R.VerticalGroup:new{
                     align = "left",
-                    TextWidget:new{
+                    R.TextWidget:new{
                         text = tostring(item.title or _("Untitled")),
-                        face = Font:getFace("cfont", is_sui and theme.fs("subtitle") or 18),
+                        face = R.Font:getFace("cfont", is_sui and R.theme.fs("subtitle") or 18),
                         bold = true,
-                        fgcolor = Blitbuffer.COLOR_BLACK,
+                        fgcolor = R.Blitbuffer.COLOR_BLACK,
                         max_width = math.max(sc(60), text_w - sel_extra_w),
                     },
-                    VerticalSpan:new{ width = sc(2) },
-                    TextWidget:new{
+                    R.VerticalSpan:new{ width = sc(2) },
+                    R.TextWidget:new{
                         text = sub_line,
-                        face = Font:getFace("cfont", is_sui and (theme.fs("detail") + 1) or 15),
-                        fgcolor = theme.color_label_dim,
+                        face = R.Font:getFace("cfont", is_sui and (R.theme.fs("detail") + 1) or 15),
+                        fgcolor = R.theme.color_label_dim,
                         max_width = math.max(sc(60), text_w - sel_extra_w),
                     },
                 })
-                local row_left = HorizontalGroup:new(row_left_items)
+                local row_left = R.HorizontalGroup:new(row_left_items)
                 local total_h = math.max(row_left:getSize().h, right_cluster:getSize().h)
-                local tap_left = Widgets.makeTapItem(
-                    FrameContainer:new{ padding = 0, bordersize = 0, width = content_inner - right_reserve, row_left },
+                local tap_left = R.Widgets.makeTapItem(
+                    R.FrameContainer:new{ padding = 0, bordersize = 0, width = content_inner - right_reserve, row_left },
                     function() handlePrimaryTap(item) end,
                     function() openActionsMenu(item) end
                 )
-                local row_overlap = OverlapGroup:new{
-                    dimen = Geom:new{ w = content_inner, h = total_h },
-                    LeftContainer:new{ dimen = Geom:new{ w = content_inner, h = total_h }, tap_left },
-                    RightContainer:new{ dimen = Geom:new{ w = content_inner, h = total_h }, right_cluster },
+                local row_overlap = R.OverlapGroup:new{
+                    dimen = R.Geom:new{ w = content_inner, h = total_h },
+                    R.LeftContainer:new{ dimen = R.Geom:new{ w = content_inner, h = total_h }, tap_left },
+                    R.RightContainer:new{ dimen = R.Geom:new{ w = content_inner, h = total_h }, right_cluster },
                 }
 
-                table.insert(page_content_vg, HorizontalGroup:new{
-                    HorizontalSpan:new{ width = margin_h },
-                    FrameContainer:new{ padding = sc(8), bordersize = 0, width = content_w, row_overlap },
-                    HorizontalSpan:new{ width = margin_h },
+                table.insert(page_content_vg, R.HorizontalGroup:new{
+                    R.HorizontalSpan:new{ width = margin_h },
+                    R.FrameContainer:new{ padding = sc(8), bordersize = 0, width = content_w, row_overlap },
+                    R.HorizontalSpan:new{ width = margin_h },
                 })
-                table.insert(page_content_vg, HorizontalGroup:new{
-                    HorizontalSpan:new{ width = margin_h },
-                    LineWidget:new{ dimen = Geom:new{ w = content_w, h = sc(1) }, background = theme.color_bg_dim },
-                    HorizontalSpan:new{ width = margin_h },
+                table.insert(page_content_vg, R.HorizontalGroup:new{
+                    R.HorizontalSpan:new{ width = margin_h },
+                    R.LineWidget:new{ dimen = R.Geom:new{ w = content_w, h = sc(1) }, background = R.theme.color_bg_dim },
+                    R.HorizontalSpan:new{ width = margin_h },
                 })
             end
         else
-            table.insert(page_content_vg, VerticalSpan:new{ width = grid_gap_v })
+            table.insert(page_content_vg, R.VerticalSpan:new{ width = grid_gap_v })
             local current_row_widgets = {}
             for i, item in ipairs(cur_page_books) do
                 local cover_slot
                 if item.is_folder then
-                    local mosaic = Covers.createFolderMosaicWidget(
+                    local mosaic = R.Covers.createFolderMosaicWidget(
                         item.sample_books,
                         cover_slot_w,
                         cover_slot_h,
@@ -1566,18 +1679,18 @@ function UILibrary.buildView(on_open_book, opts)
                             return my_gen == render_gen and isAlive()
                         end
                     )
-                    cover_slot = BottomContainer:new{
-                        dimen = Geom:new{ w = cover_slot_w, h = cover_slot_h },
+                    cover_slot = R.BottomContainer:new{
+                        dimen = R.Geom:new{ w = cover_slot_w, h = cover_slot_h },
                         mosaic,
                     }
                 else
-                    local cached_cover = Covers.getCachedCoverPath(item)
-                    local cover_img = cached_cover and Covers.createCoverImageWidget(cached_cover, cover_slot_w, cover_slot_h)
+                    local cached_cover = R.Covers.getCachedCoverPath(item)
+                    local cover_img = cached_cover and R.Covers.createCoverImageWidget(cached_cover, cover_slot_w, cover_slot_h)
                     if not cover_img then
-                        cover_img = Covers.createPlaceholderWidget(cover_slot_w, cover_slot_h, item.title)
+                        cover_img = R.Covers.createPlaceholderWidget(cover_slot_w, cover_slot_h, item.title)
                     end
-                    cover_slot = BottomContainer:new{
-                        dimen = Geom:new{ w = cover_slot_w, h = cover_slot_h },
+                    cover_slot = R.BottomContainer:new{
+                        dimen = R.Geom:new{ w = cover_slot_w, h = cover_slot_h },
                         cover_img,
                     }
                     local function applyGridCover(new_img)
@@ -1586,49 +1699,49 @@ function UILibrary.buildView(on_open_book, opts)
                         dirtyHost()
                     end
                     if not cached_cover then
-                        Covers.enqueueFetchCover(item, function(loaded_path)
+                        R.Covers.enqueueFetchCover(item, function(loaded_path)
                             if my_gen ~= render_gen or not loaded_path or not isAlive() then return end
-                            Covers.enqueueDecodeCover(loaded_path, cover_slot_w, cover_slot_h, applyGridCover)
+                            R.Covers.enqueueDecodeCover(loaded_path, cover_slot_w, cover_slot_h, applyGridCover)
                         end, opts.open_doc_info and opts.open_doc_info.open_doc)
                     end
                 end
 
-                local cover_with_badge = OverlapGroup:new{
-                    dimen = Geom:new{ w = cover_slot_w, h = cover_slot_h },
+                local cover_with_badge = R.OverlapGroup:new{
+                    dimen = R.Geom:new{ w = cover_slot_w, h = cover_slot_h },
                     cover_slot,
                 }
                 if item.is_folder then
-                    local folder_lbl = FrameContainer:new{
+                    local folder_lbl = R.FrameContainer:new{
                         padding = sc(2),
                         padding_left = sc(5),
                         padding_right = sc(5),
                         bordersize = sc(1),
-                        color = Blitbuffer.COLOR_BLACK,
-                        background = Blitbuffer.COLOR_WHITE,
-                        TextWidget:new{
+                        color = R.Blitbuffer.COLOR_BLACK,
+                        background = R.Blitbuffer.COLOR_WHITE,
+                        R.TextWidget:new{
                             text = tostring(item.title or _("Untitled")),
-                            face = Font:getFace("cfont", theme.fs and theme.fs("caption") or 12),
+                            face = R.Font:getFace("cfont", R.theme.fs and R.theme.fs("caption") or 12),
                             bold = true,
-                            fgcolor = Blitbuffer.COLOR_BLACK,
+                            fgcolor = R.Blitbuffer.COLOR_BLACK,
                             max_width = cover_slot_w - sc(18),
                         },
                     }
-                    table.insert(cover_with_badge, CenterContainer:new{
-                        dimen = Geom:new{ w = cover_slot_w, h = folder_lbl:getSize().h + sc(8) },
-                        FrameContainer:new{
+                    table.insert(cover_with_badge, R.CenterContainer:new{
+                        dimen = R.Geom:new{ w = cover_slot_w, h = folder_lbl:getSize().h + sc(8) },
+                        R.FrameContainer:new{
                             padding = sc(4),
                             bordersize = 0,
                             folder_lbl,
                         },
                     })
-                    local count_badge = Widgets.createCircleBadge{
+                    local count_badge = R.Widgets.createCircleBadge{
                         text = string.format("%d", item.book_count or 0),
                     }
-                    table.insert(cover_with_badge, BottomContainer:new{
-                        dimen = Geom:new{ w = cover_slot_w, h = cover_slot_h },
-                        LeftContainer:new{
-                            dimen = Geom:new{ w = cover_slot_w, h = count_badge:getSize().h + sc(12) },
-                            FrameContainer:new{
+                    table.insert(cover_with_badge, R.BottomContainer:new{
+                        dimen = R.Geom:new{ w = cover_slot_w, h = cover_slot_h },
+                        R.LeftContainer:new{
+                            dimen = R.Geom:new{ w = cover_slot_w, h = count_badge:getSize().h + sc(12) },
+                            R.FrameContainer:new{
                                 padding = sc(6),
                                 bordersize = 0,
                                 count_badge,
@@ -1638,10 +1751,10 @@ function UILibrary.buildView(on_open_book, opts)
                 else
                     local p_text, p_hl = getProgressBadge(item)
                     if p_text then
-                        local tag_w = Widgets.createCornerTag(p_hl and string.upper(p_text) or p_text)
-                        table.insert(cover_with_badge, RightContainer:new{
-                            dimen = Geom:new{ w = cover_slot_w, h = tag_w:getSize().h },
-                            FrameContainer:new{
+                        local tag_w = R.Widgets.createCornerTag(p_hl and string.upper(p_text) or p_text)
+                        table.insert(cover_with_badge, R.RightContainer:new{
+                            dimen = R.Geom:new{ w = cover_slot_w, h = tag_w:getSize().h },
+                            R.FrameContainer:new{
                                 padding = 0,
                                 padding_right = sc(6),
                                 bordersize = 0,
@@ -1650,12 +1763,12 @@ function UILibrary.buildView(on_open_book, opts)
                         })
                     end
                     if active_tab == "cloud" and item.local_path then
-                        local check_badge = Widgets.createCircleBadge{ icon = "check-white.svg" }
-                        table.insert(cover_with_badge, BottomContainer:new{
-                            dimen = Geom:new{ w = cover_slot_w, h = cover_slot_h },
-                            LeftContainer:new{
-                                dimen = Geom:new{ w = cover_slot_w, h = check_badge:getSize().h + sc(12) },
-                                FrameContainer:new{
+                        local check_badge = R.Widgets.createCircleBadge{ icon = "check-white.svg" }
+                        table.insert(cover_with_badge, R.BottomContainer:new{
+                            dimen = R.Geom:new{ w = cover_slot_w, h = cover_slot_h },
+                            R.LeftContainer:new{
+                                dimen = R.Geom:new{ w = cover_slot_w, h = check_badge:getSize().h + sc(12) },
+                                R.FrameContainer:new{
                                     padding = sc(6),
                                     bordersize = 0,
                                     check_badge,
@@ -1664,10 +1777,10 @@ function UILibrary.buildView(on_open_book, opts)
                         })
                     end
                     if select_state.active and UILibrary.isItemSelected(select_state, item) then
-                        local sel_badge = Widgets.createCircleBadge{ icon = "check-white.svg" }
-                        table.insert(cover_with_badge, LeftContainer:new{
-                            dimen = Geom:new{ w = cover_slot_w, h = sel_badge:getSize().h + sc(12) },
-                            FrameContainer:new{
+                        local sel_badge = R.Widgets.createCircleBadge{ icon = "check-white.svg" }
+                        table.insert(cover_with_badge, R.LeftContainer:new{
+                            dimen = R.Geom:new{ w = cover_slot_w, h = sel_badge:getSize().h + sc(12) },
+                            R.FrameContainer:new{
                                 padding = sc(6),
                                 bordersize = 0,
                                 sel_badge,
@@ -1676,12 +1789,12 @@ function UILibrary.buildView(on_open_book, opts)
                     end
                 end
 
-                local cell_content = Widgets.makeTapItem(
+                local cell_content = R.Widgets.makeTapItem(
                     cover_with_badge,
                     function() handlePrimaryTap(item) end,
                     function() openActionsMenu(item) end
                 )
-                table.insert(current_row_widgets, FrameContainer:new{
+                table.insert(current_row_widgets, R.FrameContainer:new{
                     padding = 0,
                     bordersize = 0,
                     width = cell_w,
@@ -1689,70 +1802,71 @@ function UILibrary.buildView(on_open_book, opts)
                 })
 
                 if #current_row_widgets == COLS or i == #cur_page_books then
-                    local row_items = { HorizontalSpan:new{ width = margin_h } }
+                    local row_items = { R.HorizontalSpan:new{ width = margin_h } }
                     for col_i, cell in ipairs(current_row_widgets) do
-                        if col_i > 1 then table.insert(row_items, HorizontalSpan:new{ width = grid_gap }) end
+                        if col_i > 1 then table.insert(row_items, R.HorizontalSpan:new{ width = grid_gap }) end
                         table.insert(row_items, cell)
                     end
-                    table.insert(row_items, HorizontalSpan:new{ width = margin_h })
-                    local row_group = HorizontalGroup:new(row_items)
+                    table.insert(row_items, R.HorizontalSpan:new{ width = margin_h })
+                    local row_group = R.HorizontalGroup:new(row_items)
                     row_group.align = "top"
                     table.insert(page_content_vg, row_group)
-                    table.insert(page_content_vg, VerticalSpan:new{ width = grid_gap_v })
+                    table.insert(page_content_vg, R.VerticalSpan:new{ width = grid_gap_v })
                     current_row_widgets = {}
                 end
             end
         end
 
-        local page_label = TextWidget:new{
+        local page_label = R.TextWidget:new{
             text = string.format("%d / %d", current_page, total_pages),
-            face = Font:getFace("cfont", page_label_fs),
-            fgcolor = theme.color_label_dim,
+            face = R.Font:getFace("cfont", page_label_fs),
+            fgcolor = R.theme.color_label_dim,
         }
         local prev_w, next_w = prev_btn:getSize().w, next_btn:getSize().w
         local nav_gap = sc(20)
-        local footer_frame = FrameContainer:new{
+        local footer_frame = R.FrameContainer:new{
             padding_top = sc(4),
             padding_bottom = sc(6),
             padding_left = sc(10),
             padding_right = sc(10),
             bordersize = 0,
-            background = Blitbuffer.COLOR_WHITE,
+            background = R.Blitbuffer.COLOR_WHITE,
             width = sw,
             height = footer_h,
-            CenterContainer:new{
-                dimen = Geom:new{ w = sw - sc(20), h = footer_h - sc(10) },
-                HorizontalGroup:new{
+            R.CenterContainer:new{
+                dimen = R.Geom:new{ w = sw - sc(20), h = footer_h - sc(10) },
+                R.HorizontalGroup:new{
                     align = "center",
-                    current_page > 1 and prev_btn or HorizontalSpan:new{ width = prev_w },
-                    HorizontalSpan:new{ width = nav_gap },
+                    current_page > 1 and prev_btn or R.HorizontalSpan:new{ width = prev_w },
+                    R.HorizontalSpan:new{ width = nav_gap },
                     page_label,
-                    HorizontalSpan:new{ width = nav_gap },
-                    current_page < total_pages and next_btn or HorizontalSpan:new{ width = next_w },
+                    R.HorizontalSpan:new{ width = nav_gap },
+                    current_page < total_pages and next_btn or R.HorizontalSpan:new{ width = next_w },
                 },
             },
         }
 
-        local shelf_bg = FrameContainer:new{
+        local top_margin = 0
+        local shelf_bg = R.FrameContainer:new{
             padding = 0,
             bordersize = 0,
-            background = Blitbuffer.COLOR_WHITE,
+            background = R.Blitbuffer.COLOR_WHITE,
             width = sw,
             height = sh,
-            OverlapGroup:new{
-                dimen = Geom:new{ w = sw, h = sh },
-                VerticalGroup:new{
+            R.OverlapGroup:new{
+                dimen = R.Geom:new{ w = sw, h = sh },
+                R.VerticalGroup:new{
                     align = "left",
                     header_frame,
                     header_divider,
                     tab_bar,
                     sub_toolbar,
                     sub_divider,
-                    VerticalSpan:new{ width = top_margin },
-                    FrameContainer:new{ bordersize = 0, padding = 0, width = sw, page_content_vg },
+                    R.VerticalSpan:new{ width = top_margin },
+                    R.FrameContainer:new{ bordersize = 0, padding = 0, width = sw, page_content_vg },
                 },
-                BottomContainer:new{
-                    dimen = Geom:new{ w = sw, h = sh },
+                R.BottomContainer:new{
+                    dimen = R.Geom:new{ w = sw, h = sh },
                     footer_frame,
                 },
             },
@@ -1760,17 +1874,17 @@ function UILibrary.buildView(on_open_book, opts)
 
         local old_shelf = host_container[1]
         host_container[1] = shelf_bg
-        if old_shelf or Covers.pruneMemoryCache then
-            UIManager:nextTick(function()
+        if old_shelf or R.Covers.pruneMemoryCache then
+            R.UIManager:nextTick(function()
                 if old_shelf and old_shelf.free then
                     pcall(function() old_shelf:free() end)
                 end
-                if Covers.pruneMemoryCache then
-                    Covers.pruneMemoryCache()
+                if R.Covers.pruneMemoryCache then
+                    R.Covers.pruneMemoryCache()
                 end
             end)
         end
-        host_container.layout = Widgets.collectFocusableLayout(shelf_bg)
+        host_container.layout = R.Widgets.collectFocusableLayout(shelf_bg)
         if #host_container.layout > 0 then
             local sel = host_container.selected or { x = 1, y = 1 }
             local y = math.max(1, math.min(sel.y or 1, #host_container.layout))
@@ -1798,23 +1912,23 @@ function UILibrary.buildView(on_open_book, opts)
     if not is_home then
         host_container.key_events.Close = { { "Back" }, { "Escape" } }
     end
-    if Device and Device.input and Device.input.group then
-        if not is_home and Device.input.group.Back then
-            table.insert(host_container.key_events.Close, { Device.input.group.Back })
+    if R.Device and R.Device.input and R.Device.input.group then
+        if not is_home and R.Device.input.group.Back then
+            table.insert(host_container.key_events.Close, { R.Device.input.group.Back })
         end
-        if Device.input.group.PgBack then table.insert(host_container.key_events.PrevPage, { Device.input.group.PgBack }) end
-        if Device.input.group.PgFwd then table.insert(host_container.key_events.NextPage, { Device.input.group.PgFwd }) end
+        if R.Device.input.group.PgBack then table.insert(host_container.key_events.PrevPage, { R.Device.input.group.PgBack }) end
+        if R.Device.input.group.PgFwd then table.insert(host_container.key_events.NextPage, { R.Device.input.group.PgFwd }) end
     end
     host_container.ges_events = {
         Swipe = {
-            GestureRange:new{
+            R.GestureRange:new{
                 ges = "swipe",
                 range = function()
                     local d = host_container.dimen
                     if d then
-                        return Geom:new{ x = d.x or 0, y = d.y or 0, w = d.w or sw, h = d.h or sh }
+                        return R.Geom:new{ x = d.x or 0, y = d.y or 0, w = d.w or sw, h = d.h or sh }
                     end
-                    return Geom:new{ x = 0, y = 0, w = sw, h = sh }
+                    return R.Geom:new{ x = 0, y = 0, w = sw, h = sh }
                 end,
             },
         },
@@ -1858,21 +1972,21 @@ function UILibrary.buildView(on_open_book, opts)
     end
     host_container.onCloseWidget = function()
         is_destroyed = true
-        Covers.clearFetchQueue()
+        R.Covers.clearFetchQueue()
         if host_container[1] and host_container[1].free then
             pcall(function() host_container[1]:free() end)
         end
-        Covers.clearMemoryCache()
+        R.Covers.clearMemoryCache()
         if UILibrary.setStatusListener then
             UILibrary.setStatusListener(nil)
         end
         collectgarbage("step", 200)
     end
 
-    NimbusProgress.setStatusListener(function(is_progress_only)
+    R.NimbusProgress.setStatusListener(function(is_progress_only)
         if not isAlive() then return end
         if is_progress_only and shelf_cache.active_status_widget then
-            local active_job = NimbusProgress.getActiveJob()
+            local active_job = R.NimbusProgress.getActiveJob()
             if active_job then
                 shelf_cache.active_status_widget:setText(UILibrary.formatActiveJobStatus(active_job))
                 dirtyHost()
@@ -1886,16 +2000,16 @@ function UILibrary.buildView(on_open_book, opts)
     refreshLocalBooks(false)
     renderShelf()
 
-    local sync_notice = Settings.consumeSyncImportNotice()
+    local sync_notice = R.Settings.consumeSyncImportNotice()
     if sync_notice then
-        UIManager:scheduleIn(0.1, function()
+        R.UIManager:scheduleIn(0.1, function()
             if isAlive() then
-                Widgets.showToast(sync_notice, 3)
+                R.Widgets.showToast(sync_notice, 3)
             end
         end)
     end
-    if Cloud.isConfigured() then
-        UIManager:scheduleIn(0.2, function()
+    if R.Cloud.isConfigured() then
+        R.UIManager:scheduleIn(0.2, function()
             if isAlive() then
                 fetchCloudSilently(not catalog_saved_at or catalog_saved_at == 0)
             end
@@ -1904,6 +2018,7 @@ function UILibrary.buildView(on_open_book, opts)
 
     host_container.refreshView = function()
         if isAlive() then
+            shelf_cache.listings = nil
             shelf_cache.data_dirty = true
             renderShelf()
         end
@@ -1917,7 +2032,8 @@ function UILibrary.show(on_open_book, opts)
     opts = opts or {}
     local view = UILibrary.buildView(on_open_book, opts)
     active_shelf_overlay = view
-    UIManager:show(active_shelf_overlay, "ui")
+    view.refreshView()
+    R.UIManager:show(active_shelf_overlay, "ui")
 end
 
 return UILibrary

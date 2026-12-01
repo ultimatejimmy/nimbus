@@ -558,6 +558,7 @@ function Sync.fetchAllDeviceShards(shard_filename, cb)
                 else
                     Cloud.downloadString(rel, handleShard)
                 end
+                Sync.yield()
             end
         end
         if etags_dirty then
@@ -653,6 +654,18 @@ local function sanitizeFolderPart(str, fallback)
     local s = tostring(str or fallback or "Unknown"):gsub('[\\/:*?"<>|]', "_"):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
     if s == "" then s = fallback or "Unknown" end
     return s:sub(1, 60)
+end
+
+--- Maps a sidecar status and percent onto the cloud status vocabulary.
+local function normalizeStatusForCloud(status, pct)
+    if status == "complete" or status == "finished" or (pct or 0) >= 0.99 then
+        return "finished"
+    elseif status == "abandoned" then
+        return "abandoned"
+    elseif (pct or 0) > 0 or status == "reading" then
+        return "reading"
+    end
+    return "unread"
 end
 
 --- Uploads a local book to Books/<Author> - <Title> [<id>]/ and updates catalog.json.
@@ -962,17 +975,6 @@ function Sync.canUseSubProcess()
     return ok_fu and ffiUtil ~= nil and ffiUtil.runInSubProcess ~= nil
 end
 
-local function normalizeStatusForCloud(status, pct)
-    if status == "complete" or status == "finished" or (pct or 0) >= 0.99 then
-        return "finished"
-    elseif status == "abandoned" then
-        return "abandoned"
-    elseif (pct or 0) > 0 or status == "reading" then
-        return "reading"
-    end
-    return "unread"
-end
-
 --- Collects local .sdr progress from device_books for cloud-linked books, updates local_state.lua,
 -- uploads progress.json if any entry changed (or device shard is missing), and returns updated merged_progress.
 function Sync.collectAndUploadLocalProgress(catalog, device_books, existing_merged)
@@ -1129,14 +1131,30 @@ end
 
 local _coro_last_resume_ts = {}
 
+local function getWallTime()
+    local ok_s, sock = pcall(require, "socket")
+    if ok_s and sock and sock.gettime then
+        return sock.gettime()
+    end
+    return os.time()
+end
+
+--- Explicitly yields back to UIManager when running inside a Sync background coroutine.
+function Sync.yield()
+    if Http.isCooperative() then
+        coroutine.yield("cpu_slice")
+    end
+end
+
 --- Yields back to UIManager when running inside a Sync background coroutine and slice budget is exceeded.
 function Sync.yieldIfNeeded(budget_sec)
     local co = coroutine.running()
     if not co then return end
     local last = _coro_last_resume_ts[co]
     if not last then return end
-    local now = os.clock()
+    local now = getWallTime()
     if (now - last) >= (budget_sec or 0.016) then
+        _coro_last_resume_ts[co] = now
         coroutine.yield("cpu_slice")
     end
 end
@@ -1149,20 +1167,29 @@ function Sync._runCoroutineTask(UIManager, worker_fn, is_canceled, on_done)
         Http.endSession()
         return ok_w, r1, r2
     end)
+    Http.markCooperative(co)
+    local started = false
+    local function release(abandoned)
+        _coro_last_resume_ts[co] = nil
+        Http.releaseCooperative(co, abandoned)
+    end
     local function step()
         if is_canceled and is_canceled() then
-            _coro_last_resume_ts[co] = nil
+            -- The coroutine is never resumed again: close files, remove partial downloads.
+            if started and coroutine.status(co) == "suspended" then Http.endSession() end
+            release(true)
             return
         end
-        _coro_last_resume_ts[co] = os.clock()
+        started = true
+        _coro_last_resume_ts[co] = getWallTime()
         local ok_res, v1, v2, v3 = coroutine.resume(co)
         if not ok_res then
-            _coro_last_resume_ts[co] = nil
+            release(true)
             on_done(false, tostring(v1))
             return
         end
         if coroutine.status(co) == "dead" then
-            _coro_last_resume_ts[co] = nil
+            release(v1 ~= true)
             on_done(v1 == true, v2, v3)
             return
         end
@@ -1190,6 +1217,7 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
 
     local function runCatalogSyncBody()
         local prev_cat, _, prev_saved_at = Sync.loadCachedCatalog()
+        Sync.yield()
         local ok_cat, cat_or_err = false, nil
         Sync.loadCatalog(function(ok, res)
             ok_cat = ok
@@ -1198,21 +1226,26 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
         if not ok_cat then
             return false, tostring(cat_or_err)
         end
+        Sync.yield()
         local ok_cov, Covers = pcall(require, "nimbus_covers")
         if ok_cov and Covers and Covers.pruneStaleCovers and type(cat_or_err) == "table" then
             pcall(Covers.pruneStaleCovers, cat_or_err.books)
         end
+        Sync.yield()
         local merged = {}
         Sync.fetchAllDeviceShards("progress.json", function(ok_p, shards)
             if ok_p then
                 merged = Merge.mergeProgress(shards)
             end
         end)
+        Sync.yield()
 
         local ok_sc, Scanner = pcall(require, "nimbus_scanner")
         local local_books = (ok_sc and Scanner and Scanner.getCachedLocalBooks)
             and Scanner.getCachedLocalBooks(cat_or_err) or {}
+        Sync.yield()
         merged = Sync.collectAndUploadLocalProgress(cat_or_err, local_books, merged)
+        Sync.yield()
 
         local queued_downloads = {}
         local cfg = Settings.load()
@@ -1429,8 +1462,12 @@ function Sync.startBackgroundAutoDownloads(entries, on_complete)
             if ok_dl then
                 pending_links[spec.dest] = spec.id
                 dl_count = dl_count + 1
+                local ok_sc, Scanner = pcall(require, "nimbus_scanner")
+                if ok_sc and Scanner and Scanner.registerDownloadedBook then
+                    Scanner.registerDownloadedBook(spec.dest, spec)
+                end
             end
-            Sync.yieldIfNeeded()
+            Sync.yield()
         end
         if next(pending_links) ~= nil then
             Settings.linkBooksBatch(pending_links)
@@ -1441,6 +1478,55 @@ function Sync.startBackgroundAutoDownloads(entries, on_complete)
         task = "auto_download_new_books",
         dedupe_key = "nimbus:auto_download_new_books",
         lease_s = 180,
+    })
+end
+
+--- Moves cloud books to new virtual folders (id -> relative_dir) in the background.
+function Sync.setCloudRelativeDirs(id_to_dir, on_complete)
+    if type(id_to_dir) ~= "table" or next(id_to_dir) == nil or not Cloud.isConfigured() then
+        if on_complete then on_complete(false, "Cloud provider is not configured") end
+        return false
+    end
+    return Sync.runInBackground(function()
+        -- Always edit a freshly loaded catalog so other devices' changes are kept.
+        local ok_cat, cat_or_err = false, nil
+        Sync.loadCatalog(function(ok, res)
+            ok_cat = ok
+            cat_or_err = res
+        end, { use_cache_if_unchanged = false, skip_dedup_save = true })
+        if not ok_cat or type(cat_or_err) ~= "table" then
+            return { ok = false, err = tostring(cat_or_err or "Failed to load catalog") }
+        end
+        cat_or_err.books = cat_or_err.books or {}
+        local now_iso = os.date("!%Y-%m-%dT%H:%M:%SZ")
+        local count = 0
+        for id, dir in pairs(id_to_dir) do
+            local entry = cat_or_err.books[id]
+            if entry and not entry.deleted then
+                entry.relative_dir = dir
+                entry.updated_at = now_iso
+                count = count + 1
+            end
+        end
+        if count == 0 then
+            return { ok = false, err = "No matching books in the cloud catalog" }
+        end
+        local ok_save, save_err = false, nil
+        Sync.saveCatalog(cat_or_err, function(ok_s, err_s)
+            ok_save = ok_s
+            save_err = err_s
+        end)
+        if not ok_save then
+            return { ok = false, err = tostring(save_err or "Failed to save catalog") }
+        end
+        local _, prev_prog = Sync.loadCachedCatalog()
+        Sync.saveCachedCatalog(cat_or_err, prev_prog, { catalog_etag = false })
+        return { ok = true, count = count, catalog = cat_or_err }
+    end, on_complete, {
+        user_initiated = true,
+        priority = "foreground",
+        task = "rename_cloud_folder",
+        lease_s = 120,
     })
 end
 
@@ -1667,9 +1753,17 @@ function Sync.runInBackground(worker_fn, on_complete, opts)
             end
 
             if not use_subprocess then
+                -- Called from inside transfer sinks/sources (C-call boundary): must not yield.
+                local last_paint_ts = 0
                 local function direct_progress(pct, sub, det)
                     if not canceled and opts.on_progress then
                         pcall(opts.on_progress, pct, sub, det)
+                        -- The event loop cannot run mid-transfer, so paint progress directly (max 1/s).
+                        local now_t = os.time()
+                        if UIManager.forceRePaint and now_t - last_paint_ts >= 1 then
+                            last_paint_ts = now_t
+                            pcall(function() UIManager:forceRePaint() end)
+                        end
                     end
                 end
                 Sync._runCoroutineTask(UIManager, function()
@@ -1738,10 +1832,14 @@ function Sync.runInBackground(worker_fn, on_complete, opts)
                 finish_slot()
             end
 
+            -- The limit is on silence, not total duration: any progress resets the counter.
+            local attempts = 0
+            local max_attempts = tonumber(opts.max_poll_attempts) or 1200 -- 6 minutes at 0.3s
             local function flushProgressFile()
                 if not opts.on_progress then return end
                 local raw_p = readAndRemoveFile(prog_path)
                 if raw_p and raw_p ~= "" then
+                    attempts = 0
                     local ok_p, dec_p = pcall(Http.jsonDecode, raw_p)
                     if ok_p and type(dec_p) == "table" then
                         pcall(opts.on_progress, dec_p.pct, dec_p.subtitle, dec_p.detail)
@@ -1749,8 +1847,6 @@ function Sync.runInBackground(worker_fn, on_complete, opts)
                 end
             end
 
-            local attempts = 0
-            local max_attempts = tonumber(opts.max_poll_attempts) or 1200 -- 6 minutes at 0.3s
             local function poll()
                 if canceled or completed then
                     finish_slot()

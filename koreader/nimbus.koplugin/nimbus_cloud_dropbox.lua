@@ -25,6 +25,58 @@ local function withToken(creds, cb)
     OAuth.getValidAccessToken(slot, nil, cb)
 end
 
+--- Uploads through a Dropbox upload session: start, append..., finish.
+local function uploadSession(token, norm_path, f, size, opts)
+    local session_id = nil
+    return Http.uploadInChunks(size, function(offset, length)
+        local last = offset + length >= size
+        local endpoint, arg
+        if not session_id then
+            endpoint, arg = "/files/upload_session/start", { close = false }
+        elseif not last then
+            endpoint = "/files/upload_session/append_v2"
+            arg = { cursor = { session_id = session_id, offset = offset }, close = false }
+        else
+            endpoint = "/files/upload_session/finish"
+            arg = {
+                cursor = { session_id = session_id, offset = offset },
+                commit = { path = norm_path, mode = "overwrite", mute = true },
+            }
+        end
+        local _, code, _, _, body = Http.request({
+            url = CONTENT_API .. endpoint,
+            method = "POST",
+            headers = {
+                ["Authorization"] = "Bearer " .. token,
+                ["Content-Type"] = "application/octet-stream",
+                ["Content-Length"] = tostring(length),
+                ["Dropbox-API-Arg"] = Http.jsonEncode(arg),
+            },
+            source = Http.makeSliceSource(f, offset, length, size, opts.on_progress, opts.is_canceled),
+            total_timeout = 300,
+        })
+        if code == 200 then
+            if not session_id then
+                local data = Http.jsonDecode(body)
+                session_id = data and data.session_id
+                if not session_id then return nil, "no upload session id", false end
+                return offset + length
+            end
+            if last then return true end
+            return offset + length
+        end
+        if code == 409 then
+            -- A lost reply can leave Dropbox ahead of us; it reports the offset it expects.
+            local data = Http.jsonDecode(body)
+            local err = data and data.error
+            local correct = err and (err.correct_offset
+                or (err.lookup_failed and err.lookup_failed.correct_offset))
+            if correct then return tonumber(correct) end
+        end
+        return nil, "HTTP " .. tostring(code), Http.isTransientCode(code)
+    end, opts.is_canceled)
+end
+
 function Dropbox.testConnection(creds, cb)
     withToken(creds, function(ok, token_or_err)
         if not ok then return cb(false, token_or_err) end
@@ -96,6 +148,16 @@ function Dropbox.uploadFile(remote_path, local_path, creds, cb, opts)
         if not f then return cb(false, "Cannot open local file: " .. tostring(local_path)) end
         local size = f:seek("end") or 0
         f:seek("set", 0)
+
+        if Http.shouldChunk(size) then
+            local unregister = Http.onAbandon(function() f:close() end)
+            local ok_up, why = uploadSession(token_or_err, norm, f, size, opts)
+            unregister()
+            pcall(function() f:close() end)
+            if opts.is_canceled and opts.is_canceled() then return cb(false, "canceled") end
+            if ok_up then return cb(true) end
+            return cb(false, "Dropbox file upload failed (" .. tostring(why) .. ")")
+        end
 
         local _, code, _, _, body = Http.request({
             url = CONTENT_API .. "/files/upload",
@@ -176,26 +238,22 @@ function Dropbox.downloadFile(remote_path, local_dest_path, creds, cb, opts)
     withToken(creds, function(ok, token_or_err)
         if not ok then return cb(false, token_or_err) end
         local norm = normalizePath(remote_path)
-        local f = io.open(local_dest_path, "wb")
-        if not f then return cb(false, "Cannot write local file: " .. tostring(local_dest_path)) end
-        local _, code = Http.request({
+        local ok_dl, result = Http.downloadToFile({
             url = CONTENT_API .. "/files/download",
             method = "POST",
             headers = {
                 ["Authorization"] = "Bearer " .. token_or_err,
                 ["Dropbox-API-Arg"] = Http.jsonEncode({ path = norm }),
             },
-            sink = Http.makeFileProgressSink(f, opts.expected_size or 0, opts.on_progress, opts.is_canceled),
             total_timeout = 300,
+        }, local_dest_path, {
+            expected_size = opts.expected_size or 0,
+            on_progress = opts.on_progress,
+            is_canceled = opts.is_canceled,
         })
-        pcall(function() f:close() end)
-        if opts.is_canceled and opts.is_canceled() then
-            os.remove(local_dest_path)
-            return cb(false, "canceled")
-        end
-        if code == 200 then return cb(true) end
-        os.remove(local_dest_path)
-        cb(false, "Dropbox download failed (HTTP " .. tostring(code) .. ")")
+        if ok_dl then return cb(true) end
+        if result == "canceled" then return cb(false, "canceled") end
+        cb(false, "Dropbox download failed (HTTP " .. tostring(result) .. ")")
     end)
 end
 

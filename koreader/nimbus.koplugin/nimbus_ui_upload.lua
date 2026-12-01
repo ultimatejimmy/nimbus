@@ -15,6 +15,7 @@ local ok_loc, Localization = pcall(require, "localization_nimbus")
 local _ = (ok_loc and Localization and Localization.getHelper) and Localization:getHelper() or require("gettext")
 
 local Cloud = require("nimbus_cloud")
+local Logger = require("nimbus_logger")
 local Settings = require("nimbus_settings")
 local Sync = require("nimbus_sync")
 local NimbusProgress = require("nimbus_progress")
@@ -88,7 +89,10 @@ function UploadMixin.uploadBookBatch(books_list, _open_doc, on_complete)
         elseif uploaded > 0 then
             toast_msg = string.format(_("Uploaded %d of %d book(s) to Nimbus Cloud!"), uploaded, total_books)
         else
-            toast_msg = _("Upload failed: ") .. tostring(last_err or _("Unknown error"))
+            local diag_id = Logger.diagnosticId("upload_batch")
+            Logger.err(string.format("upload_job_failed diag=%s total=%d uploaded=%d bg=%s err=%s",
+                diag_id, total_books, uploaded, tostring(job.is_background), tostring(last_err or "unknown")))
+            toast_msg = string.format(_("Upload failed (%s): %s"), diag_id, tostring(last_err or _("Unknown error")))
         end
 
         if on_complete then
@@ -173,6 +177,7 @@ function UploadMixin.uploadBookBatch(books_list, _open_doc, on_complete)
     openProgressDialog()
 
     local function updateJobProgress(pct, subtitle, detail)
+        if finished or is_canceled then return end
         job.pct = pct
         job.subtitle = subtitle
         job.detail = detail

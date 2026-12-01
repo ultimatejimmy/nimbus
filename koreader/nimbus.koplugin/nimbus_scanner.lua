@@ -155,9 +155,12 @@ function Scanner.readSidecarMeta(book_path)
     return {}
 end
 
+local _scan_count = 0
+
 function Scanner.scanDirectory(dir_path, seen, out)
     if not lfs or not lfs.dir or not dir_path then return end
     if lfs.attributes(dir_path, "mode") ~= "directory" then return end
+    local ok_sync, SyncMod = pcall(require, "nimbus_sync")
     for item in lfs.dir(dir_path) do
         if item ~= "." and item ~= ".." and not item:match("^%.") then
             local full = dir_path .. "/" .. item
@@ -169,6 +172,10 @@ function Scanner.scanDirectory(dir_path, seen, out)
             elseif mode == "file" and Scanner.isBookFile(item) and not seen[full] then
                 seen[full] = true
                 table.insert(out, full)
+                _scan_count = _scan_count + 1
+                if _scan_count % 20 == 0 and ok_sync and SyncMod and SyncMod.yieldIfNeeded then
+                    SyncMod.yieldIfNeeded()
+                end
             end
         end
     end
@@ -313,7 +320,7 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
     local by_dedup_key = {}
 
     for idx_fp, filepath in ipairs(paths) do
-        if idx_fp % 20 == 0 and ok_sync and SyncMod and SyncMod.yieldIfNeeded then
+        if idx_fp % 10 == 0 and ok_sync and SyncMod and SyncMod.yieldIfNeeded then
             SyncMod.yieldIfNeeded()
         end
         local f_size = (lfs and lfs.attributes and lfs.attributes(filepath, "size")) or 0
@@ -499,6 +506,236 @@ function Scanner.invalidateCache()
     local json_p, lua_p = getLocalBooksCachePaths()
     os.remove(json_p)
     os.remove(lua_p)
+end
+
+local function normalizePath(p)
+    return (tostring(p or ""):gsub("\\", "/"):gsub("/+$", ""))
+end
+
+--- Turns a series name into a single safe folder name ("" when nothing usable remains).
+function Scanner.folderNameFromSeries(series)
+    if type(series) ~= "string" then return "" end
+    local name = series:gsub('[\\/:*?"<>|]', "_"):gsub("%s+", " ")
+    name = name:gsub("^[%s%.]+", ""):gsub("%s+$", "")
+    return name
+end
+
+--- Normalizes a catalog relative directory, dropping empty, "." and ".." segments.
+function Scanner.safeRelativeDir(rel)
+    local parts = {}
+    for segment in tostring(rel or ""):gmatch("[^/\\]+") do
+        if segment ~= "." and segment ~= ".." then table.insert(parts, segment) end
+    end
+    return table.concat(parts, "/")
+end
+
+--- Every on-device path of a book (primary first, then duplicate copies).
+-- With `within_dir`, only paths inside that directory; an empty directory matches nothing.
+function Scanner.localPathsOf(book, within_dir)
+    local out, seen = {}, {}
+    local prefix = nil
+    if within_dir ~= nil then
+        local dir = normalizePath(within_dir)
+        if dir == "" then return out end
+        prefix = dir .. "/"
+    end
+    local function add(p)
+        if type(p) == "string" and p ~= "" and not seen[p] then
+            seen[p] = true
+            if not prefix or normalizePath(p):sub(1, #prefix) == prefix then
+                table.insert(out, p)
+            end
+        end
+    end
+    if type(book) == "table" then
+        add(book.local_path)
+        for _, p in ipairs(book.all_local_paths or {}) do add(p) end
+    end
+    return out
+end
+
+local function loadMemCache()
+    if not Scanner._mem_cache then
+        local disk = loadLocalBooksCacheDisk()
+        if type(disk) == "table" and type(disk.books) == "table" then
+            Scanner._mem_cache = disk.books
+        else
+            Scanner._mem_cache = {}
+        end
+    end
+    return Scanner._mem_cache
+end
+
+local function buildLocalItem(filepath, cat_entry)
+    if not filepath or filepath == "" then return nil end
+    local f_size = (lfs and lfs.attributes and lfs.attributes(filepath, "size")) or 0
+    local f_mtime = (lfs and lfs.attributes and lfs.attributes(filepath, "modification")) or os.time()
+    local filename = filepath:match("([^/\\]+)$") or filepath
+    local ext = (filename:match("%.([^%.]+)$") or "epub"):lower()
+    local fallback_title = filename:gsub("%.[^%.]+$", "")
+
+    local cloud_id = cat_entry and (cat_entry.cloud_id or cat_entry.id)
+    local pmd5 = (cat_entry and cat_entry.hashes and cat_entry.hashes.partial_md5)
+        or getCachedPartialMD5(filepath)
+    local authors = cat_entry and cat_entry.authors
+    if type(authors) == "table" then authors = table.concat(authors, ", ") end
+
+    return {
+        id = cloud_id or filepath,
+        cloud_id = cloud_id,
+        is_in_cloud = (cloud_id ~= nil),
+        folder = cat_entry and cat_entry.folder or nil,
+        has_cover = cat_entry and cat_entry.has_cover or nil,
+        cover_etag = cat_entry and cat_entry.cover_etag or nil,
+        metadata_source = cat_entry and cat_entry.metadata_source or nil,
+        local_path = filepath,
+        all_local_paths = { filepath },
+        filename = filename,
+        format = ext,
+        size_bytes = f_size,
+        mtime = f_mtime,
+        sidecar_mtime = 0,
+        last_read_ts = f_mtime,
+        title = (cat_entry and cat_entry.title) or fallback_title,
+        authors = authors or "",
+        series = cat_entry and cat_entry.series,
+        series_index = cat_entry and cat_entry.series_index,
+        language = cat_entry and cat_entry.language,
+        isbn = cat_entry and cat_entry.isbn,
+        percent = (cat_entry and cat_entry.percent) or 0,
+        status = (cat_entry and cat_entry.status) or "unread",
+        partial_md5 = pmd5,
+    }
+end
+
+--- Registers downloaded books into the in-memory and disk caches without a re-scan.
+-- One cache write and one book-links write for the whole list.
+-- @param list table Array of { path = string, entry = catalog entry }
+-- @return table The new or updated device book items
+function Scanner.registerDownloadedBooks(list)
+    local cache = loadMemCache()
+    local by_path, by_cid = {}, {}
+    for idx, b in ipairs(cache) do
+        if b.local_path then by_path[b.local_path] = idx end
+        if b.cloud_id then by_cid[b.cloud_id] = idx end
+    end
+
+    local out, links = {}, {}
+    for _, rec in ipairs(list or {}) do
+        local item = buildLocalItem(rec.path, rec.entry)
+        if item then
+            local idx = by_path[rec.path] or (item.cloud_id and by_cid[item.cloud_id])
+            if idx then
+                -- Keep any other copies of this book that are already known.
+                for _, p in ipairs(Scanner.localPathsOf(cache[idx])) do
+                    if p ~= rec.path then table.insert(item.all_local_paths, p) end
+                end
+                cache[idx] = item
+            else
+                table.insert(cache, item)
+                idx = #cache
+            end
+            by_path[rec.path] = idx
+            if item.cloud_id then
+                by_cid[item.cloud_id] = idx
+                links[rec.path] = item.cloud_id
+            end
+            table.insert(out, item)
+        end
+    end
+    if #out == 0 then return out end
+
+    table.sort(cache, function(a, b)
+        return tostring(a.title or ""):lower() < tostring(b.title or ""):lower()
+    end)
+    saveLocalBooksCacheDisk(cache)
+    Settings.linkBooksBatch(links)
+    return out
+end
+
+--- Single-book form of registerDownloadedBooks.
+function Scanner.registerDownloadedBook(filepath, cat_entry)
+    return Scanner.registerDownloadedBooks({ { path = filepath, entry = cat_entry } })[1]
+end
+
+--- Forgets local files that no longer exist. A book keeps its entry while another copy remains.
+-- One cache write and one book-links write for the whole list.
+function Scanner.removeLocalPaths(paths)
+    local gone = {}
+    for _, p in ipairs(paths or {}) do gone[p] = true end
+    if next(gone) == nil then return end
+
+    local cache = loadMemCache()
+    local survivors = {}
+    local changed = false
+    for i = #cache, 1, -1 do
+        local item = cache[i]
+        local keep, touched = {}, false
+        for _, p in ipairs(Scanner.localPathsOf(item)) do
+            if gone[p] then touched = true else table.insert(keep, p) end
+        end
+        if touched then
+            changed = true
+            if #keep == 0 then
+                table.remove(cache, i)
+            else
+                if gone[item.local_path] then
+                    item.local_path = keep[1]
+                    item.filename = keep[1]:match("([^/\\]+)$")
+                    if not item.cloud_id then item.id = keep[1] end
+                end
+                item.all_local_paths = keep
+                if item.cloud_id then survivors[item.cloud_id] = item.local_path end
+            end
+        end
+    end
+    if changed then saveLocalBooksCacheDisk(cache) end
+    Settings.unlinkPaths(gone, survivors)
+end
+
+--- Unregisters an offloaded/deleted book by path and/or cloud id (all of its copies).
+function Scanner.unregisterLocalBook(filepath, cloud_id)
+    local paths = { filepath }
+    for _, b in ipairs(loadMemCache()) do
+        if b.local_path == filepath or (cloud_id and b.cloud_id == cloud_id) then
+            for _, p in ipairs(Scanner.localPathsOf(b)) do table.insert(paths, p) end
+        end
+    end
+    Scanner.removeLocalPaths(paths)
+end
+
+--- Deletes files from the device, then updates the cache and links for those really gone.
+-- @return table removed paths, table failed paths
+function Scanner.deleteLocalFiles(paths)
+    local removed, failed = {}, {}
+    for _, p in ipairs(paths or {}) do
+        local ok = os.remove(p)
+        if ok or not (lfs and lfs.attributes and lfs.attributes(p, "mode")) then
+            table.insert(removed, p)
+        else
+            table.insert(failed, p)
+        end
+    end
+    Scanner.removeLocalPaths(removed)
+    return removed, failed
+end
+
+--- Removes a directory tree only where it is empty; files are never deleted.
+-- @return boolean true when `dir` itself no longer exists
+function Scanner.removeEmptyDirs(dir)
+    if normalizePath(dir) == "" or not (lfs and lfs.attributes and lfs.dir) then return false end
+    if lfs.attributes(dir, "mode") ~= "directory" then
+        return lfs.attributes(dir, "mode") == nil
+    end
+    local children = {}
+    for name in lfs.dir(dir) do
+        if name ~= "." and name ~= ".." then table.insert(children, dir .. "/" .. name) end
+    end
+    for _, child in ipairs(children) do
+        if lfs.attributes(child, "mode") == "directory" then Scanner.removeEmptyDirs(child) end
+    end
+    if lfs.rmdir then lfs.rmdir(dir) else os.remove(dir) end
+    return lfs.attributes(dir, "mode") == nil
 end
 
 --- Fast cached local books lookup (<5ms): avoids filesystem walk & hashes on Home Screen open.

@@ -5,7 +5,6 @@ Shared HTTP/HTTPS request, URL encoding, and streaming file source/sink helpers.
 
 local ok_https, https = pcall(require, "ssl.https")
 local ok_http, http = pcall(require, "socket.http")
-local ok_socket, socket = pcall(require, "socket")
 local ok_ltn, ltn12 = pcall(require, "ltn12")
 local ok_su, socketutil = pcall(require, "socketutil")
 local ok_json, json = pcall(require, "json")
@@ -22,30 +21,52 @@ if not ok_log or not Logger then
     }
 end
 
+local Constants = require("nimbus_constants")
+
 local Http = {}
 
 local _session_depth = 0
 
--- Detect Android once at module load.  On Android, KOReader's LuaSocket/LuaSec
--- build rejects the `create` parameter in client.request{} with the error
--- "http create function not permitted".  We therefore disable the non-blocking
--- socket wrapper entirely on Android; coroutines still yield *between* requests
--- via Sync._runCoroutineTask / UIManager:scheduleIn, which is sufficient there.
-local _ok_device, _Device = pcall(require, "device")
-local _is_android = _ok_device and _Device and _Device.isAndroid and _Device:isAndroid() or false
+-- Bytes per request when a transfer is split so the UI can run between requests.
+-- 1,310,720 is a multiple of both 256 KiB (Google Drive) and 320 KiB (OneDrive).
+Http.CHUNK_SIZE = 1310720
+Http.CHUNK_RETRIES = 2
 
--- Start as false on Android so we never attempt create_fn even on the first try.
-local _nonblocking_supported = not _is_android
+-- Coroutines pumped on the UI thread by Sync (Android). Only these may be yielded: a yield
+-- anywhere else would suspend someone else's coroutine and never resume it.
+local _cooperative = setmetatable({}, { __mode = "k" })
 
-local function getTimeNow()
-    if ok_socket and socket and socket.gettime then
-        return socket.gettime()
-    end
-    return os.time()
+local function currentJob()
+    local co = coroutine.running()
+    return co and _cooperative[co] or nil
 end
 
-local function shouldYieldInCoroutine()
-    return coroutine.running() ~= nil
+function Http.markCooperative(co)
+    _cooperative[co] = { cleanups = {} }
+end
+
+function Http.isCooperative()
+    return currentJob() ~= nil
+end
+
+--- Registers cleanup to run if the current job is canceled or fails while suspended.
+-- @return function that unregisters the cleanup
+function Http.onAbandon(fn)
+    local job = currentJob()
+    if not job then return function() end end
+    local key = {}
+    job.cleanups[key] = fn
+    return function() job.cleanups[key] = nil end
+end
+
+--- Forgets a finished coroutine; with `abandoned`, runs its pending cleanups.
+function Http.releaseCooperative(co, abandoned)
+    local job = _cooperative[co]
+    if not job then return end
+    _cooperative[co] = nil
+    if abandoned then
+        for _, fn in pairs(job.cleanups) do pcall(fn) end
+    end
 end
 
 function Http.beginSession()
@@ -94,13 +115,12 @@ end
 function Http.jsonDecode(str)
     if not str or str == "" or not json or not json.decode then return nil end
     local ok, data = pcall(json.decode, str)
-    if ok then return data end
+    if ok then return Constants.stripJsonNulls(data) end
     return nil
 end
 
 function Http.makeFileProgressSource(file_handle, total_expected, on_progress, is_canceled)
     local sent = 0
-    local bytes_since_yield = 0
     local finalized = false
     local chunk_size = 65536
     return function()
@@ -123,22 +143,18 @@ function Http.makeFileProgressSource(file_handle, total_expected, on_progress, i
             return nil
         end
         sent = sent + #chunk
-        bytes_since_yield = bytes_since_yield + #chunk
         if on_progress then
             local total = total_expected and total_expected > 0 and total_expected or sent
             on_progress(math.min(sent, total), total, "uploading")
         end
-        if bytes_since_yield >= 262144 and shouldYieldInCoroutine() then
-            bytes_since_yield = 0
-            coroutine.yield("io_progress")
-        end
+        -- No coroutine.yield here: LuaSocket calls this source from C, and
+        -- yielding across that boundary raises "attempt to yield across C-call boundary".
         return chunk
     end
 end
 
 function Http.makeFileProgressSink(file_handle, total_expected, on_progress, is_canceled)
     local received = 0
-    local bytes_since_yield = 0
     return function(chunk, err)
         if is_canceled and is_canceled() then
             return nil, "canceled"
@@ -154,15 +170,11 @@ function Http.makeFileProgressSink(file_handle, total_expected, on_progress, is_
         if chunk ~= "" then
             file_handle:write(chunk)
             received = received + #chunk
-            bytes_since_yield = bytes_since_yield + #chunk
             if on_progress then
                 local total = (total_expected and total_expected > 0) and total_expected or received
                 on_progress(received, total, "downloading")
             end
-            if bytes_since_yield >= 262144 and shouldYieldInCoroutine() then
-                bytes_since_yield = 0
-                coroutine.yield("io_progress")
-            end
+            -- No coroutine.yield here: this sink runs inside LuaSocket's C receive loop.
         end
         return 1
     end
@@ -207,49 +219,13 @@ function Http.request(req)
         headers["Connection"] = "keep-alive"
     end
 
-    local block_timeout = req.block_timeout or 15
-    local total_timeout = req.total_timeout or 60
-    -- Android: never use the create_fn non-blocking wrapper (see _is_android note above).
-    local use_coro_nb = not _is_android
-        and _nonblocking_supported
-        and shouldYieldInCoroutine()
-        and (req.non_blocking ~= false)
-        and ok_socket and socket and socket.tcp
-
-    local create_fn = nil
-    if use_coro_nb then
-        local start_ts = getTimeNow()
-        create_fn = function()
-            local raw_sock, err_s = socket.tcp()
-            if not raw_sock then return nil, err_s end
-            raw_sock:settimeout(0.04)
-            local wrapper = {}
-            local function isRetryable(err)
-                return err == "timeout" or err == "wantread" or err == "wantwrite"
-            end
-            local function waitSlice(op_fn, ...)
-                local op_start = getTimeNow()
-                while true do
-                    local r1, r2, r3 = op_fn(...)
-                    if r1 ~= nil or not isRetryable(r2) then
-                        return r1, r2, r3
-                    end
-                    local now_t = getTimeNow()
-                    if (now_t - start_ts) >= total_timeout or (now_t - op_start) >= block_timeout then
-                        return nil, "timeout", r3
-                    end
-                    coroutine.yield("io_wait")
-                end
-            end
-            function wrapper:settimeout(_t) return 1 end
-            function wrapper:connect(host, port) return waitSlice(raw_sock.connect, raw_sock, host, port) end
-            function wrapper:send(data, i, j) return waitSlice(raw_sock.send, raw_sock, data, i, j) end
-            function wrapper:receive(pattern, prefix) return waitSlice(raw_sock.receive, raw_sock, pattern, prefix) end
-            function wrapper:close() return raw_sock:close() end
-            function wrapper:getfd() return raw_sock.getfd and raw_sock:getfd() end
-            function wrapper:setoption(...) return raw_sock.setoption and raw_sock:setoption(...) end
-            return wrapper
-        end
+    local block_timeout = req.block_timeout or 10
+    local total_timeout = req.total_timeout or 30
+    -- Requests block until done: LuaSocket cannot be yielded from inside, and LuaSec rejects
+    -- custom sockets. Cooperative jobs therefore yield before and after each request (outside
+    -- the global timeout override) and split large transfers into several requests.
+    if Http.isCooperative() then
+        coroutine.yield("cpu_slice")
     end
 
     local prev_block, prev_total
@@ -267,19 +243,7 @@ function Http.request(req)
         headers = headers,
         source = source,
         sink = sink,
-        create = create_fn,
     })
-
-    if not ok_call and use_coro_nb then
-        _nonblocking_supported = false
-        ok_call, r, code, resp_headers, status = pcall(client.request, {
-            url = url,
-            method = req.method or "GET",
-            headers = headers,
-            source = source,
-            sink = sink,
-        })
-    end
 
     if ok_su and socketutil then
         pcall(function()
@@ -303,7 +267,182 @@ function Http.request(req)
     end
 
     local body_str = req.sink and "" or table.concat(resp_body)
+    if Http.isCooperative() then
+        coroutine.yield("cpu_slice")
+    end
     return r, code, resp_headers, status, body_str
+end
+
+local function copyRequest(req)
+    local copy = {}
+    for k, v in pairs(req) do copy[k] = v end
+    copy.headers = {}
+    for k, v in pairs(req.headers or {}) do copy.headers[k] = v end
+    return copy
+end
+
+--- Network failures, timeouts and server errors are worth retrying.
+function Http.isTransientCode(code)
+    return type(code) ~= "number" or code == 408 or code == 429 or code >= 500
+end
+
+local function fetchWhole(req, f, opts)
+    local request = copyRequest(req)
+    request.sink = Http.makeFileProgressSink(f, opts.expected_size or 0, opts.on_progress, opts.is_canceled)
+    local _, code = Http.request(request)
+    return code == 200, code
+end
+
+local function fetchInRanges(req, f, opts)
+    local chunk = Http.CHUNK_SIZE
+    local offset, total, failures = 0, nil, 0
+    while true do
+        if opts.is_canceled and opts.is_canceled() then return false, "canceled" end
+        -- A chunk is buffered and written only once verified, so error bodies never reach the file.
+        -- More than a chunk means the server ignored Range: stream the whole file instead.
+        local pieces, got, streaming = {}, 0, false
+        local request = copyRequest(req)
+        request.headers["Range"] = string.format("bytes=%d-%d", offset, offset + chunk - 1)
+        request.sink = function(piece)
+            if opts.is_canceled and opts.is_canceled() then return nil, "canceled" end
+            if piece and piece ~= "" then
+                got = got + #piece
+                if streaming then
+                    f:write(piece)
+                else
+                    table.insert(pieces, piece)
+                    if got > chunk and offset == 0 then
+                        streaming = true
+                        f:seek("set", 0)
+                        f:write(table.concat(pieces))
+                        pieces = {}
+                    end
+                end
+                if opts.on_progress then
+                    local known = total or tonumber(opts.expected_size) or 0
+                    opts.on_progress(offset + got, math.max(known, offset + got), "downloading")
+                end
+            end
+            return 1
+        end
+
+        local r, code, resp_headers = Http.request(request)
+        local advanced = false
+        if r and code == 206 then
+            local range = resp_headers and resp_headers["content-range"]
+            local first, last, size = tostring(range):match("bytes%s+(%d+)%-(%d+)/(%S+)")
+            first, last, size = tonumber(first), tonumber(last), tonumber(size)
+            if not streaming and first == offset and got == last - first + 1 then
+                if total and size and size ~= total then return false, "file changed during download" end
+                total = total or size
+                f:seek("set", offset)
+                f:write(table.concat(pieces))
+                offset, failures, advanced = last + 1, 0, true
+                if (total and offset >= total) or (not total and got < chunk) then return true, 200 end
+            end
+        elseif r and code == 200 and offset == 0 then
+            if not streaming then
+                f:seek("set", 0)
+                f:write(table.concat(pieces))
+            end
+            return true, code
+        elseif code == 416 and offset == 0 then
+            return fetchWhole(req, f, opts) -- empty file: no range can be satisfied
+        elseif code == 416 and not total then
+            return true, 200
+        elseif code ~= 206 and not Http.isTransientCode(code) then
+            return false, code
+        end
+        if not advanced then
+            failures = failures + 1
+            if streaming or failures > Http.CHUNK_RETRIES then return false, code end
+        end
+    end
+end
+
+--- Downloads to `dest_path` through a ".part" file, so a partial file never looks like a book.
+-- Cooperative jobs fetch it in Range requests with a yield between them; others use one request.
+-- @param req table Request without a sink: url, method, headers, total_timeout
+-- @param opts table expected_size, on_progress, is_canceled
+-- @return boolean ok, number|string HTTP code or reason
+function Http.downloadToFile(req, dest_path, opts)
+    opts = opts or {}
+    local part_path = dest_path .. ".part"
+    local f = io.open(part_path, "wb")
+    if not f then return false, "Cannot write local file: " .. tostring(dest_path) end
+    local function close() pcall(function() f:close() end) end
+    local function discard()
+        close()
+        os.remove(part_path)
+    end
+    local unregister = Http.onAbandon(discard)
+    local fetch = Http.isCooperative() and fetchInRanges or fetchWhole
+    local ok, result = fetch(req, f, opts)
+    unregister()
+    if opts.is_canceled and opts.is_canceled() then
+        discard()
+        return false, "canceled"
+    end
+    if not ok then
+        discard()
+        return false, result
+    end
+    close()
+    if not os.rename(part_path, dest_path) then
+        os.remove(dest_path)
+        if not os.rename(part_path, dest_path) then
+            os.remove(part_path)
+            return false, "Cannot write local file: " .. tostring(dest_path)
+        end
+    end
+    return true, result
+end
+
+--- True when an upload of `size` bytes should be split so the UI can run between requests.
+function Http.shouldChunk(size)
+    return Http.isCooperative() and (tonumber(size) or 0) > Http.CHUNK_SIZE
+end
+
+--- ltn12 source for `length` bytes of an open file starting at `offset`.
+function Http.makeSliceSource(f, offset, length, total, on_progress, is_canceled)
+    f:seek("set", offset)
+    local sent, finalized = 0, false
+    return function()
+        if is_canceled and is_canceled() then return nil, "canceled" end
+        local piece = sent < length and f:read(math.min(65536, length - sent)) or nil
+        if not piece or #piece == 0 then
+            if on_progress and not finalized and offset + sent >= total then
+                finalized = true
+                on_progress(total, total, "finalizing")
+            end
+            return nil
+        end
+        sent = sent + #piece
+        if on_progress then on_progress(offset + sent, total, "uploading") end
+        return piece
+    end
+end
+
+--- Drives an upload as consecutive chunk requests.
+-- `step(offset, length)` returns true when the server has the whole file, the next offset the
+-- server expects, or nil, reason, retryable.
+function Http.uploadInChunks(size, step, is_canceled)
+    local offset, failures = 0, 0
+    while true do
+        if is_canceled and is_canceled() then return false, "canceled" end
+        local length = math.max(0, math.min(Http.CHUNK_SIZE, size - offset))
+        local next_offset, reason, retryable = step(offset, length)
+        if next_offset == true then return true end
+        if next_offset and next_offset > offset then
+            offset, failures = next_offset, 0
+        else
+            failures = failures + 1
+            if (not next_offset and not retryable) or failures > Http.CHUNK_RETRIES then
+                return false, reason or "upload made no progress"
+            end
+            offset = next_offset or offset
+        end
+    end
 end
 
 return Http

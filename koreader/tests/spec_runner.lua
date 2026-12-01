@@ -162,6 +162,8 @@ local test_files = {
     "tests/nimbus_progress_sync_test.lua",
     "tests/nimbus_conductor_test.lua",
     "tests/nimbus_ui_widgets_test.lua",
+    "tests/nimbus_regression_test.lua",
+    "tests/nimbus_transfer_test.lua",
 }
 
 for _, tf in ipairs(test_files) do

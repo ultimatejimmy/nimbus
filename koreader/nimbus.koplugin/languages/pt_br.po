@@ -65,6 +65,10 @@ msgstr "Todos"
 msgid "All Books"
 msgstr "Todos os livros"
 
+# en-hash: 870b270c8c48de1d657035839624a355
+msgid "All books in this folder are already downloaded."
+msgstr "Todos os livros desta pasta já estão baixados."
+
 # en-hash: 4e97c2cfec558d03298659697bb381e8
 msgid "All device books are already synced to Nimbus Cloud."
 msgstr "Todos os livros do dispositivo já estão sincronizados com o Nimbus Cloud."
@@ -293,9 +297,25 @@ msgstr "Excluir (%d)"
 msgid "Delete Cloud (%d)"
 msgstr "Excluir da Nuvem (%d)"
 
+# en-hash: 991e322cd8225c369a963bb60b0a9688
+msgid "Delete Folder"
+msgstr "Excluir pasta"
+
+# en-hash: 4f996be85ade1bbe68a8c82e1f5bc732
+msgid "Delete Folder from Cloud"
+msgstr "Excluir pasta da nuvem"
+
+# en-hash: f58a9894ddc2e8dac49ff798687569e5
+msgid "Delete Folder from Device"
+msgstr "Excluir pasta do dispositivo"
+
 # en-hash: 5e603e0ae14ae58e949890e0196076a1
 msgid "Delete Local Books"
 msgstr "Excluir Livros Locais"
+
+# en-hash: 3fb8fd79af1e6480d893d70f7e8a4423
+msgid "Delete folder '%s' and all %d book(s) inside it from this device?"
+msgstr "Excluir a pasta '%s' e todos os %d livro(s) dentro dela deste dispositivo?"
 
 # en-hash: 39f8bfbc450dad78e48627bbeab8db01
 msgid "Delete from Cloud"
@@ -320,6 +340,10 @@ msgstr "%d livro(s) excluído(s) da Nuvem."
 # en-hash: 30c5f73e3ac793aa5dfd13364475509e
 msgid "Deleted %d file(s)."
 msgstr "%d arquivo(s) excluído(s)."
+
+# en-hash: f12641155df9c891450cfbcd90b6c939
+msgid "Deleted folder '%s' from device."
+msgstr "Pasta '%s' excluída do dispositivo."
 
 # en-hash: 2259651a5b4431c1119029616a03a741
 msgid "Deleted from Nimbus Cloud."
@@ -377,13 +401,17 @@ msgstr "Baixar"
 msgid "Download & Open"
 msgstr "Baixar e Abrir"
 
+# en-hash: 61b0ada67b7f40bf3d40dcc88ae4f3e6
+msgid "Download All"
+msgstr "Baixar tudo"
+
 # en-hash: e454c2e4912f1534340282bc2a17bbf1
 msgid "Download canceled."
 msgstr "Download cancelado."
 
-# en-hash: 59d30102eb8d3c0c8b031e08a28acd28
-msgid "Download failed: "
-msgstr "Falha no download: "
+# en-hash: 4fbd0c6b367e1afb420e8292ebce6f27
+msgid "Download failed (%s): %s"
+msgstr "Falha no download (%s): %s"
 
 # en-hash: a6a04307fd90d0c2821b45125e6a0a25
 msgid "Downloaded"
@@ -393,17 +421,37 @@ msgstr "Baixado"
 msgid "Downloaded %d new book(s) from Nimbus Cloud."
 msgstr "Baixado(s) %d novo(s) livro(s) do Nimbus Cloud."
 
+# en-hash: c5f3d24892ba65c944f3592e82f3af11
+msgid "Downloaded %d of %d book(s)."
+msgstr "Baixado(s) %d de %d livro(s)."
+
 # en-hash: d0823558291ef268fed478a0369da5e8
 msgid "Downloaded '%s'."
 msgstr "'%s' baixado."
+
+# en-hash: 5a060a02009302c79e0e5b8ea6a68852
+msgid "Downloading %d book(s) in background…"
+msgstr "Baixando %d livro(s) em segundo plano…"
+
+# en-hash: 930ba4a48d34f281b89902b52db625f0
+msgid "Downloading %d of %d..."
+msgstr "Baixando %d de %d..."
 
 # en-hash: c0105b4a79272685ba1eb94618ffdbe4
 msgid "Downloading '%s' in background..."
 msgstr "Baixando '%s' em segundo plano..."
 
+# en-hash: 85e28234094c0ec1f7ab04d606064705
+msgid "Downloading 0 of %d..."
+msgstr "Baixando 0 de %d..."
+
 # en-hash: 6f4ae97857f62d9269358fd71663be7c
 msgid "Downloading Book"
 msgstr "Baixando Livro"
+
+# en-hash: b73adece1ae2300dc601e5e6684647c4
+msgid "Downloading Folder"
+msgstr "Baixando pasta"
 
 # en-hash: f92aa92725095d5531f54b4589d99264
 msgid "Dropbox"
@@ -417,6 +465,10 @@ msgstr "Editar configurações do servidor"
 msgid "Enable CrossPoint/KOSync Bridge"
 msgstr "Ativar Ponte CrossPoint/KOSync"
 
+# en-hash: 34274d001065dfbeb29e41dbc31c669b
+msgid "Enter new folder name:"
+msgstr "Digite o novo nome da pasta:"
+
 # en-hash: 167a6fa049b82879c03bcd16f4f253b9
 msgid "Enter search term..."
 msgstr "Digite o termo de busca..."
@@ -429,9 +481,17 @@ msgstr "Falha ao criar pasta."
 msgid "Failed to delete from cloud: "
 msgstr "Falha ao excluir da nuvem: "
 
+# en-hash: b27f9bca118cf4b66aafd4dfb796d596
+msgid "Failed to save catalog"
+msgstr "Falha ao salvar o catálogo"
+
 # en-hash: ad8802154faed7004677d5b3e630cbef
 msgid "Failed to start %s authorization:\n%s"
 msgstr "Falha ao iniciar a autorização de %s:\n%s"
+
+# en-hash: 53bbf77ccc6a8b434093a666232ce064
+msgid "Failed to update cloud catalog: "
+msgstr "Falha ao atualizar o catálogo da nuvem: "
 
 # en-hash: b8c128190e09e6c57a1df2180e8c73fb
 msgid "File Browser"
@@ -460,6 +520,18 @@ msgstr "Finalizando catálogo…"
 # en-hash: 8f3d10eb21bd36347c258679eba9e92b
 msgid "Finished"
 msgstr "Concluído"
+
+# en-hash: b0f2b97dc5d2b76b26e040408bb1d8af
+msgid "Folder"
+msgstr "Pasta"
+
+# en-hash: 54d0ab8d1304011212ce8efb3aca5738
+msgid "Folder is empty."
+msgstr "A pasta está vazia."
+
+# en-hash: 0324c815105961177b83342e9e6233ee
+msgid "Folder name contains invalid characters."
+msgstr "O nome da pasta contém caracteres inválidos."
 
 # en-hash: 8413c0cea3d5b2e00cb59bc7a6aa0c19
 msgid "Folder name:"
@@ -593,6 +665,14 @@ msgstr "Configurações do Nimbus"
 msgid "Nimbus Settings..."
 msgstr "Configurações do Nimbus..."
 
+# en-hash: 61f90302182f387baf93ff5cd8bce438
+msgid "Nimbus could not open the library (diagnostic %s)."
+msgstr "O Nimbus não pôde abrir a biblioteca (diagnóstico %s)."
+
+# en-hash: 270f176458ec77664f564023a6440598
+msgid "Nimbus home screen could not load (diagnostic %s)."
+msgstr "A tela inicial do Nimbus não pôde ser carregada (diagnóstico %s)."
+
 # en-hash: f633c08c568147665d4f34af7d330db7
 msgid "Nimbus: Open Cloud Library"
 msgstr "Nimbus: Abrir Biblioteca na Nuvem"
@@ -613,6 +693,10 @@ msgstr "Nenhum livro encontrado nesta pasta.\n\nDefina sua pasta de livros nas C
 msgid "No books in Cloud yet.\n\nSwitch to On Device or tap ⋯ → Upload Books to add books."
 msgstr "Nenhum livro na nuvem ainda.\n\nMude para No Dispositivo ou toque em ⋯ → Enviar Livros para adicionar livros."
 
+# en-hash: ae6dd906215622053056b3ede1c85dcd
+msgid "No books in this folder to select."
+msgstr "Nenhum livro nesta pasta para selecionar."
+
 # en-hash: 2000948676d3acb2b4d43f97d2a4955a
 msgid "No books match your search or filter.\n\nTap ✕ in the search bar or change the filter above."
 msgstr "Nenhum livro corresponde à sua busca ou filtro.\n\nToque em ✕ na barra de pesquisa ou altere o filtro acima."
@@ -621,9 +705,17 @@ msgstr "Nenhum livro corresponde à sua busca ou filtro.\n\nToque em ✕ na barr
 msgid "No books selected."
 msgstr "Nenhum livro selecionado."
 
+# en-hash: 2d8e786c1243d0f132c39b2960f215a6
+msgid "No cloud books to rename."
+msgstr "Nenhum livro na nuvem para renomear."
+
 # en-hash: 72b4ff9b0918412a6c30f00a80d02fc8
 msgid "No cloud provider configured."
 msgstr "Nenhum provedor de nuvem configurado."
+
+# en-hash: 1618e2204d5324766a6565aabcfb43ac
+msgid "No local books in this folder are linked to cloud."
+msgstr "Nenhum livro local nesta pasta está vinculado à nuvem."
 
 # en-hash: b1b5db31436fc2fc2caba1c898fbdfbb
 msgid "No saved account found for this provider in backup.koplugin."
@@ -669,6 +761,14 @@ msgstr "Descarregar"
 msgid "Offload (%d)"
 msgstr "Descarregar (%d)"
 
+# en-hash: b5c2e8912b51b7363c847d08b75dc31c
+msgid "Offload All"
+msgstr "Descarregar tudo"
+
+# en-hash: 370629190dd8ca116a9b57a1131bfd92
+msgid "Offload Folder"
+msgstr "Descarregar pasta"
+
 # en-hash: 0a5f441ddba90508f3532c78bd23e849
 msgid "Offload Local"
 msgstr "Descarregar local"
@@ -709,6 +809,10 @@ msgstr "Abrir livro"
 msgid "Open File Browser"
 msgstr "Abrir gerenciador de arquivos"
 
+# en-hash: 49f9895dcd7b66149ea6e813d4d49fd8
+msgid "Open Folder"
+msgstr "Abrir pasta"
+
 # en-hash: d11334638cf7c636a72da22cae9d6373
 msgid "Operation in Progress"
 msgstr "Operação em Andamento"
@@ -728,6 +832,10 @@ msgstr "Senha"
 # en-hash: 5ba75bed6252ebe2fc1cd59ee5cf6558
 msgid "Password or App Token"
 msgstr "Senha ou Token do Aplicativo"
+
+# en-hash: edaa19da8074b64c72c804cb5e00b59a
+msgid "Permanently delete %d book(s) in '%s' from Nimbus Cloud? Local copies will stay on device."
+msgstr "Excluir permanentemente %d livro(s) em '%s' do Nimbus Cloud? As cópias locais permanecerão no dispositivo."
 
 # en-hash: 8e99511c4316abee6e77b51814a3ec6f
 msgid "Permanently delete %d selected file(s) from this device?"
@@ -777,6 +885,30 @@ msgstr "Pasta Remota"
 msgid "Remote Nimbus Folder"
 msgstr "Pasta Remota Nimbus"
 
+# en-hash: 737891046a39e9d0a26cd9903a100207
+msgid "Remove local files for %d book(s) in '%s'? They remain safe in Nimbus Cloud."
+msgstr "Remover arquivos locais de %d livro(s) em '%s'? Eles permanecem seguros no Nimbus Cloud."
+
+# en-hash: 904a8304056d77e4547744781b7ceb50
+msgid "Rename"
+msgstr "Renomear"
+
+# en-hash: a3d3b0f787c52a984af61085c577bff2
+msgid "Rename Folder"
+msgstr "Renomear pasta"
+
+# en-hash: 0fff7fa305ec5e230d66e27474f583b7
+msgid "Rename failed: "
+msgstr "Falha ao renomear: "
+
+# en-hash: d4c5d3ad3d79596ee3db4f6fb4943c1e
+msgid "Renamed to '%s' in Cloud."
+msgstr "Renomeado para '%s' na Nuvem."
+
+# en-hash: 7eb83eac0b00a6d27a370a8750eedf11
+msgid "Renamed to '%s'."
+msgstr "Renomeado para '%s'."
+
 # en-hash: 6327b4e59f58137083214a1fec358855
 msgid "Retry"
 msgstr "Tentar novamente"
@@ -813,6 +945,10 @@ msgstr "Selecionar Tudo"
 msgid "Select Book Folder"
 msgstr "Selecionar pasta de livros"
 
+# en-hash: c53dd971ab41f9c1eca464557e06e80e
+msgid "Select Books in Folder"
+msgstr "Selecionar livros na pasta"
+
 # en-hash: 509727ceedc42df08fd636c4f099854b
 msgid "Select Books to Upload"
 msgstr "Selecionar Livros para Enviar"
@@ -841,9 +977,21 @@ msgstr "URL do Servidor"
 msgid "Set"
 msgstr "Definir"
 
+# en-hash: 3c8876d81663b03eb2e09cafcbaa0c6d
+msgid "Set '%s' as primary books folder."
+msgstr "Definir '%s' como pasta principal de livros."
+
+# en-hash: de0767f7558f5664497dac283028627b
+msgid "Set as HOME folder"
+msgstr "Definir como pasta INICIAL"
+
 # en-hash: 3d3884120ae09d9e512f6e1b41a5bb46
 msgid "Show Nimbus library instead of KOReader's file list"
 msgstr "Mostrar a biblioteca Nimbus em vez da lista de arquivos do KOReader"
+
+# en-hash: d95acce2b337705a56b9da51948f2883
+msgid "Show in Files"
+msgstr "Mostrar nos Arquivos"
 
 # en-hash: 52e1b8c7bccf297b773cfb345260eb6c
 msgid "Sink / KOSync Server URL"
@@ -908,10 +1056,6 @@ msgstr "Sincronizado"
 # en-hash: e1dad21de8d28a6d476fc286396fa76f
 msgid "Syncing Library"
 msgstr "Sincronizando Biblioteca"
-
-# en-hash: 3f8e4250bf0187f25d7357acba0f2ccd
-msgid "Syncing device progress..."
-msgstr "Sincronizando progresso do dispositivo..."
 
 # en-hash: f16e9ffd7569979dc01dc2e4a6b1f0de
 msgid "Syncing library in background..."
@@ -996,6 +1140,10 @@ msgstr "Enviar Livro Atual"
 # en-hash: 12d33fa04378c460f07d61b804412dcf
 msgid "Upload canceled (%d uploaded)."
 msgstr "Envio cancelado (%d enviados)."
+
+# en-hash: d7784e332b567ad38cfd97aa95cdf860
+msgid "Upload failed (%s): %s"
+msgstr "Falha no envio (%s): %s"
 
 # en-hash: 280a19c3441346944253ff6b8de5d1ce
 msgid "Upload failed: "
@@ -1108,4 +1256,10 @@ msgstr "· Enviando (%d/%d)..."
 # en-hash: 57adda7dedc1a318f3bb06fd005867dc
 msgid "‹ Prev"
 msgstr "‹ Ant"
+
+msgid "Could not remove %d file(s)."
+msgstr "Não foi possível remover %d arquivo(s)."
+
+msgid "Folder '%s' was kept because it still contains other files."
+msgstr "A pasta '%s' foi mantida porque ainda contém outros arquivos."
 

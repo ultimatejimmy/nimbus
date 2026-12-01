@@ -5,6 +5,7 @@ Entry point for nimbus.koplugin (KOReader Plugin).
 
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local UIManager = require("ui/uimanager")
+local Device = require("device")
 local Dispatcher = require("dispatcher")
 local Event = require("ui/event")
 local ok_loc, Localization = pcall(require, "localization_nimbus")
@@ -111,6 +112,8 @@ local function embedIntoFileManager(fm_self)
         })
         fm_self._nimbus_embedded_view = view
         slot[1] = view
+        -- buildView renders before the view is attached to the FileManager slot; draw again now.
+        if view.refreshView then view.refreshView() end
         if not fm_self._nimbus_key_patched then
             fm_self._nimbus_key_patched = true
             local orig_onKeyPress = fm_self.onKeyPress
@@ -143,10 +146,14 @@ local function embedIntoFileManager(fm_self)
         end
     end)
     if not ok_err then
+        local diag_id = Logger.diagnosticId("embed_home_screen")
+        local platform = (Device and Device.isAndroid and Device:isAndroid()) and "android" or ((Device and Device.getModel and Device:getModel()) or "koreader")
+        Logger.writeDiagnosticBundle(Constants.VERSION, platform, Settings.load(), err)
         Logger.warn("Failed to embed into FileManager, falling back: " .. tostring(err))
         if fm_self._nimbus_orig_fc then
             slot[1] = fm_self._nimbus_orig_fc
         end
+        Widgets.showToast(string.format(_("Nimbus home screen could not load (diagnostic %s)."), diag_id), 5)
     end
 end
 
@@ -290,7 +297,8 @@ function Nimbus:openLibrary(is_home_screen)
             open_doc = self.ui.document,
         }
     end
-    UILibrary.show(function(filepath)
+    local function open()
+    local ok, err = xpcall(function() UILibrary.show(function(filepath)
         self:openBookFile(filepath)
     end, {
         is_home_screen = (is_home_screen == true),
@@ -300,7 +308,15 @@ function Nimbus:openLibrary(is_home_screen)
                 self:syncCurrentBook(false)
             end
         end,
-    })
+    }) end, debug.traceback)
+    if not ok then
+        local id = Logger.diagnosticId("open_library")
+        local platform = (Device and Device.isAndroid and Device:isAndroid()) and "android" or ((Device and Device.getModel and Device:getModel()) or "koreader")
+        Logger.writeDiagnosticBundle(Constants.VERSION, platform, Settings.load(), err)
+        Widgets.showToast(string.format(_("Nimbus could not open the library (diagnostic %s)."), id), 5)
+    end
+    end
+    UIManager:nextTick(open)
 end
 
 function Nimbus:addToMainMenu(menu_items)

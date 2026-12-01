@@ -50,6 +50,9 @@ msgstr "All"
 msgid "All Books"
 msgstr "All Books"
 
+msgid "All books in this folder are already downloaded."
+msgstr "All books in this folder are already downloaded."
+
 msgid "All device books are already synced to Nimbus Cloud."
 msgstr "All device books are already synced to Nimbus Cloud."
 
@@ -221,8 +224,20 @@ msgstr "Delete (%d)"
 msgid "Delete Cloud (%d)"
 msgstr "Delete Cloud (%d)"
 
+msgid "Delete Folder"
+msgstr "Delete Folder"
+
+msgid "Delete Folder from Cloud"
+msgstr "Delete Folder from Cloud"
+
+msgid "Delete Folder from Device"
+msgstr "Delete Folder from Device"
+
 msgid "Delete Local Books"
 msgstr "Delete Local Books"
+
+msgid "Delete folder '%s' and all %d book(s) inside it from this device?"
+msgstr "Delete folder '%s' and all %d book(s) inside it from this device?"
 
 msgid "Delete from Cloud"
 msgstr "Delete from Cloud"
@@ -241,6 +256,9 @@ msgstr "Deleted %d book(s) from Cloud."
 
 msgid "Deleted %d file(s)."
 msgstr "Deleted %d file(s)."
+
+msgid "Deleted folder '%s' from device."
+msgstr "Deleted folder '%s' from device."
 
 msgid "Deleted from Nimbus Cloud."
 msgstr "Deleted from Nimbus Cloud."
@@ -284,11 +302,14 @@ msgstr "Download"
 msgid "Download & Open"
 msgstr "Download & Open"
 
+msgid "Download All"
+msgstr "Download All"
+
 msgid "Download canceled."
 msgstr "Download canceled."
 
-msgid "Download failed: "
-msgstr "Download failed: "
+msgid "Download failed (%s): %s"
+msgstr "Download failed (%s): %s"
 
 msgid "Downloaded"
 msgstr "Downloaded"
@@ -296,14 +317,29 @@ msgstr "Downloaded"
 msgid "Downloaded %d new book(s) from Nimbus Cloud."
 msgstr "Downloaded %d new book(s) from Nimbus Cloud."
 
+msgid "Downloaded %d of %d book(s)."
+msgstr "Downloaded %d of %d book(s)."
+
 msgid "Downloaded '%s'."
 msgstr "Downloaded '%s'."
+
+msgid "Downloading %d book(s) in background…"
+msgstr "Downloading %d book(s) in background…"
+
+msgid "Downloading %d of %d..."
+msgstr "Downloading %d of %d..."
 
 msgid "Downloading '%s' in background..."
 msgstr "Downloading '%s' in background..."
 
+msgid "Downloading 0 of %d..."
+msgstr "Downloading 0 of %d..."
+
 msgid "Downloading Book"
 msgstr "Downloading Book"
+
+msgid "Downloading Folder"
+msgstr "Downloading Folder"
 
 msgid "Dropbox"
 msgstr "Dropbox"
@@ -314,6 +350,9 @@ msgstr "Edit Server Settings"
 msgid "Enable CrossPoint/KOSync Bridge"
 msgstr "Enable CrossPoint/KOSync Bridge"
 
+msgid "Enter new folder name:"
+msgstr "Enter new folder name:"
+
 msgid "Enter search term..."
 msgstr "Enter search term..."
 
@@ -323,8 +362,14 @@ msgstr "Failed to create folder."
 msgid "Failed to delete from cloud: "
 msgstr "Failed to delete from cloud: "
 
+msgid "Failed to save catalog"
+msgstr "Failed to save catalog"
+
 msgid "Failed to start %s authorization:\n%s"
 msgstr "Failed to start %s authorization:\n%s"
+
+msgid "Failed to update cloud catalog: "
+msgstr "Failed to update cloud catalog: "
 
 msgid "File Browser"
 msgstr "File Browser"
@@ -346,6 +391,15 @@ msgstr "Finalizing catalog…"
 
 msgid "Finished"
 msgstr "Finished"
+
+msgid "Folder"
+msgstr "Folder"
+
+msgid "Folder is empty."
+msgstr "Folder is empty."
+
+msgid "Folder name contains invalid characters."
+msgstr "Folder name contains invalid characters."
 
 msgid "Folder name:"
 msgstr "Folder name:"
@@ -446,6 +500,12 @@ msgstr "Nimbus Settings"
 msgid "Nimbus Settings..."
 msgstr "Nimbus Settings..."
 
+msgid "Nimbus could not open the library (diagnostic %s)."
+msgstr "Nimbus could not open the library (diagnostic %s)."
+
+msgid "Nimbus home screen could not load (diagnostic %s)."
+msgstr "Nimbus home screen could not load (diagnostic %s)."
+
 msgid "Nimbus: Open Cloud Library"
 msgstr "Nimbus: Open Cloud Library"
 
@@ -461,14 +521,23 @@ msgstr "No books found in this folder.\n\nSet your Book Folder in Settings or op
 msgid "No books in Cloud yet.\n\nSwitch to On Device or tap ⋯ → Upload Books to add books."
 msgstr "No books in Cloud yet.\n\nSwitch to On Device or tap ⋯ → Upload Books to add books."
 
+msgid "No books in this folder to select."
+msgstr "No books in this folder to select."
+
 msgid "No books match your search or filter.\n\nTap ✕ in the search bar or change the filter above."
 msgstr "No books match your search or filter.\n\nTap ✕ in the search bar or change the filter above."
 
 msgid "No books selected."
 msgstr "No books selected."
 
+msgid "No cloud books to rename."
+msgstr "No cloud books to rename."
+
 msgid "No cloud provider configured."
 msgstr "No cloud provider configured."
+
+msgid "No local books in this folder are linked to cloud."
+msgstr "No local books in this folder are linked to cloud."
 
 msgid "No saved account found for this provider in backup.koplugin."
 msgstr "No saved account found for this provider in backup.koplugin."
@@ -503,6 +572,12 @@ msgstr "Offload"
 msgid "Offload (%d)"
 msgstr "Offload (%d)"
 
+msgid "Offload All"
+msgstr "Offload All"
+
+msgid "Offload Folder"
+msgstr "Offload Folder"
+
 msgid "Offload Local"
 msgstr "Offload Local"
 
@@ -533,6 +608,9 @@ msgstr "Open Book"
 msgid "Open File Browser"
 msgstr "Open File Browser"
 
+msgid "Open Folder"
+msgstr "Open Folder"
+
 msgid "Operation in Progress"
 msgstr "Operation in Progress"
 
@@ -547,6 +625,9 @@ msgstr "Password"
 
 msgid "Password or App Token"
 msgstr "Password or App Token"
+
+msgid "Permanently delete %d book(s) in '%s' from Nimbus Cloud? Local copies will stay on device."
+msgstr "Permanently delete %d book(s) in '%s' from Nimbus Cloud? Local copies will stay on device."
 
 msgid "Permanently delete %d selected file(s) from this device?"
 msgstr "Permanently delete %d selected file(s) from this device?"
@@ -584,6 +665,24 @@ msgstr "Remote Folder"
 msgid "Remote Nimbus Folder"
 msgstr "Remote Nimbus Folder"
 
+msgid "Remove local files for %d book(s) in '%s'? They remain safe in Nimbus Cloud."
+msgstr "Remove local files for %d book(s) in '%s'? They remain safe in Nimbus Cloud."
+
+msgid "Rename"
+msgstr "Rename"
+
+msgid "Rename Folder"
+msgstr "Rename Folder"
+
+msgid "Rename failed: "
+msgstr "Rename failed: "
+
+msgid "Renamed to '%s' in Cloud."
+msgstr "Renamed to '%s' in Cloud."
+
+msgid "Renamed to '%s'."
+msgstr "Renamed to '%s'."
+
 msgid "Retry"
 msgstr "Retry"
 
@@ -611,6 +710,9 @@ msgstr "Select All"
 msgid "Select Book Folder"
 msgstr "Select Book Folder"
 
+msgid "Select Books in Folder"
+msgstr "Select Books in Folder"
+
 msgid "Select Books to Upload"
 msgstr "Select Books to Upload"
 
@@ -632,8 +734,17 @@ msgstr "Server URL"
 msgid "Set"
 msgstr "Set"
 
+msgid "Set '%s' as primary books folder."
+msgstr "Set '%s' as primary books folder."
+
+msgid "Set as HOME folder"
+msgstr "Set as HOME folder"
+
 msgid "Show Nimbus library instead of KOReader's file list"
 msgstr "Show Nimbus library instead of KOReader's file list"
+
+msgid "Show in Files"
+msgstr "Show in Files"
 
 msgid "Sink / KOSync Server URL"
 msgstr "Sink / KOSync Server URL"
@@ -682,9 +793,6 @@ msgstr "Synced"
 
 msgid "Syncing Library"
 msgstr "Syncing Library"
-
-msgid "Syncing device progress..."
-msgstr "Syncing device progress..."
 
 msgid "Syncing library in background..."
 msgstr "Syncing library in background..."
@@ -748,6 +856,9 @@ msgstr "Upload Current Book"
 
 msgid "Upload canceled (%d uploaded)."
 msgstr "Upload canceled (%d uploaded)."
+
+msgid "Upload failed (%s): %s"
+msgstr "Upload failed (%s): %s"
 
 msgid "Upload failed: "
 msgstr "Upload failed: "
@@ -832,4 +943,10 @@ msgstr "· Uploading (%d/%d)..."
 
 msgid "‹ Prev"
 msgstr "‹ Prev"
+
+msgid "Could not remove %d file(s)."
+msgstr "Could not remove %d file(s)."
+
+msgid "Folder '%s' was kept because it still contains other files."
+msgstr "Folder '%s' was kept because it still contains other files."
 

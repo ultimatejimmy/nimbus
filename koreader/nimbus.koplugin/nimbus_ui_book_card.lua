@@ -20,6 +20,7 @@ local ok_loc, Localization = pcall(require, "localization_nimbus")
 local _ = (ok_loc and Localization and Localization.getHelper) and Localization:getHelper() or ko_gettext
 
 local Settings = require("nimbus_settings")
+local Logger = require("nimbus_logger")
 local Cloud = require("nimbus_cloud")
 local Sync = require("nimbus_sync")
 local Covers = require("nimbus_covers")
@@ -73,7 +74,11 @@ function BookCardMixin.downloadBook(item, open_after, opts)
     local ok_sc, Scanner = pcall(require, "nimbus_scanner")
     local dirs = (ok_sc and Scanner and Scanner.getEffectiveBooksDirs) and Scanner.getEffectiveBooksDirs() or {}
     local base_dir = (dirs[1] and dirs[1] ~= "") and dirs[1] or cfg.download_dir
-    local rel = tostring(item.relative_dir or ""):gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", "")
+    local rel = ""
+    if ok_sc and Scanner then
+        rel = Scanner.safeRelativeDir(item.relative_dir)
+        if rel == "" then rel = Scanner.folderNameFromSeries(item.series) end
+    end
     local target_dir = (rel ~= "") and (base_dir .. "/" .. rel) or base_dir
     if ok_util and util and util.makePath then
         util.makePath(target_dir)
@@ -176,7 +181,10 @@ function BookCardMixin.downloadBook(item, open_after, opts)
                     Widgets.showToast(string.format(_("Downloaded '%s'."), tostring(item.title or _("Book"))), 2.5)
                 end
             elseif err ~= "canceled" then
-                Widgets.showToast(_("Download failed: ") .. tostring(err), 4)
+                local diag_id = Logger.diagnosticId("download_book")
+                Logger.err(string.format("download_job_failed diag=%s id=%s bg=%s err=%s",
+                    diag_id, tostring(item.cloud_id or item.id), tostring(job.is_background), tostring(err)))
+                Widgets.showToast(string.format(_("Download failed (%s): %s"), diag_id, tostring(err)), 4)
             end
         end, {
             user_initiated = true,
@@ -214,10 +222,7 @@ local function promptOffloadLocal(item, opts)
                 if opts.on_refresh then opts.on_refresh() end
                 Widgets.showToast(_("Offloaded from device."), 2)
                 UIManager:nextTick(function()
-                    for _, p in ipairs(paths) do
-                        pcall(os.remove, p)
-                    end
-                    Settings.unlinkBook(item.cloud_id or item.id, local_path)
+                    require("nimbus_scanner").deleteLocalFiles(paths)
                 end)
             end
         end,
@@ -795,8 +800,8 @@ function BookCardMixin.showBookDetailModal(item, merged_prog, opts)
     local pct = (merged_prog and merged_prog.percent) or item.percent or 0
     local status = (merged_prog and merged_prog.status) or item.status or "unread"
     local pct_str = string.format("%.1f%% (%s)", pct * 100, status)
-    local series_str = item.series
-        and (item.series .. (item.series_index and (" #" .. tostring(item.series_index)) or ""))
+    local series_str = (type(item.series) == "string" and item.series ~= "")
+        and (item.series .. (tonumber(item.series_index) and (" #" .. tostring(item.series_index)) or ""))
         or _("None")
 
     local buttons = {}

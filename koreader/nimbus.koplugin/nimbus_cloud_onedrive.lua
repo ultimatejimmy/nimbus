@@ -76,6 +76,36 @@ local function ensureDirSync(token, remote_dir)
     return true
 end
 
+local function nextExpectedOffset(body)
+    local data = Http.jsonDecode(body)
+    local range = data and data.nextExpectedRanges and data.nextExpectedRanges[1]
+    return range and tonumber(tostring(range):match("^(%d+)")) or nil
+end
+
+--- Sends one fragment of an upload session; see Http.uploadInChunks for the return values.
+local function putSessionChunk(upload_url, f, offset, length, size, opts)
+    local _, code, _, _, body = Http.request({
+        url = upload_url,
+        method = "PUT",
+        headers = {
+            ["Content-Length"] = tostring(length),
+            ["Content-Range"] = string.format("bytes %d-%d/%d", offset, offset + length - 1, size),
+        },
+        source = Http.makeSliceSource(f, offset, length, size, opts.on_progress, opts.is_canceled),
+        total_timeout = 300,
+    })
+    if code == 200 or code == 201 then return true end
+    if code == 202 then return nextExpectedOffset(body) or (offset + length) end
+    if code == 416 or Http.isTransientCode(code) then
+        -- Ask the session what it still needs before sending again.
+        local _, status_code, _, _, status_body = Http.request({ url = upload_url, method = "GET" })
+        local expected = status_code == 200 and nextExpectedOffset(status_body) or nil
+        if expected then return expected end
+        return nil, "HTTP " .. tostring(code), true
+    end
+    return nil, "HTTP " .. tostring(code), false
+end
+
 function OneDrive.testConnection(creds, cb)
     withToken(creds, function(ok, token_or_err)
         if not ok then return cb(false, token_or_err) end
@@ -138,8 +168,8 @@ function OneDrive.uploadFile(remote_path, local_path, creds, cb, opts)
         local size = f:seek("end") or 0
         f:seek("set", 0)
 
-        -- For files <= 4MB use simple PUT; larger files use upload session
-        if size <= 4 * 1024 * 1024 then
+        -- Files up to 4 MB use a simple PUT, unless they must be split to keep the UI responsive.
+        if size <= 4 * 1024 * 1024 and not Http.shouldChunk(size) then
             local _, code, _, _, body = Http.request({
                 url = GRAPH_API .. "/root:/" .. Http.urlEncodePath(norm) .. ":/content",
                 method = "PUT",
@@ -172,53 +202,15 @@ function OneDrive.uploadFile(remote_path, local_path, creds, cb, opts)
             return cb(false, "OneDrive upload session failed (HTTP " .. tostring(s_code) .. ")")
         end
 
-        local chunk_size = 2 * 1024 * 1024
-        local offset = 0
-        while offset < size do
-            if opts.is_canceled and opts.is_canceled() then
-                f:close()
-                return cb(false, "canceled")
-            end
-            local remaining_total = size - offset
-            local slice_len = math.min(chunk_size, remaining_total)
-            local slice_sent = 0
-            local slice_source = function()
-                if opts.is_canceled and opts.is_canceled() then
-                    return nil, "canceled"
-                end
-                if slice_sent >= slice_len then
-                    return nil
-                end
-                local to_read = math.min(65536, slice_len - slice_sent)
-                local piece = f:read(to_read)
-                if not piece or #piece == 0 then
-                    return nil
-                end
-                slice_sent = slice_sent + #piece
-                if opts.on_progress then
-                    opts.on_progress(offset + slice_sent, size, "uploading")
-                end
-                return piece
-            end
-            local end_byte = offset + slice_len - 1
-            local _, c_code, _, _, c_body = Http.request({
-                url = s_data.uploadUrl,
-                method = "PUT",
-                headers = {
-                    ["Content-Length"] = tostring(slice_len),
-                    ["Content-Range"] = string.format("bytes %d-%d/%d", offset, end_byte, size),
-                },
-                source = slice_source,
-                total_timeout = 300,
-            })
-            if c_code ~= 200 and c_code ~= 201 and c_code ~= 202 then
-                f:close()
-                return cb(false, "OneDrive chunk upload failed (HTTP " .. tostring(c_code) .. "): " .. tostring(c_body))
-            end
-            offset = offset + slice_len
-        end
-        f:close()
-        cb(true)
+        local unregister = Http.onAbandon(function() f:close() end)
+        local ok_up, why = Http.uploadInChunks(size, function(offset, length)
+            return putSessionChunk(s_data.uploadUrl, f, offset, length, size, opts)
+        end, opts.is_canceled)
+        unregister()
+        pcall(function() f:close() end)
+        if opts.is_canceled and opts.is_canceled() then return cb(false, "canceled") end
+        if ok_up then return cb(true) end
+        cb(false, "OneDrive chunk upload failed (" .. tostring(why) .. ")")
     end)
 end
 
@@ -270,23 +262,19 @@ function OneDrive.downloadFile(remote_path, local_dest_path, creds, cb, opts)
     withToken(creds, function(ok, token_or_err)
         if not ok then return cb(false, token_or_err) end
         local norm = normalizePath(remote_path)
-        local f = io.open(local_dest_path, "wb")
-        if not f then return cb(false, "Cannot write local file: " .. tostring(local_dest_path)) end
-        local _, code = Http.request({
+        local ok_dl, result = Http.downloadToFile({
             url = GRAPH_API .. "/root:/" .. Http.urlEncodePath(norm) .. ":/content",
             method = "GET",
             headers = { ["Authorization"] = "Bearer " .. token_or_err },
-            sink = Http.makeFileProgressSink(f, opts.expected_size or 0, opts.on_progress, opts.is_canceled),
             total_timeout = 300,
+        }, local_dest_path, {
+            expected_size = opts.expected_size or 0,
+            on_progress = opts.on_progress,
+            is_canceled = opts.is_canceled,
         })
-        pcall(function() f:close() end)
-        if opts.is_canceled and opts.is_canceled() then
-            os.remove(local_dest_path)
-            return cb(false, "canceled")
-        end
-        if code == 200 then return cb(true) end
-        os.remove(local_dest_path)
-        cb(false, "OneDrive download failed (HTTP " .. tostring(code) .. ")")
+        if ok_dl then return cb(true) end
+        if result == "canceled" then return cb(false, "canceled") end
+        cb(false, "OneDrive download failed (HTTP " .. tostring(result) .. ")")
     end)
 end
 

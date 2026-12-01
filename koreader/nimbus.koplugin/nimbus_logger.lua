@@ -163,6 +163,38 @@ function Logger.startSession(version)
     end)
 end
 
+function Logger.diagnosticId(context)
+    local seed = tostring(os.time()) .. tostring(context or "") .. tostring(math.random(100000, 999999))
+    local id = seed:gsub("[^%w]", ""):sub(-12)
+    Logger.action("diagnostic=" .. id .. " context=" .. tostring(context or "unknown"))
+    return id
+end
+
+-- Only these settings may appear in a diagnostic bundle. Credentials (KOSync user/key,
+-- cloud tokens) and file paths are never logged, because users are asked to share logs.
+local DIAGNOSTIC_SETTING_KEYS = {
+    provider = true,
+    kosync_enabled = true,
+    kosync_checksum_method = true,
+    kosync_user_configured = true,
+    use_as_home_screen = true,
+    library_view_mode = true,
+    library_filter = true,
+    library_active_tab = true,
+    auto_download_new_books = true,
+}
+
+function Logger.writeDiagnosticBundle(version, platform, options, traceback)
+    local fields = {"diagnostic_bundle", "version=" .. tostring(version or "unknown"), "platform=" .. tostring(platform or "unknown")}
+    for key, value in pairs(options or {}) do
+        if DIAGNOSTIC_SETTING_KEYS[key] and (type(value) == "boolean" or type(value) == "string" or type(value) == "number") then
+            table.insert(fields, tostring(key) .. "=" .. tostring(value):gsub("[\r\n]", " "))
+        end
+    end
+    if traceback then table.insert(fields, "trace=" .. tostring(traceback):gsub("[\r\n]", " | ")) end
+    Logger.err(table.concat(fields, " "))
+end
+
 function Logger.reset(version)
     Logger.startSession(version)
 end

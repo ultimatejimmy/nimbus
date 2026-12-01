@@ -37,4 +37,18 @@ Constants.SUPPORTED_FORMATS = {
 Constants.WHISPERSYNC_FORWARD_THRESHOLD = 0.002
 Constants.AUTO_SYNC_DEBOUNCE_SEC = 5
 
+--- KOReader's JSON library decodes `null` as a function (other codecs use userdata). Both are
+-- truthy and break string handling, so decoded data is passed through this to read as nil.
+function Constants.stripJsonNulls(value)
+    local kind = type(value)
+    if kind == "table" then
+        for k, v in pairs(value) do
+            value[k] = Constants.stripJsonNulls(v)
+        end
+        return value
+    end
+    if kind == "function" or kind == "userdata" or kind == "cdata" then return nil end
+    return value
+end
+
 return Constants

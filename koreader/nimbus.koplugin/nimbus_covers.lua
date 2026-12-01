@@ -1030,15 +1030,22 @@ function Covers.createFolderMosaicWidget(sample_books, slot_w, slot_h, on_async_
         local cached = book and Covers.getCachedCoverPath(book)
         local tile_widget = cached and Covers.createCoverImageWidget(cached, tile_w, tile_h)
         if not tile_widget then
+            local box_w = math.max(8, tile_w - 2)
+            local box_h = math.max(10, tile_h - 2)
             tile_widget = FrameContainer:new{
                 bordersize = 1,
                 color = Blitbuffer.COLOR_GRAY_E,
                 padding = 0,
                 margin = 0,
                 background = Blitbuffer.COLOR_WHITE,
-                width = math.max(8, tile_w - 2),
-                height = math.max(10, tile_h - 2),
-                VerticalSpan:new{ width = 0 },
+                width = box_w,
+                height = box_h,
+                -- FrameContainer measures its child but paints width/height, so the child must
+                -- fill the box (minus the border) or the box is drawn off-center and overflows.
+                CenterContainer:new{
+                    dimen = Geom:new{ w = box_w - 2, h = box_h - 2 },
+                    VerticalSpan:new{ width = 0 },
+                },
             }
         end
         local cell = CenterContainer:new{

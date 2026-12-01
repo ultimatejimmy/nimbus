@@ -65,6 +65,10 @@ msgstr "Все"
 msgid "All Books"
 msgstr "Все книги"
 
+# en-hash: 870b270c8c48de1d657035839624a355
+msgid "All books in this folder are already downloaded."
+msgstr "Все книги в этой папке уже загружены."
+
 # en-hash: 4e97c2cfec558d03298659697bb381e8
 msgid "All device books are already synced to Nimbus Cloud."
 msgstr "Все книги с устройства уже синхронизированы с Nimbus Cloud."
@@ -293,9 +297,25 @@ msgstr "Удалить (%d)"
 msgid "Delete Cloud (%d)"
 msgstr "Удалить из облака (%d)"
 
+# en-hash: 991e322cd8225c369a963bb60b0a9688
+msgid "Delete Folder"
+msgstr "Удалить папку"
+
+# en-hash: 4f996be85ade1bbe68a8c82e1f5bc732
+msgid "Delete Folder from Cloud"
+msgstr "Удалить папку из облака"
+
+# en-hash: f58a9894ddc2e8dac49ff798687569e5
+msgid "Delete Folder from Device"
+msgstr "Удалить папку с устройства"
+
 # en-hash: 5e603e0ae14ae58e949890e0196076a1
 msgid "Delete Local Books"
 msgstr "Удалить локальные книги"
+
+# en-hash: 3fb8fd79af1e6480d893d70f7e8a4423
+msgid "Delete folder '%s' and all %d book(s) inside it from this device?"
+msgstr "Удалить папку '%s' и все находящиеся в ней книги (%d) с этого устройства?"
 
 # en-hash: 39f8bfbc450dad78e48627bbeab8db01
 msgid "Delete from Cloud"
@@ -320,6 +340,10 @@ msgstr "Удалено книг из облака: %d."
 # en-hash: 30c5f73e3ac793aa5dfd13364475509e
 msgid "Deleted %d file(s)."
 msgstr "Удалено файлов: %d."
+
+# en-hash: f12641155df9c891450cfbcd90b6c939
+msgid "Deleted folder '%s' from device."
+msgstr "Папка '%s' удалена с устройства."
 
 # en-hash: 2259651a5b4431c1119029616a03a741
 msgid "Deleted from Nimbus Cloud."
@@ -377,13 +401,17 @@ msgstr "Скачать"
 msgid "Download & Open"
 msgstr "Скачать и открыть"
 
+# en-hash: 61b0ada67b7f40bf3d40dcc88ae4f3e6
+msgid "Download All"
+msgstr "Скачать все"
+
 # en-hash: e454c2e4912f1534340282bc2a17bbf1
 msgid "Download canceled."
 msgstr "Загрузка отменена."
 
-# en-hash: 59d30102eb8d3c0c8b031e08a28acd28
-msgid "Download failed: "
-msgstr "Ошибка загрузки: "
+# en-hash: 4fbd0c6b367e1afb420e8292ebce6f27
+msgid "Download failed (%s): %s"
+msgstr "Загрузка не удалась (%s): %s"
 
 # en-hash: a6a04307fd90d0c2821b45125e6a0a25
 msgid "Downloaded"
@@ -393,17 +421,37 @@ msgstr "Загружено"
 msgid "Downloaded %d new book(s) from Nimbus Cloud."
 msgstr "Загружено новых книг из облака Nimbus: %d."
 
+# en-hash: c5f3d24892ba65c944f3592e82f3af11
+msgid "Downloaded %d of %d book(s)."
+msgstr "Загружено книг: %d из %d."
+
 # en-hash: d0823558291ef268fed478a0369da5e8
 msgid "Downloaded '%s'."
 msgstr "Загружено: '%s'."
+
+# en-hash: 5a060a02009302c79e0e5b8ea6a68852
+msgid "Downloading %d book(s) in background…"
+msgstr "Загрузка книг (%d) в фоновом режиме…"
+
+# en-hash: 930ba4a48d34f281b89902b52db625f0
+msgid "Downloading %d of %d..."
+msgstr "Загрузка %d из %d..."
 
 # en-hash: c0105b4a79272685ba1eb94618ffdbe4
 msgid "Downloading '%s' in background..."
 msgstr "Загрузка '%s' в фоновом режиме..."
 
+# en-hash: 85e28234094c0ec1f7ab04d606064705
+msgid "Downloading 0 of %d..."
+msgstr "Загрузка 0 из %d..."
+
 # en-hash: 6f4ae97857f62d9269358fd71663be7c
 msgid "Downloading Book"
 msgstr "Загрузка книги"
+
+# en-hash: b73adece1ae2300dc601e5e6684647c4
+msgid "Downloading Folder"
+msgstr "Загрузка папки"
 
 # en-hash: f92aa92725095d5531f54b4589d99264
 msgid "Dropbox"
@@ -417,6 +465,10 @@ msgstr "Изменить настройки сервера"
 msgid "Enable CrossPoint/KOSync Bridge"
 msgstr "Включить мост CrossPoint/KOSync"
 
+# en-hash: 34274d001065dfbeb29e41dbc31c669b
+msgid "Enter new folder name:"
+msgstr "Введите новое имя папки:"
+
 # en-hash: 167a6fa049b82879c03bcd16f4f253b9
 msgid "Enter search term..."
 msgstr "Введите поисковый запрос..."
@@ -429,9 +481,17 @@ msgstr "Не удалось создать папку."
 msgid "Failed to delete from cloud: "
 msgstr "Не удалось удалить из облака: "
 
+# en-hash: b27f9bca118cf4b66aafd4dfb796d596
+msgid "Failed to save catalog"
+msgstr "Не удалось сохранить каталог"
+
 # en-hash: ad8802154faed7004677d5b3e630cbef
 msgid "Failed to start %s authorization:\n%s"
 msgstr "Не удалось запустить авторизацию %s:\n%s"
+
+# en-hash: 53bbf77ccc6a8b434093a666232ce064
+msgid "Failed to update cloud catalog: "
+msgstr "Не удалось обновить облачный каталог: "
 
 # en-hash: b8c128190e09e6c57a1df2180e8c73fb
 msgid "File Browser"
@@ -460,6 +520,18 @@ msgstr "Завершение каталога…"
 # en-hash: 8f3d10eb21bd36347c258679eba9e92b
 msgid "Finished"
 msgstr "Готово"
+
+# en-hash: b0f2b97dc5d2b76b26e040408bb1d8af
+msgid "Folder"
+msgstr "Папка"
+
+# en-hash: 54d0ab8d1304011212ce8efb3aca5738
+msgid "Folder is empty."
+msgstr "Папка пуста."
+
+# en-hash: 0324c815105961177b83342e9e6233ee
+msgid "Folder name contains invalid characters."
+msgstr "Имя папки содержит недопустимые символы."
 
 # en-hash: 8413c0cea3d5b2e00cb59bc7a6aa0c19
 msgid "Folder name:"
@@ -593,6 +665,14 @@ msgstr "Настройки Nimbus"
 msgid "Nimbus Settings..."
 msgstr "Настройки Nimbus..."
 
+# en-hash: 61f90302182f387baf93ff5cd8bce438
+msgid "Nimbus could not open the library (diagnostic %s)."
+msgstr "Nimbus не смог открыть библиотеку (диагностика %s)."
+
+# en-hash: 270f176458ec77664f564023a6440598
+msgid "Nimbus home screen could not load (diagnostic %s)."
+msgstr "Не удалось загрузить главный экран Nimbus (диагностика %s)."
+
 # en-hash: f633c08c568147665d4f34af7d330db7
 msgid "Nimbus: Open Cloud Library"
 msgstr "Nimbus: Открыть облачную библиотеку"
@@ -613,6 +693,10 @@ msgstr "В этой папке не найдено книг.\n\nУстанови
 msgid "No books in Cloud yet.\n\nSwitch to On Device or tap ⋯ → Upload Books to add books."
 msgstr "В облаке пока нет книг.\n\nПереключитесь на «На устройстве» или нажмите ⋯ → «Загрузить книги», чтобы добавить их."
 
+# en-hash: ae6dd906215622053056b3ede1c85dcd
+msgid "No books in this folder to select."
+msgstr "В этой папке нет книг для выбора."
+
 # en-hash: 2000948676d3acb2b4d43f97d2a4955a
 msgid "No books match your search or filter.\n\nTap ✕ in the search bar or change the filter above."
 msgstr "Нет книг, соответствующих вашему поиску или фильтру.\n\nНажмите ✕ в строке поиска или измените фильтр выше."
@@ -621,9 +705,17 @@ msgstr "Нет книг, соответствующих вашему поиск�
 msgid "No books selected."
 msgstr "Книги не выбраны."
 
+# en-hash: 2d8e786c1243d0f132c39b2960f215a6
+msgid "No cloud books to rename."
+msgstr "Нет облачных книг для переименования."
+
 # en-hash: 72b4ff9b0918412a6c30f00a80d02fc8
 msgid "No cloud provider configured."
 msgstr "Облачный провайдер не настроен."
+
+# en-hash: 1618e2204d5324766a6565aabcfb43ac
+msgid "No local books in this folder are linked to cloud."
+msgstr "Локальные книги в этой папке не связаны с облаком."
 
 # en-hash: b1b5db31436fc2fc2caba1c898fbdfbb
 msgid "No saved account found for this provider in backup.koplugin."
@@ -669,6 +761,14 @@ msgstr "Выгрузить"
 msgid "Offload (%d)"
 msgstr "Выгрузить (%d)"
 
+# en-hash: b5c2e8912b51b7363c847d08b75dc31c
+msgid "Offload All"
+msgstr "Выгрузить все"
+
+# en-hash: 370629190dd8ca116a9b57a1131bfd92
+msgid "Offload Folder"
+msgstr "Выгрузить папку"
+
 # en-hash: 0a5f441ddba90508f3532c78bd23e849
 msgid "Offload Local"
 msgstr "Выгрузить локально"
@@ -709,6 +809,10 @@ msgstr "Открыть книгу"
 msgid "Open File Browser"
 msgstr "Открыть файловый менеджер"
 
+# en-hash: 49f9895dcd7b66149ea6e813d4d49fd8
+msgid "Open Folder"
+msgstr "Открыть папку"
+
 # en-hash: d11334638cf7c636a72da22cae9d6373
 msgid "Operation in Progress"
 msgstr "Операция выполняется"
@@ -728,6 +832,10 @@ msgstr "Пароль"
 # en-hash: 5ba75bed6252ebe2fc1cd59ee5cf6558
 msgid "Password or App Token"
 msgstr "Пароль или токен приложения"
+
+# en-hash: edaa19da8074b64c72c804cb5e00b59a
+msgid "Permanently delete %d book(s) in '%s' from Nimbus Cloud? Local copies will stay on device."
+msgstr "Безвозвратно удалить книги (%d) из папки '%s' в Nimbus Cloud? Локальные копии останутся на устройстве."
 
 # en-hash: 8e99511c4316abee6e77b51814a3ec6f
 msgid "Permanently delete %d selected file(s) from this device?"
@@ -777,6 +885,30 @@ msgstr "Удаленная папка"
 msgid "Remote Nimbus Folder"
 msgstr "Удаленная папка Nimbus"
 
+# en-hash: 737891046a39e9d0a26cd9903a100207
+msgid "Remove local files for %d book(s) in '%s'? They remain safe in Nimbus Cloud."
+msgstr "Удалить локальные файлы для книг (%d) в папке '%s'? Они останутся в безопасности в Nimbus Cloud."
+
+# en-hash: 904a8304056d77e4547744781b7ceb50
+msgid "Rename"
+msgstr "Переименовать"
+
+# en-hash: a3d3b0f787c52a984af61085c577bff2
+msgid "Rename Folder"
+msgstr "Переименовать папку"
+
+# en-hash: 0fff7fa305ec5e230d66e27474f583b7
+msgid "Rename failed: "
+msgstr "Не удалось переименовать: "
+
+# en-hash: d4c5d3ad3d79596ee3db4f6fb4943c1e
+msgid "Renamed to '%s' in Cloud."
+msgstr "Переименовано в '%s' в облаке."
+
+# en-hash: 7eb83eac0b00a6d27a370a8750eedf11
+msgid "Renamed to '%s'."
+msgstr "Переименовано в '%s'."
+
 # en-hash: 6327b4e59f58137083214a1fec358855
 msgid "Retry"
 msgstr "Повторить"
@@ -813,6 +945,10 @@ msgstr "Выбрать все"
 msgid "Select Book Folder"
 msgstr "Выберите папку с книгами"
 
+# en-hash: c53dd971ab41f9c1eca464557e06e80e
+msgid "Select Books in Folder"
+msgstr "Выбрать книги в папке"
+
 # en-hash: 509727ceedc42df08fd636c4f099854b
 msgid "Select Books to Upload"
 msgstr "Выбрать книги для загрузки"
@@ -841,9 +977,21 @@ msgstr "URL сервера"
 msgid "Set"
 msgstr "Задать"
 
+# en-hash: 3c8876d81663b03eb2e09cafcbaa0c6d
+msgid "Set '%s' as primary books folder."
+msgstr "Установить '%s' в качестве основной папки книг."
+
+# en-hash: de0767f7558f5664497dac283028627b
+msgid "Set as HOME folder"
+msgstr "Сделать домашней папкой"
+
 # en-hash: 3d3884120ae09d9e512f6e1b41a5bb46
 msgid "Show Nimbus library instead of KOReader's file list"
 msgstr "Показывать библиотеку Nimbus вместо списка файлов KOReader"
+
+# en-hash: d95acce2b337705a56b9da51948f2883
+msgid "Show in Files"
+msgstr "Показать в Файлах"
 
 # en-hash: 52e1b8c7bccf297b773cfb345260eb6c
 msgid "Sink / KOSync Server URL"
@@ -908,10 +1056,6 @@ msgstr "Синхронизировано"
 # en-hash: e1dad21de8d28a6d476fc286396fa76f
 msgid "Syncing Library"
 msgstr "Синхронизация библиотеки"
-
-# en-hash: 3f8e4250bf0187f25d7357acba0f2ccd
-msgid "Syncing device progress..."
-msgstr "Синхронизация прогресса устройства..."
 
 # en-hash: f16e9ffd7569979dc01dc2e4a6b1f0de
 msgid "Syncing library in background..."
@@ -996,6 +1140,10 @@ msgstr "Загрузить текущую книгу"
 # en-hash: 12d33fa04378c460f07d61b804412dcf
 msgid "Upload canceled (%d uploaded)."
 msgstr "Загрузка отменена (загружено: %d)."
+
+# en-hash: d7784e332b567ad38cfd97aa95cdf860
+msgid "Upload failed (%s): %s"
+msgstr "Выгрузка не удалась (%s): %s"
 
 # en-hash: 280a19c3441346944253ff6b8de5d1ce
 msgid "Upload failed: "
@@ -1108,4 +1256,10 @@ msgstr "· Загрузка (%d/%d)..."
 # en-hash: 57adda7dedc1a318f3bb06fd005867dc
 msgid "‹ Prev"
 msgstr "‹ Назад"
+
+msgid "Could not remove %d file(s)."
+msgstr "Не удалось удалить файлов: %d."
+
+msgid "Folder '%s' was kept because it still contains other files."
+msgstr "Папка '%s' сохранена, так как в ней остались другие файлы."
 

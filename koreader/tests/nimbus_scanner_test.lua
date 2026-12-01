@@ -351,4 +351,45 @@ describe("nimbus_scanner", function()
         assert.are.equal("Updated Series", cached[1].series)
         assert.are.equal(2, cached[1].series_index)
     end)
+
+    it("registerDownloadedBook and unregisterLocalBook incrementally update cache and links", function()
+        Scanner.invalidateCache()
+        local series_book = tmp_root .. "/The Expanse/Leviathan Wakes.epub"
+        mkdir_p(tmp_root .. "/The Expanse")
+        write_bytes(series_book, "leviathan-wakes-content")
+
+        local cat_entry = {
+            id = "cid_leviathan",
+            title = "Leviathan Wakes",
+            authors = { "James S.A. Corey" },
+            series = "The Expanse",
+            series_index = 1,
+            relative_dir = "The Expanse",
+            has_cover = true,
+            cover_etag = "v2_lw_123",
+            hashes = { partial_md5 = "md5_lw_test" },
+        }
+
+        local item = Scanner.registerDownloadedBook(series_book, cat_entry)
+        assert.is_not_nil(item)
+        assert.are.equal("cid_leviathan", item.cloud_id)
+        assert.are.equal("Leviathan Wakes", item.title)
+        assert.are.equal(series_book, item.local_path)
+        assert.are.equal("The Expanse", item.series)
+        assert.is_true(item.is_in_cloud)
+
+        local links = Settings.loadBookLinks()
+        assert.are.equal("cid_leviathan", links.by_path[series_book])
+
+        local cached = Scanner.getCachedLocalBooks()
+        assert.are.equal(1, #cached)
+        assert.are.equal("cid_leviathan", cached[1].cloud_id)
+
+        -- Unregister removes from cache and links
+        Scanner.unregisterLocalBook(series_book, "cid_leviathan")
+        local cached_after = Scanner.getCachedLocalBooks()
+        assert.are.equal(0, #cached_after)
+        local links_after = Settings.loadBookLinks()
+        assert.is_nil(links_after.by_path[series_book])
+    end)
 end)

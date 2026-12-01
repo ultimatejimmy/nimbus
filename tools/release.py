@@ -10,6 +10,7 @@ Usage:
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -21,6 +22,25 @@ VALID_TARGETS = ("koreader", "calibre", "all")
 def run_cmd(cmd, cwd=None):
     print(f"Running: {' '.join(cmd)}")
     subprocess.run(cmd, check=True, cwd=cwd)
+
+
+def run_release_tests(repo_root: Path, target: str):
+    """Stops the release unless the test suites for the released plugin(s) pass."""
+    commands = []
+    if target in ("koreader", "all"):
+        tests = repo_root / "koreader" / "tests"
+        if os.name == "nt":
+            commands.append(["cmd", "/c", str(tests / "run_tests.bat")])
+        else:
+            commands.append(["bash", str(tests / "run_tests.sh")])
+    if target in ("calibre", "all"):
+        commands.append([sys.executable, "-m", "unittest", "discover", "-s", str(repo_root / "calibre" / "tests")])
+    for cmd in commands:
+        try:
+            run_cmd(cmd, cwd=repo_root)
+        except (subprocess.CalledProcessError, OSError) as e:
+            print(f"Error: tests failed, release aborted: {e}")
+            sys.exit(1)
 
 
 def parse_version_tuple(ver_str: str):
@@ -120,6 +140,8 @@ def main():
     repo_root = Path(__file__).resolve().parents[1]
     changed_files = []
     tags_to_push = []
+
+    run_release_tests(repo_root, target)
 
     if target in ("koreader", "all"):
         print(f"Updating KOReader plugin version to {raw_version}...")

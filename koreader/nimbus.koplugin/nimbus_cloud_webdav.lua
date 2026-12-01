@@ -188,23 +188,19 @@ end
 
 function WebDAV.downloadFile(remote_path, local_dest_path, creds, cb, opts)
     opts = opts or {}
-    local f = io.open(local_dest_path, "wb")
-    if not f then return cb(false, "Cannot write local file: " .. tostring(local_dest_path)) end
-    local _, code = Http.request({
+    local ok_dl, result = Http.downloadToFile({
         url = buildUrl(creds, remote_path),
         method = "GET",
         headers = makeHeaders(creds),
-        sink = Http.makeFileProgressSink(f, opts.expected_size or 0, opts.on_progress, opts.is_canceled),
         total_timeout = 300,
+    }, local_dest_path, {
+        expected_size = opts.expected_size or 0,
+        on_progress = opts.on_progress,
+        is_canceled = opts.is_canceled,
     })
-    pcall(function() f:close() end)
-    if opts.is_canceled and opts.is_canceled() then
-        os.remove(local_dest_path)
-        return cb(false, "canceled")
-    end
-    if code == 200 then return cb(true) end
-    os.remove(local_dest_path)
-    cb(false, "WebDAV file GET failed (HTTP " .. tostring(code) .. ")")
+    if ok_dl then return cb(true) end
+    if result == "canceled" then return cb(false, "canceled") end
+    cb(false, "WebDAV file GET failed (HTTP " .. tostring(result) .. ")")
 end
 
 function WebDAV.listDir(remote_dir, creds, cb)
