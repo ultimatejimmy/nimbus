@@ -4,6 +4,10 @@
 
 Nimbus uses your own cloud storage (**Google Drive**, **OneDrive**, **Dropbox**, or **WebDAV**) as the single source of truth — no VPS, no self-hosted database, and no third-party file servers.
 
+## Library Organization
+
+Browse your library in folders, select several items at once and move them, from both the Web App and KOReader. See the [Web App](https://github.com/ultimatejimmy/nimbus/wiki/Web-App) and [KOReader Plugin](https://github.com/ultimatejimmy/nimbus/wiki/KOReader-Plugin) guides.
+
 ## Screenshots
 
 ### Web App (PWA)
@@ -23,6 +27,10 @@ Nimbus uses your own cloud storage (**Google Drive**, **OneDrive**, **Dropbox**,
 | Cloud Library & Home Screen | Book Details & Actions | Nimbus Settings |
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/koreader-library-grid.png" alt="KOReader Cloud Library" width="260" /> | <img src="docs/screenshots/koreader-book-card.png" alt="KOReader Book Details" width="260" /> | <img src="docs/screenshots/koreader-settings.png" alt="KOReader Settings" width="260" /> |
+
+| Folder Menu | Selection | Cut, Copy & Paste |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/koreader-folder-menu.png" alt="KOReader Folder Menu" width="260" /> | <img src="docs/screenshots/koreader-selection.png" alt="KOReader Selection Mode" width="260" /> | <img src="docs/screenshots/koreader-paste.png" alt="KOReader Paste Bar" width="260" /> |
 
 ### Calibre Companion Plugin (`NimbusCalibre`)
 
