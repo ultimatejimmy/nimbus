@@ -1260,9 +1260,6 @@ msgstr "‹ Ant"
 msgid "Could not remove %d file(s)."
 msgstr "No se pudieron eliminar %d archivo(s)."
 
-msgid "Folder '%s' was kept because it still contains other files."
-msgstr "La carpeta '%s' se conservó porque aún contiene otros archivos."
-
 msgid "%d book(s)"
 msgstr "%d libro(s)"
 
@@ -1364,4 +1361,10 @@ msgstr "Subir libros nuevos"
 
 msgid "“%s” is already here"
 msgstr "«%s» ya está aquí"
+
+msgid "Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."
+msgstr "También contiene: %d elemento(s) más, como datos de lectura, archivos ocultos o archivos que Nimbus no muestra. También se eliminarán."
+
+msgid "Could not delete folder '%s'."
+msgstr "No se pudo eliminar la carpeta '%s'."
 

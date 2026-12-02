@@ -1260,9 +1260,6 @@ msgstr "‹ Seb."
 msgid "Could not remove %d file(s)."
 msgstr "Tidak dapat menghapus %d berkas."
 
-msgid "Folder '%s' was kept because it still contains other files."
-msgstr "Folder '%s' dipertahankan karena masih berisi berkas lain."
-
 msgid "%d book(s)"
 msgstr "%d buku"
 
@@ -1364,4 +1361,10 @@ msgstr "Unggah buku baru"
 
 msgid "“%s” is already here"
 msgstr "“%s” sudah ada di sini"
+
+msgid "Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."
+msgstr "Juga berisi: %d item lain, seperti data bacaan, file tersembunyi, atau file yang tidak ditampilkan Nimbus. Semuanya akan ikut dihapus."
+
+msgid "Could not delete folder '%s'."
+msgstr "Tidak dapat menghapus folder '%s'."
 

@@ -1260,9 +1260,6 @@ msgstr "‹ Vorige"
 msgid "Could not remove %d file(s)."
 msgstr "%d bestand(en) konden niet worden verwijderd."
 
-msgid "Folder '%s' was kept because it still contains other files."
-msgstr "Map '%s' is behouden omdat deze nog andere bestanden bevat."
-
 msgid "%d book(s)"
 msgstr "%d boek(en)"
 
@@ -1364,4 +1361,10 @@ msgstr "Nieuwe boeken uploaden"
 
 msgid "“%s” is already here"
 msgstr "‘%s’ staat hier al"
+
+msgid "Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."
+msgstr "Bevat ook: %d ander(e) item(s), zoals leesgegevens, verborgen bestanden of bestanden die Nimbus niet toont. Deze worden ook verwijderd."
+
+msgid "Could not delete folder '%s'."
+msgstr "Map '%s' kon niet worden verwijderd."
 

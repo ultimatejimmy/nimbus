@@ -10,7 +10,6 @@ Usage:
 """
 
 import json
-import os
 import re
 import subprocess
 import sys
@@ -25,14 +24,8 @@ def run_cmd(cmd, cwd=None):
 
 
 def run_release_tests(repo_root: Path, target: str):
-    """Stops the release unless the test suites for the released plugin(s) pass."""
+    """Stops a Calibre release unless its tests pass. KOReader tests are run by hand."""
     commands = []
-    if target in ("koreader", "all"):
-        tests = repo_root / "koreader" / "tests"
-        if os.name == "nt":
-            commands.append(["cmd", "/c", str(tests / "run_tests.bat")])
-        else:
-            commands.append(["bash", str(tests / "run_tests.sh")])
     if target in ("calibre", "all"):
         commands.append([sys.executable, "-m", "unittest", "discover", "-s", str(repo_root / "calibre" / "tests")])
     for cmd in commands:

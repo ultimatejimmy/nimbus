@@ -25,6 +25,7 @@ R.RightContainer = require("ui/widget/container/rightcontainer")
 R.TextBoxWidget = require("ui/widget/textboxwidget")
 R.TextWidget = require("ui/widget/textwidget")
 R.UIManager = require("ui/uimanager")
+R.time = require("ui/time")
 R.VerticalGroup = require("ui/widget/verticalgroup")
 R.VerticalSpan = require("ui/widget/verticalspan")
 local ok_util, util = pcall(require, "util")
@@ -764,8 +765,39 @@ function UILibrary.buildView(on_open_book, opts)
         shelf_cache.data_dirty = false
     end
 
+    -- After a render: record how long a page turn took, then get its neighbours ready.
+    function shelf_cache.afterRender(info)
+        local turned = shelf_cache.last_view == info.view and shelf_cache.last_page ~= info.page
+        shelf_cache.last_view, shelf_cache.last_page = info.view, info.page
+        if turned then
+            local stats = R.Covers.stats or {}
+            R.Logger.info(string.format(
+                "page_turn page=%d/%d build_ms=%d covers_decoded=%d covers_from_thumbnails=%d covers_in_memory=%d",
+                info.page, #info.pages, math.floor(R.time.to_ms(R.time.now() - info.started)),
+                stats.decoded or 0, stats.loaded or 0, stats.reused or 0))
+        end
+        local ahead = {}
+        for _, index in ipairs({ info.page + 1, info.page - 1 }) do
+            for _, item in ipairs(info.pages[index] or {}) do table.insert(ahead, item) end
+        end
+        if #ahead > 0 and R.Covers.decodeAhead then
+            R.Covers.decodeAhead(ahead, info.book_w, info.book_h, info.folder_w, info.folder_h)
+        end
+        if #info.pages > 0 and R.Covers.prepareThumbnails then
+            -- Later pages first: they are the likeliest to be turned to.
+            local rest = {}
+            for offset = 0, #info.pages - 1 do
+                for _, item in ipairs(info.pages[(info.page - 1 + offset) % #info.pages + 1]) do
+                    table.insert(rest, item)
+                end
+            end
+            R.Covers.prepareThumbnails(rest, info.book_w, info.book_h, info.folder_w, info.folder_h)
+        end
+    end
+
     renderShelf = function()
         if not isAlive() then return end
+        local started = R.time.now()
         render_gen = render_gen + 1
         local my_gen = render_gen
         R.Covers.clearFetchQueue()
@@ -2059,6 +2091,17 @@ function UILibrary.buildView(on_open_book, opts)
             end
         end
         dirtyHost()
+        local grid_view = view_mode == "cover"
+        shelf_cache.afterRender{
+            started = started,
+            page = current_page,
+            pages = pages,
+            view = active_tab .. ":" .. tostring(shelf_cache.pages_key) .. ":" .. tostring(folder_info and folder_info.current_label),
+            book_w = grid_view and cover_slot_w or sc(54),
+            book_h = grid_view and cover_slot_h or sc(76),
+            folder_w = grid_view and cover_slot_w or nil,
+            folder_h = grid_view and cover_slot_h or nil,
+        }
     end
 
     host_container.key_events = host_container.key_events or {}

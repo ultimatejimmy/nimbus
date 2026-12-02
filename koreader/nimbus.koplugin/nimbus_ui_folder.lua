@@ -222,35 +222,66 @@ local function trimmedRel(path)
     return (tostring(path or ""):gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", ""))
 end
 
+-- KOReader's own cleanup after deleting a folder. Paths end in "/" so that a folder
+-- named like a sibling's prefix ("Foo" and "Foobar") leaves the sibling alone.
+local function forgetFolder(dir)
+    local prefix = dir .. "/"
+    local ok_rh, ReadHistory = pcall(require, "readhistory")
+    if ok_rh and ReadHistory and ReadHistory.folderDeleted then
+        pcall(ReadHistory.folderDeleted, ReadHistory, prefix)
+    end
+    local ok_rc, ReadCollection = pcall(require, "readcollection")
+    if ok_rc and ReadCollection and ReadCollection.removeItemsByPath then
+        pcall(ReadCollection.removeItemsByPath, ReadCollection, prefix)
+    end
+    local ok_fm, FileManager = pcall(require, "apps/filemanager/filemanager")
+    local shortcuts = ok_fm and FileManager and FileManager.instance and FileManager.instance.folder_shortcuts
+    for path in pairs(shortcuts and shortcuts.folder_shortcuts or {}) do
+        if path == dir or path:sub(1, #prefix) == prefix then shortcuts.folder_shortcuts[path] = nil end
+    end
+end
+
 --- Confirms, then deletes folders (and any separately chosen books) from the device.
--- Folders that still hold other files afterwards are kept and reported.
+-- A folder goes with everything in it; the card says when that is more than its books.
 function FolderMenu.confirmDelete(folders, books, ctx, before)
-    local paths, seen = {}, {}
-    local function add(path)
+    local folder_books, loose, seen = {}, {}, {}
+    local function add(list, path)
         if path and not seen[path] then
             seen[path] = true
-            table.insert(paths, path)
+            table.insert(list, path)
         end
     end
+    local extras = 0
     for _, folder in ipairs(folders) do
+        local inside = {}
         for _, b in ipairs(ctx.booksInFolder(folder)) do
-            for _, p in ipairs(Scanner.localPathsOf(b, folder.path or "")) do add(p) end
+            for _, p in ipairs(Scanner.localPathsOf(b, folder.path or "")) do
+                add(folder_books, p)
+                table.insert(inside, p)
+            end
         end
+        extras = extras + Scanner.countFolderExtras(folder.path, inside)
     end
     local chosen_alone = 0
     for _, b in ipairs(books or {}) do
         -- Books reached through a folder are already covered above.
         if not b.offload_scope then
             chosen_alone = chosen_alone + 1
-            add(b.local_path)
+            add(loose, b.local_path)
         end
     end
+    local total = #folder_books + #loose
     local first = tostring(folders[1] and (folders[1].title or folders[1].name) or "")
     local text
     if #folders == 1 and chosen_alone == 0 then
-        text = string.format(_("Delete folder '%s' and all %d book(s) inside it from this device?"), first, #paths)
+        text = string.format(_("Delete folder '%s' and all %d book(s) inside it from this device?"), first, total)
     else
-        text = string.format(_("Delete %d folder(s) and %d book(s) from this device?"), #folders, #paths)
+        text = string.format(_("Delete %d folder(s) and %d book(s) from this device?"), #folders, total)
+    end
+    if extras > 0 then
+        text = text .. "\n\n" .. string.format(
+            _("Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."),
+            extras)
     end
     Widgets.showConfirmDialog{
         title = _("Delete Folder from Device"),
@@ -259,24 +290,26 @@ function FolderMenu.confirmDelete(folders, books, ctx, before)
         cancel_text = _("Cancel"),
         ok_callback = function()
             if before then before() end
-            local _removed, failed = Scanner.deleteLocalFiles(paths)
-            local kept = {}
+            local _removed, failed = Scanner.deleteLocalFiles(loose)
+            local stuck = {}
             for _, folder in ipairs(folders) do
-                if not Scanner.removeEmptyDirs(folder.path) then
-                    table.insert(kept, tostring(folder.title or folder.name))
+                local dir = Clipboard.normalize(folder.path)
+                if Scanner.deleteFolderTree(dir) then
+                    forgetFolder(dir)
+                else
+                    table.insert(stuck, tostring(folder.title or folder.name))
                 end
             end
             ctx.refreshLocalBooks(false)
             if ctx.isAlive() then ctx.renderShelf() end
-            if #failed > 0 then
+            if #stuck > 0 then
+                Widgets.showToast(string.format(_("Could not delete folder '%s'."), table.concat(stuck, ", ")), 4)
+            elseif #failed > 0 then
                 Widgets.showToast(string.format(_("Could not remove %d file(s)."), #failed), 4)
-            elseif #kept > 0 then
-                Widgets.showToast(string.format(_("Folder '%s' was kept because it still contains other files."),
-                    table.concat(kept, ", ")), 4)
-            elseif #folders == 1 then
+            elseif #folders == 1 and chosen_alone == 0 then
                 Widgets.showToast(string.format(_("Deleted folder '%s' from device."), first), 2.5)
             else
-                Widgets.showToast(string.format(_("Deleted %d file(s)."), #paths), 2.5)
+                Widgets.showToast(string.format(_("Deleted %d file(s)."), total), 2.5)
             end
         end,
     }

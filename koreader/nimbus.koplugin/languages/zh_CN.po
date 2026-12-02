@@ -1260,9 +1260,6 @@ msgstr "‹ 上一页"
 msgid "Could not remove %d file(s)."
 msgstr "无法删除 %d 个文件。"
 
-msgid "Folder '%s' was kept because it still contains other files."
-msgstr "文件夹“%s”中仍有其他文件，已保留。"
-
 msgid "%d book(s)"
 msgstr "%d 本书"
 
@@ -1364,4 +1361,10 @@ msgstr "上传新书"
 
 msgid "“%s” is already here"
 msgstr "“%s”已在此处"
+
+msgid "Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."
+msgstr "此外还有 %d 个其他项目，例如阅读数据、隐藏文件或 Nimbus 未列出的文件。它们也会被删除。"
+
+msgid "Could not delete folder '%s'."
+msgstr "无法删除文件夹“%s”。"
 

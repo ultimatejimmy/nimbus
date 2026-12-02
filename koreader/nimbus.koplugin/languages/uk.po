@@ -1260,9 +1260,6 @@ msgstr "‹ Назад"
 msgid "Could not remove %d file(s)."
 msgstr "Не вдалося видалити файлів: %d."
 
-msgid "Folder '%s' was kept because it still contains other files."
-msgstr "Теку '%s' збережено, оскільки в ній залишилися інші файли."
-
 msgid "%d book(s)"
 msgstr "Книг: %d"
 
@@ -1364,4 +1361,10 @@ msgstr "Завантажити нові книги"
 
 msgid "“%s” is already here"
 msgstr "«%s» вже тут"
+
+msgid "Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."
+msgstr "Також усередині: інших елементів — %d, наприклад дані читання, приховані файли чи файли, які Nimbus не показує. Їх також буде видалено."
+
+msgid "Could not delete folder '%s'."
+msgstr "Не вдалося видалити теку «%s»."
 

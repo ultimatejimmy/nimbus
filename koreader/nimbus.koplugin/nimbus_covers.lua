@@ -11,6 +11,7 @@ if not ok_lfs or not lfs then
 end
 
 local Settings = require("nimbus_settings")
+local Thumbs = require("nimbus_thumbs")
 local Cloud = require("nimbus_cloud")
 local Conductor = require("nimbus_conductor")
 local Hash = require("nimbus_hash")
@@ -145,8 +146,15 @@ function Covers.isCoverCacheStale(entry, path)
     return isCalibreCoverEtag(entry.cover_etag)
 end
 
+-- Cover files already found on disk and current, by path -> the etag they were checked
+-- against. Saves two file opens per tile on every page turn. Misses are not remembered,
+-- because a background download can create the file at any time.
+local _known_covers = {}
+
 function Covers.getCachedCoverPath(entry)
     local path = Covers.getCoverFilePath(entry)
+    local etag = entry and entry.cover_etag or ""
+    if path and _known_covers[path] == etag then return path end
     if path and fileExists(path) then
         if Covers.isCoverCacheStale(entry, path) then
             pcall(os.remove, path)
@@ -156,6 +164,7 @@ function Covers.getCachedCoverPath(entry)
             end
             return nil
         end
+        _known_covers[path] = etag
         return path
     end
     return nil
@@ -785,10 +794,15 @@ end
 local _scaled_bb_cache = {}
 local _scaled_bb_order = {}
 local _render_gen = 0
-local MAX_BB_CACHE = 48
+-- Room for the page on screen and the ones decoded ahead on either side.
+local MAX_BB_CACHE = 64
+
+-- Covers decoded, read from thumbnails or taken from memory since the last render began.
+Covers.stats = { decoded = 0, loaded = 0, reused = 0 }
 
 function Covers.beginRenderPass()
     _render_gen = _render_gen + 1
+    Covers.stats.decoded, Covers.stats.loaded, Covers.stats.reused = 0, 0, 0
     return _render_gen
 end
 
@@ -811,6 +825,7 @@ end
 
 function Covers.invalidateMemoryCacheForPath(file_path)
     if not file_path or file_path == "" then return end
+    _known_covers[file_path] = nil
     local prefix = file_path .. ":"
     for idx = #_scaled_bb_order, 1, -1 do
         local k = _scaled_bb_order[idx]
@@ -827,6 +842,7 @@ function Covers.invalidateMemoryCacheForPath(file_path)
 end
 
 function Covers.clearMemoryCache()
+    _known_covers = {}
     for k, entry in pairs(_scaled_bb_cache) do
         local bb = type(entry) == "table" and entry.bb or entry
         if bb and bb.free then
@@ -895,7 +911,17 @@ function Covers.enqueueDecodeCover(file_path, target_w, target_h, cb)
         if cb then cb(w) end
         return
     end
-    table.insert(_decode_queue, {
+    -- Entries without a callback are decoded ahead of time; anything on screen goes first.
+    local at = #_decode_queue + 1
+    if cb then
+        for i, queued in ipairs(_decode_queue) do
+            if not queued.cb then
+                at = i
+                break
+            end
+        end
+    end
+    table.insert(_decode_queue, at, {
         file_path = file_path,
         target_w = target_w,
         target_h = target_h,
@@ -924,28 +950,18 @@ local function putCachedScaledBB(key, bb)
     table.insert(_scaled_bb_order, key)
 end
 
-function Covers.createCoverImageWidget(file_path, target_w, target_h)
-    local ok_iw, ImageWidget = pcall(require, "ui/widget/imagewidget")
+-- Decodes the cover file, scales it to fit and keeps the result as a thumbnail.
+local function decodeCover(file_path, target_w, target_h)
     local ok_ri, RenderImage = pcall(require, "ui/renderimage")
-    if not ok_iw or not ok_ri or not file_path or not target_w or not target_h then
-        return nil
-    end
-
-    local cache_key = file_path .. ":" .. tostring(target_w) .. "x" .. tostring(target_h)
-    local cached_bb = getCachedScaledBB(cache_key)
-    if cached_bb then
-        return ImageWidget:new{
-            image = cached_bb,
-            image_disposable = false,
-            width = cached_bb:getWidth(),
-            height = cached_bb:getHeight(),
-        }
-    end
-
+    if not ok_ri then return nil end
     local ok, orig_bb = pcall(function()
         return RenderImage:renderImageFile(file_path, false)
     end)
-    if not ok or not orig_bb then return nil end
+    if not ok or not orig_bb then
+        _known_covers[file_path] = nil -- gone or unreadable: look again next time
+        return nil
+    end
+    Covers.stats.decoded = Covers.stats.decoded + 1
 
     local orig_w = orig_bb:getWidth()
     local orig_h = orig_bb:getHeight()
@@ -968,12 +984,36 @@ function Covers.createCoverImageWidget(file_path, target_w, target_h)
     end
     if not ok_scale or not scaled_bb then return nil end
 
-    putCachedScaledBB(cache_key, scaled_bb)
+    scaled_bb = Thumbs.forScreen(scaled_bb)
+    Thumbs.save(file_path, target_w, target_h, scaled_bb)
+    return scaled_bb
+end
+
+function Covers.createCoverImageWidget(file_path, target_w, target_h)
+    local ok_iw, ImageWidget = pcall(require, "ui/widget/imagewidget")
+    if not ok_iw or not file_path or not target_w or not target_h then
+        return nil
+    end
+
+    local cache_key = file_path .. ":" .. tostring(target_w) .. "x" .. tostring(target_h)
+    local bb = getCachedScaledBB(cache_key)
+    if bb then
+        Covers.stats.reused = Covers.stats.reused + 1
+    else
+        bb = Thumbs.load(file_path, target_w, target_h)
+        if bb then
+            Covers.stats.loaded = Covers.stats.loaded + 1
+        else
+            bb = decodeCover(file_path, target_w, target_h)
+        end
+        if not bb then return nil end
+        putCachedScaledBB(cache_key, bb)
+    end
     return ImageWidget:new{
-        image = scaled_bb,
+        image = bb,
         image_disposable = false,
-        width = fit_w,
-        height = fit_h,
+        width = bb:getWidth(),
+        height = bb:getHeight(),
     }
 end
 
@@ -1008,6 +1048,90 @@ function Covers.createPlaceholderWidget(target_w, target_h, title)
     }
 end
 
+local MOSAIC_PAD, MOSAIC_GAP = 5, 4
+
+--- Inner and per-tile size of a folder tile showing `count` covers.
+local function mosaicSizes(count, slot_w, slot_h)
+    local inner_w = math.max(20, slot_w - (MOSAIC_PAD * 2) - 2)
+    local inner_h = math.max(20, slot_h - (MOSAIC_PAD * 2) - 2)
+    if count <= 1 then return inner_w, inner_h, inner_w, inner_h end
+    local tile_w = math.max(8, math.floor((inner_w - MOSAIC_GAP) / 2))
+    if count == 2 then return inner_w, inner_h, tile_w, inner_h end
+    return inner_w, inner_h, tile_w, math.max(10, math.floor((inner_h - MOSAIC_GAP) / 2))
+end
+
+-- Long enough for the page just drawn to reach the screen first.
+local AHEAD_DELAY = 0.3
+
+-- Calls `fn(book, w, h)` for every cover that showing `items` would draw.
+local function eachCoverShown(items, book_w, book_h, folder_w, folder_h, fn)
+    for _, item in ipairs(items) do
+        if not item.is_folder then
+            fn(item, book_w, book_h)
+        elseif folder_w then
+            local samples = item.sample_books or {}
+            local count = math.min(4, #samples)
+            local _, _, tile_w, tile_h = mosaicSizes(count, folder_w, folder_h)
+            for i = 1, count do fn(samples[i], tile_w, tile_h) end
+        end
+    end
+end
+
+--- Decodes covers for screens not shown yet, one per tick, so that turning to them only
+-- draws. Only covers already on disk are used. The next render cancels what is left.
+-- @param items table Books and folder tiles, most likely to be needed first
+-- @param book_w, book_h number Cover size of a book
+-- @param folder_w, folder_h number|nil Folder tile size; nil when folders show no covers
+function Covers.decodeAhead(items, book_w, book_h, folder_w, folder_h)
+    local UIManager = require("ui/uimanager")
+    local my_gen = _fetch_gen
+    UIManager:scheduleIn(AHEAD_DELAY, function()
+        if my_gen ~= _fetch_gen then return end
+        local budget = MAX_BB_CACHE - 16 -- leave the page on screen in the cache
+        eachCoverShown(items, book_w, book_h, folder_w, folder_h, function(book, w, h)
+            local path = budget > 0 and book and Covers.getCachedCoverPath(book)
+            if path and not Covers.hasMemoryCachedCover(path, w, h) then
+                budget = budget - 1
+                Covers.enqueueDecodeCover(path, w, h)
+            end
+        end)
+    end)
+end
+
+-- Idle time before thumbnail work starts, and the gap that lets taps in between covers.
+local IDLE_DELAY, IDLE_STEP = 3, 0.2
+
+--- Makes any missing thumbnails for a whole listing, one per step while nothing else
+-- happens. Nothing is kept in memory or downloaded. The next render cancels what is left.
+function Covers.prepareThumbnails(items, book_w, book_h, folder_w, folder_h)
+    local UIManager = require("ui/uimanager")
+    local my_gen = _fetch_gen
+    local jobs, index = nil, 0
+    local function step()
+        if my_gen ~= _fetch_gen then return end
+        if not jobs then
+            jobs = {}
+            eachCoverShown(items, book_w, book_h, folder_w, folder_h, function(book, w, h)
+                if book then table.insert(jobs, { book, w, h }) end
+            end)
+        end
+        -- Looking is cheap, decoding is not: skip a batch, decode at most one.
+        for _ = 1, 20 do
+            index = index + 1
+            local job = jobs[index]
+            if not job then return end
+            local path = Covers.getCachedCoverPath(job[1])
+            if path and not Thumbs.isCurrent(path, job[2], job[3]) then
+                local bb = decodeCover(path, job[2], job[3])
+                if bb and bb.free then pcall(bb.free, bb) end
+                break
+            end
+        end
+        UIManager:scheduleIn(IDLE_STEP, step)
+    end
+    UIManager:scheduleIn(IDLE_DELAY, step)
+end
+
 function Covers.createFolderMosaicWidget(sample_books, slot_w, slot_h, on_async_loaded, open_doc, is_valid)
     local FrameContainer = require("ui/widget/container/framecontainer")
     local CenterContainer = require("ui/widget/container/centercontainer")
@@ -1020,11 +1144,9 @@ function Covers.createFolderMosaicWidget(sample_books, slot_w, slot_h, on_async_
     local Blitbuffer = require("ffi/blitbuffer")
     local Widgets = require("nimbus_ui_widgets")
 
-    local pad = 5
-    local gap = 4
-    local inner_w = math.max(20, slot_w - (pad * 2) - 2)
-    local inner_h = math.max(20, slot_h - (pad * 2) - 2)
+    local pad, gap = MOSAIC_PAD, MOSAIC_GAP
     local count = math.min(4, #(sample_books or {}))
+    local inner_w, inner_h, mini_w, mini_h = mosaicSizes(count, slot_w, slot_h)
 
     local function makeTileContainer(book, tile_w, tile_h, tile_idx)
         local cached = book and Covers.getCachedCoverPath(book)
@@ -1086,7 +1208,6 @@ function Covers.createFolderMosaicWidget(sample_books, slot_w, slot_h, on_async_
     elseif count == 1 then
         content = makeTileContainer(sample_books[1], inner_w, inner_h, 1)
     elseif count == 2 then
-        local mini_w = math.max(8, math.floor((inner_w - gap) / 2))
         content = HorizontalGroup:new{
             align = "center",
             makeTileContainer(sample_books[1], mini_w, inner_h, 1),
@@ -1094,8 +1215,6 @@ function Covers.createFolderMosaicWidget(sample_books, slot_w, slot_h, on_async_
             makeTileContainer(sample_books[2], mini_w, inner_h, 2),
         }
     elseif count == 3 then
-        local mini_w = math.max(8, math.floor((inner_w - gap) / 2))
-        local mini_h = math.max(10, math.floor((inner_h - gap) / 2))
         local row1 = HorizontalGroup:new{
             align = "center",
             makeTileContainer(sample_books[1], mini_w, mini_h, 1),
@@ -1110,8 +1229,6 @@ function Covers.createFolderMosaicWidget(sample_books, slot_w, slot_h, on_async_
             row2,
         }
     else
-        local mini_w = math.max(8, math.floor((inner_w - gap) / 2))
-        local mini_h = math.max(10, math.floor((inner_h - gap) / 2))
         local row1 = HorizontalGroup:new{
             align = "center",
             makeTileContainer(sample_books[1], mini_w, mini_h, 1),

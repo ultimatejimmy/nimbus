@@ -373,3 +373,76 @@ describe("nimbus_covers cache safety & normalization", function()
         assert.is_nil(Covers.getCachedCoverPath(entry))
     end)
 end)
+
+describe("covers decoded ahead of a page turn", function()
+    local saved = {}
+    local names = { "ui/widget/imagewidget", "ui/renderimage", "ffi/blitbuffer", "ui/uimanager" }
+    local queue, book, path
+
+    local function run_scheduled()
+        while #queue > 0 do table.remove(queue, 1)() end
+    end
+
+    before_each(function()
+        for _, n in ipairs(names) do saved[n] = package.loaded[n] end
+        local function bb(w, h)
+            return { stride = w * 3, getWidth = function() return w end, getHeight = function() return h end,
+                getType = function() return 1 end, free = function() end }
+        end
+        package.loaded["ffi/blitbuffer"] = { TYPE_BBRGB24 = 1, TYPE_BBRGB32 = 2, TYPE_BB8A = 3, COLOR_WHITE = 0,
+            new = function(w, h) return bb(w, h) end }
+        package.loaded["ui/widget/imagewidget"] = { new = function(_, o) return o end }
+        package.loaded["ui/renderimage"] = {
+            renderImageFile = function() return bb(200, 300) end,
+            scaleBlitBuffer = function(_, _, w, h) return bb(w, h) end,
+        }
+        queue = {}
+        package.loaded["ui/uimanager"] = {
+            scheduleIn = function(_, _, fn) table.insert(queue, fn) end,
+            unschedule = function() end,
+        }
+        Covers.clearFetchQueue()
+        Covers.clearMemoryCache()
+        book = { id = "ahead_1", cloud_id = "ahead_1", title = "Ahead" }
+        path = Covers.getCoverFilePath(book)
+        os.execute("mkdir -p '" .. path:match("^(.*)/") .. "'")
+        local f = assert(io.open(path, "wb"))
+        f:write("x")
+        f:close()
+    end)
+
+    after_each(function()
+        Covers.clearFetchQueue()
+        Covers.clearMemoryCache()
+        os.remove(path)
+        for _, n in ipairs(names) do package.loaded[n] = saved[n] end
+    end)
+
+    it("decodes books and folder tiles so the next render only draws", function()
+        Covers.beginRenderPass()
+        Covers.decodeAhead({ book, { is_folder = true, sample_books = { book } } }, 100, 150, 100, 150)
+        assert.is_false(Covers.hasMemoryCachedCover(path, 100, 150))
+        run_scheduled()
+        assert.is_true(Covers.hasMemoryCachedCover(path, 100, 150))
+        assert.is_true(Covers.hasMemoryCachedCover(path, 88, 138)) -- the single folder tile
+        Covers.beginRenderPass()
+        Covers.createCoverImageWidget(path, 100, 150)
+        assert.are.equal(0, Covers.stats.decoded)
+        assert.are.equal(1, Covers.stats.reused)
+    end)
+
+    it("drops pending work when another render starts", function()
+        Covers.decodeAhead({ book }, 100, 150)
+        Covers.clearFetchQueue()
+        run_scheduled()
+        assert.is_false(Covers.hasMemoryCachedCover(path, 100, 150))
+    end)
+
+    it("remembers a cover file until it is invalidated", function()
+        assert.are.equal(path, Covers.getCachedCoverPath(book))
+        os.remove(path)
+        assert.are.equal(path, Covers.getCachedCoverPath(book))
+        Covers.invalidateMemoryCacheForPath(path)
+        assert.is_nil(Covers.getCachedCoverPath(book))
+    end)
+end)

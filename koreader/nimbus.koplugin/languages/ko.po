@@ -1260,9 +1260,6 @@ msgstr "‹ 이전"
 msgid "Could not remove %d file(s)."
 msgstr "파일 %d개를 삭제할 수 없습니다."
 
-msgid "Folder '%s' was kept because it still contains other files."
-msgstr "'%s' 폴더에 다른 파일이 남아 있어 유지했습니다."
-
 msgid "%d book(s)"
 msgstr "책 %d권"
 
@@ -1364,4 +1361,10 @@ msgstr "새 책 업로드"
 
 msgid "“%s” is already here"
 msgstr "“%s” 항목이 이미 있습니다"
+
+msgid "Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."
+msgstr "그 밖에 읽기 데이터, 숨김 파일, Nimbus에 표시되지 않는 파일 등 항목 %d개가 있습니다. 함께 삭제됩니다."
+
+msgid "Could not delete folder '%s'."
+msgstr "'%s' 폴더를 삭제할 수 없습니다."
 

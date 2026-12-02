@@ -1260,9 +1260,6 @@ msgstr "‹ السابق"
 msgid "Could not remove %d file(s)."
 msgstr "تعذرت إزالة %d من الملفات."
 
-msgid "Folder '%s' was kept because it still contains other files."
-msgstr "تم الإبقاء على المجلد '%s' لأنه لا يزال يحتوي على ملفات أخرى."
-
 msgid "%d book(s)"
 msgstr "%d كتاب"
 
@@ -1364,4 +1361,10 @@ msgstr "رفع الكتب الجديدة"
 
 msgid "“%s” is already here"
 msgstr "“%s” موجود هنا بالفعل"
+
+msgid "Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."
+msgstr "يوجد أيضًا: %d عنصر آخر، مثل بيانات القراءة أو الملفات المخفية أو ملفات لا يعرضها Nimbus. سيتم حذفها كذلك."
+
+msgid "Could not delete folder '%s'."
+msgstr "تعذر حذف المجلد '%s'."
 

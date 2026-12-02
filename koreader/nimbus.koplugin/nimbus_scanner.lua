@@ -761,21 +761,80 @@ function Scanner.deleteLocalFiles(paths)
     return removed, failed
 end
 
---- Removes a directory tree only where it is empty; files are never deleted.
--- @return boolean true when `dir` itself no longer exists
-function Scanner.removeEmptyDirs(dir)
-    if normalizePath(dir) == "" or not (lfs and lfs.attributes and lfs.dir) then return false end
-    if lfs.attributes(dir, "mode") ~= "directory" then
-        return lfs.attributes(dir, "mode") == nil
-    end
-    local children = {}
+-- A symlink is an entry of its own: never walk or delete through one.
+local function linkSafeMode(path)
+    local stat = lfs.symlinkattributes or lfs.attributes
+    return stat(path, "mode")
+end
+
+local function listEntries(dir)
+    local out = {}
     for name in lfs.dir(dir) do
-        if name ~= "." and name ~= ".." then table.insert(children, dir .. "/" .. name) end
+        if name ~= "." and name ~= ".." then table.insert(out, { name = name, path = dir .. "/" .. name }) end
     end
-    for _, child in ipairs(children) do
-        if lfs.attributes(child, "mode") == "directory" then Scanner.removeEmptyDirs(child) end
+    return out
+end
+
+--- How many things inside `dir` are not among `known_paths`: reading data, hidden and other files.
+-- A `.sdr` or hidden folder counts once.
+function Scanner.countFolderExtras(dir, known_paths)
+    local known = {}
+    for _, p in ipairs(known_paths or {}) do known[normalizePath(p)] = true end
+    local function count(path)
+        if not (lfs and lfs.dir) or linkSafeMode(path) ~= "directory" then return 0 end
+        local n = 0
+        for _, e in ipairs(listEntries(path)) do
+            local hidden = e.name:sub(1, 1) == "." or e.name:match("%.sdr$")
+            if not hidden and linkSafeMode(e.path) == "directory" then
+                n = n + count(e.path)
+            elseif not known[e.path] then
+                n = n + 1
+            end
+        end
+        return n
     end
-    if lfs.rmdir then lfs.rmdir(dir) else os.remove(dir) end
+    return count(normalizePath(dir))
+end
+
+-- The shelf's own root, anything above it, and KOReader's home folder are never deleted.
+local function isProtectedDir(dir)
+    if dir == "" or not dir:match("[^/]/[^/]") then return true end
+    local roots = { Scanner.getEffectiveBooksDirs()[1] }
+    local home = _G.G_reader_settings and _G.G_reader_settings.readSetting
+        and _G.G_reader_settings:readSetting("home_dir")
+    if home then table.insert(roots, home) end
+    for _, root in ipairs(roots) do
+        root = normalizePath(root)
+        if root == dir or root:sub(1, #dir + 1) == dir .. "/" then return true end
+    end
+    return false
+end
+
+--- Deletes a folder with everything in it, then forgets the books that were there.
+--- @return boolean true when the folder is gone
+function Scanner.deleteFolderTree(dir)
+    dir = normalizePath(dir)
+    if isProtectedDir(dir) or not (lfs and lfs.dir) or linkSafeMode(dir) ~= "directory" then return false end
+
+    local function purge(path)
+        for _, e in ipairs(listEntries(path)) do
+            if linkSafeMode(e.path) == "directory" then
+                purge(e.path)
+            else
+                os.remove(e.path)
+            end
+        end
+        if lfs.rmdir then lfs.rmdir(path) else os.remove(path) end
+    end
+    purge(dir)
+
+    local gone = {}
+    for _, book in ipairs(loadMemCache()) do
+        for _, p in ipairs(Scanner.localPathsOf(book, dir)) do
+            if not lfs.attributes(p, "mode") then table.insert(gone, p) end
+        end
+    end
+    Scanner.removeLocalPaths(gone)
     return lfs.attributes(dir, "mode") == nil
 end
 

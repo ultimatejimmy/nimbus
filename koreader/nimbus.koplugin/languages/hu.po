@@ -1260,9 +1260,6 @@ msgstr "‹ Előző"
 msgid "Could not remove %d file(s)."
 msgstr "%d fájlt nem sikerült eltávolítani."
 
-msgid "Folder '%s' was kept because it still contains other files."
-msgstr "A(z) '%s' mappa megmaradt, mert még más fájlokat tartalmaz."
-
 msgid "%d book(s)"
 msgstr "%d könyv"
 
@@ -1364,4 +1361,10 @@ msgstr "Új könyvek feltöltése"
 
 msgid "“%s” is already here"
 msgstr "„%s” már itt van"
+
+msgid "Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."
+msgstr "Ezenkívül tartalmaz: %d egyéb elemet, például olvasási adatokat, rejtett fájlokat vagy a Nimbus által nem listázott fájlokat. Ezek is törlődnek."
+
+msgid "Could not delete folder '%s'."
+msgstr "A(z) '%s' mappa nem törölhető."
 

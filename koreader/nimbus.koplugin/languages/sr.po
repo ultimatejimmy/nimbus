@@ -1260,9 +1260,6 @@ msgstr "‹ Prethodna"
 msgid "Could not remove %d file(s)."
 msgstr "Nije moguće ukloniti datoteka: %d."
 
-msgid "Folder '%s' was kept because it still contains other files."
-msgstr "Fascikla '%s' je zadržana jer još sadrži druge datoteke."
-
 msgid "%d book(s)"
 msgstr "Knjige: %d"
 
@@ -1364,4 +1361,10 @@ msgstr "Otpremi nove knjige"
 
 msgid "“%s” is already here"
 msgstr "„%s“ je već ovde"
+
+msgid "Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."
+msgstr "Unutra su i druge stavke (%d), kao što su podaci o čitanju, skriveni fajlovi ili fajlovi koje Nimbus ne prikazuje. I one će biti obrisane."
+
+msgid "Could not delete folder '%s'."
+msgstr "Nije moguće obrisati fasciklu „%s“."
 

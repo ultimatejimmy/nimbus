@@ -251,13 +251,42 @@ describe("offload and folder delete safety (issue #8)", function()
         assert.are.equal(inside, Scanner._mem_cache[1].local_path)
     end)
 
-    it("removes only empty folders", function()
-        write_file(root .. "/Folder/notes.md", "keep me")
-        os.remove(inside)
-        assert.is_false(Scanner.removeEmptyDirs(root .. "/Folder"))
-        assert.is_not_nil(lfs.attributes(root .. "/Folder/notes.md", "mode"))
-        os.remove(root .. "/Folder/notes.md")
-        assert.is_true(Scanner.removeEmptyDirs(root .. "/Folder"))
+    it("counts what a folder holds besides its books", function()
+        os.execute("mkdir -p " .. root .. "/Folder/Sub/Inside.sdr " .. root .. "/Folder/.hidden")
+        write_file(root .. "/Folder/Sub/Inside.sdr/metadata.epub.lua", "return {}")
+        write_file(root .. "/Folder/.hidden/a", "x")
+        write_file(root .. "/Folder/.DS_Store", "x")
+        -- the .sdr, the hidden folder and the hidden file count once each
+        assert.are.equal(3, Scanner.countFolderExtras(root .. "/Folder", { inside }))
+        assert.are.equal(4, Scanner.countFolderExtras(root .. "/Folder", {}))
+    end)
+
+    it("deletes a folder with its hidden files and forgets its books", function()
+        os.execute("mkdir -p " .. root .. "/Folder/Book.sdr " .. root .. "/Elsewhere")
+        write_file(root .. "/Folder/Book.sdr/metadata.epub.lua", "return {}")
+        write_file(root .. "/Folder/.hidden", "x")
+        write_file(root .. "/Elsewhere/keep", "x")
+        os.execute("ln -s ../Elsewhere " .. root .. "/Folder/link")
+        assert.is_true(Scanner.deleteFolderTree(root .. "/Folder/"))
+        assert.is_nil(lfs.attributes(root .. "/Folder", "mode"))
+        -- a link is removed, never followed
+        assert.is_not_nil(lfs.attributes(root .. "/Elsewhere/keep", "mode"))
+        for _, p in ipairs(Scanner.localPathsOf(Scanner._mem_cache[1] or {})) do
+            assert.is_true(p ~= inside)
+        end
+    end)
+
+    it("refuses to delete the library folder or anything above it", function()
+        local Settings = require("nimbus_settings")
+        local cfg = Settings.load()
+        local before = cfg.custom_books_dirs
+        cfg.custom_books_dirs = { root .. "/Folder" }
+        assert.is_false(Scanner.deleteFolderTree(root .. "/Folder"))
+        assert.is_false(Scanner.deleteFolderTree(root))
+        assert.is_false(Scanner.deleteFolderTree(""))
+        assert.is_false(Scanner.deleteFolderTree("/"))
+        cfg.custom_books_dirs = before
+        assert.is_not_nil(lfs.attributes(inside, "mode"))
     end)
 
     it("sanitizes folder names taken from metadata", function()

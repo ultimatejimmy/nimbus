@@ -1260,9 +1260,6 @@ msgstr "‹ 前へ"
 msgid "Could not remove %d file(s)."
 msgstr "%d 個のファイルを削除できませんでした。"
 
-msgid "Folder '%s' was kept because it still contains other files."
-msgstr "フォルダー「%s」には他のファイルが残っているため、保持されました。"
-
 msgid "%d book(s)"
 msgstr "%d 冊"
 
@@ -1364,4 +1361,10 @@ msgstr "新しい本をアップロード"
 
 msgid "“%s” is already here"
 msgstr "「%s」はすでにあります"
+
+msgid "Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."
+msgstr "ほかに %d 件の項目（読書データ、隠しファイル、Nimbus に表示されないファイルなど）があります。これらも削除されます。"
+
+msgid "Could not delete folder '%s'."
+msgstr "フォルダー「%s」を削除できませんでした。"
 

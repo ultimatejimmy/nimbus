@@ -1260,9 +1260,6 @@ msgstr "‹ Zurück"
 msgid "Could not remove %d file(s)."
 msgstr "%d Datei(en) konnten nicht entfernt werden."
 
-msgid "Folder '%s' was kept because it still contains other files."
-msgstr "Ordner '%s' wurde behalten, da er noch andere Dateien enthält."
-
 msgid "%d book(s)"
 msgstr "%d Buch/Bücher"
 
@@ -1364,4 +1361,10 @@ msgstr "Neue Bücher hochladen"
 
 msgid "“%s” is already here"
 msgstr "„%s“ ist hier bereits vorhanden"
+
+msgid "Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."
+msgstr "Außerdem enthalten: %d weitere(s) Element(e), z. B. Lesedaten, versteckte Dateien oder Dateien, die Nimbus nicht anzeigt. Sie werden ebenfalls gelöscht."
+
+msgid "Could not delete folder '%s'."
+msgstr "Ordner '%s' konnte nicht gelöscht werden."
 

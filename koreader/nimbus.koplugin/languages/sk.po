@@ -1260,9 +1260,6 @@ msgstr "‹ Predch."
 msgid "Could not remove %d file(s)."
 msgstr "Nepodarilo sa odstrániť súbory: %d."
 
-msgid "Folder '%s' was kept because it still contains other files."
-msgstr "Priečinok '%s' bol ponechaný, pretože stále obsahuje iné súbory."
-
 msgid "%d book(s)"
 msgstr "Knihy: %d"
 
@@ -1364,4 +1361,10 @@ msgstr "Nahrať nové knihy"
 
 msgid "“%s” is already here"
 msgstr "„%s“ tu už je"
+
+msgid "Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."
+msgstr "Obsahuje aj ďalšie položky (%d), napríklad údaje o čítaní, skryté súbory alebo súbory, ktoré Nimbus nezobrazuje. Tiež sa odstránia."
+
+msgid "Could not delete folder '%s'."
+msgstr "Priečinok „%s“ sa nepodarilo odstrániť."
 
