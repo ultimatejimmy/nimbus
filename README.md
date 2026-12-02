@@ -59,8 +59,9 @@ Open the hosted PWA directly in your browser (desktop or mobile, no installation
 
 ## Privacy & Security
 
-- **Zero Nimbus Servers**: Nimbus has no backend, relay, or analytics server. Every client (KOReader, Calibre, and the Web App) communicates directly with your chosen cloud provider.
-- **Local-Only Credentials**: Your OAuth tokens and WebDAV credentials are saved **only locally** on your device (KOReader `settings/nimbus/`, Calibre plugin config, or browser `localStorage` in the Web App). They are never transmitted to any Nimbus server and are never written to your cloud sync folder.
+- **No Nimbus Library Server**: Nimbus has no library backend or analytics server. KOReader, Calibre, and the Web App transfer your books and reading data directly with your chosen cloud provider.
+- **Sign-In Relay**: Google Drive and Dropbox use a small relay (`backup.ultimatejimmy.workers.dev`) only to sign you in and renew that sign-in. For Google Drive it stores nothing. For Dropbox it holds your tokens for up to five minutes at sign-in until Nimbus collects them, then deletes them. Your books and reading data never pass through it. OneDrive and WebDAV do not use it.
+- **Local Credentials**: Your OAuth tokens and WebDAV credentials are saved on your device (KOReader `settings/nimbus/`, Calibre plugin config, or browser `localStorage` in the Web App) and are never written to your cloud sync folder.
 - **Minimal Permissions**: Google Drive uses the least-privilege `drive.file` scope, so Nimbus can only access the `/Nimbus` folder and files it creates or opens.
 
 ## Documentation

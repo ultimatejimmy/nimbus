@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Folder, Laptop, RefreshCw, Trash2 } from 'lucide-react';
 import { NimbusWebConfig } from '../../cloud';
+import { PrivacyNote } from '../auth/PrivacyNote';
 
 interface Props {
   config: NimbusWebConfig;
@@ -129,6 +130,10 @@ export const SettingsView: React.FC<Props> = ({
         >
           <Trash2 className="h-3.5 w-3.5" /> Clear Cache
         </button>
+      </div>
+
+      <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/70">
+        <PrivacyNote provider={config.provider} />
       </div>
     </div>
   );

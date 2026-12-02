@@ -4,6 +4,7 @@ import { NimbusWebConfig } from '../../cloud';
 import { DeviceCodeInfo, OAuthProvider, pollTokenOnce, requestDeviceCode } from '../../cloud/oauth';
 import { CloudProviderId, OAuthTokens } from '../../cloud/types';
 import { WebDAVWebDriver } from '../../cloud/webdav';
+import { PrivacyNote } from './PrivacyNote';
 
 interface Props {
   config: NimbusWebConfig;
@@ -117,7 +118,7 @@ export const ConnectModal: React.FC<Props> = ({ config, onSaveConfig, onClose })
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm dark:bg-slate-950/80">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
+      <div className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CloudLightning className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
@@ -265,6 +266,10 @@ export const ConnectModal: React.FC<Props> = ({ config, onSaveConfig, onClose })
 
           {statusMsg && <p className="text-xs text-emerald-600 dark:text-emerald-400">{statusMsg}</p>}
           {errorMsg && <p className="rounded-lg bg-rose-500/10 p-2.5 text-xs text-rose-600 dark:text-rose-300">{errorMsg}</p>}
+
+          <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
+            <PrivacyNote provider={provider} />
+          </div>
         </div>
       </div>
     </div>
