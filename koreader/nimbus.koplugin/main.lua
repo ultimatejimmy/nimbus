@@ -222,20 +222,15 @@ function Nimbus:init()
         end)
     end
     installHomeScreenPatch()
-    if cfg.use_as_home_screen then
-        if _G.G_reader_settings and _G.G_reader_settings.saveSetting then
-            _G.G_reader_settings:saveSetting("start_with", "filemanager")
-        end
-        if self.ui and not self.ui.document and getEmbedSlot(self.ui) then
-            embedIntoFileManager(self.ui)
-            if package.loaded["infra/sui_core"] then
-                UIManager:scheduleIn(0, function()
-                    if self.ui and self.ui._nimbus_embedded_view and not self.ui._nimbus_browsing_files
-                        and self.ui._nimbus_embedded_view.refreshView then
-                        self.ui._nimbus_embedded_view.refreshView()
-                    end
-                end)
-            end
+    if cfg.use_as_home_screen and self.ui and not self.ui.document and getEmbedSlot(self.ui) then
+        embedIntoFileManager(self.ui)
+        if package.loaded["infra/sui_core"] then
+            UIManager:scheduleIn(0, function()
+                if self.ui and self.ui._nimbus_embedded_view and not self.ui._nimbus_browsing_files
+                    and self.ui._nimbus_embedded_view.refreshView then
+                    self.ui._nimbus_embedded_view.refreshView()
+                end
+            end)
         end
     end
 end

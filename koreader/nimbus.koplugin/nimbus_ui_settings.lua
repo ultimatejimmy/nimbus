@@ -550,9 +550,6 @@ function UISettings.getSyncSettingsSubmenu(refresh_cb)
                 local c = Settings.load()
                 c.use_as_home_screen = not (c.use_as_home_screen == true)
                 Settings.save(c)
-                if c.use_as_home_screen and _G.G_reader_settings and _G.G_reader_settings.saveSetting then
-                    _G.G_reader_settings:saveSetting("start_with", "filemanager")
-                end
                 refreshMenuState(refresh_cb, touch_menu)
             end,
         },
@@ -746,9 +743,6 @@ function UISettings.showSettingsDialog(on_finish_cb)
                         closeDlg()
                         cfg.use_as_home_screen = not (cfg.use_as_home_screen == true)
                         Settings.save(cfg)
-                        if cfg.use_as_home_screen and _G.G_reader_settings and _G.G_reader_settings.saveSetting then
-                            _G.G_reader_settings:saveSetting("start_with", "filemanager")
-                        end
                         reopen()
                     end
                 ))
