@@ -1352,3 +1352,15 @@ msgstr "Impossible de supprimer le dossier « %s »."
 # en-hash: 1e8d7c921133e484713ab0b2fea64d7a
 msgid "Couldn't reach %s. Check your connection."
 msgstr "Impossible de joindre %s. Vérifiez votre connexion."
+
+msgid "On Device"
+msgstr "Sur l'appareil"
+
+msgid "Show: %s"
+msgstr "Afficher : %s"
+
+msgid "Offload to Nimbus"
+msgstr "Délester vers Nimbus"
+
+msgid "Delete from Nimbus"
+msgstr "Supprimer de Nimbus"

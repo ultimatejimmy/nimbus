@@ -1352,3 +1352,15 @@ msgstr "Не удалось удалить папку «%s»."
 # en-hash: 1e8d7c921133e484713ab0b2fea64d7a
 msgid "Couldn't reach %s. Check your connection."
 msgstr "Не удалось связаться с %s. Проверьте подключение."
+
+msgid "On Device"
+msgstr "На устройстве"
+
+msgid "Show: %s"
+msgstr "Показывать: %s"
+
+msgid "Offload to Nimbus"
+msgstr "Выгрузить в Nimbus"
+
+msgid "Delete from Nimbus"
+msgstr "Удалить из Nimbus"

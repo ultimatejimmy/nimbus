@@ -1196,6 +1196,19 @@ function Scanner.listFolderContents(dir_path, device_books, root_dirs, merged_pr
     }
 end
 
+--- The virtual cloud folder of a catalog book. A book never moved by hand takes
+--- the folder of its local copy, or one named after its series.
+function Scanner.cloudRelativeDir(book, local_path, root_dirs)
+    if not book.relative_dir_set_at and (not book.relative_dir or book.relative_dir == "") then
+        if local_path then
+            return Scanner.getRelativeDir(local_path, root_dirs)
+        elseif type(book.series) == "string" and book.series ~= "" then
+            return Scanner.folderNameFromSeries(book.series)
+        end
+    end
+    return book.relative_dir
+end
+
 --- Lists virtual cloud folders (from `entry.relative_dir`) and books inside `rel_dir` ("" = root).
 function Scanner.listCloudFolderContents(rel_dir, cloud_books, merged_progress)
     local norm_cur = tostring(rel_dir or ""):gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", "")

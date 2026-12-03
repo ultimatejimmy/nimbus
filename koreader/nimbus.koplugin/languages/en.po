@@ -1043,3 +1043,15 @@ msgstr "Could not delete folder '%s'."
 
 msgid "Couldn't reach %s. Check your connection."
 msgstr "Couldn't reach %s. Check your connection."
+
+msgid "On Device"
+msgstr "On Device"
+
+msgid "Show: %s"
+msgstr "Show: %s"
+
+msgid "Offload to Nimbus"
+msgstr "Offload to Nimbus"
+
+msgid "Delete from Nimbus"
+msgstr "Delete from Nimbus"

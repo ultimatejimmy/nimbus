@@ -1352,3 +1352,15 @@ msgstr "Ordner '%s' konnte nicht gelöscht werden."
 # en-hash: 1e8d7c921133e484713ab0b2fea64d7a
 msgid "Couldn't reach %s. Check your connection."
 msgstr "%s ist nicht erreichbar. Prüfe deine Verbindung."
+
+msgid "On Device"
+msgstr "Auf Gerät"
+
+msgid "Show: %s"
+msgstr "Anzeigen: %s"
+
+msgid "Offload to Nimbus"
+msgstr "Nach Nimbus auslagern"
+
+msgid "Delete from Nimbus"
+msgstr "Aus Nimbus löschen"

@@ -132,6 +132,8 @@ local function getLocalCloudBookPath(entry, device_by_cloud_id, links, download_
     return nil, nil, nil
 end
 
+UILibrary.getLocalCloudBookPath = getLocalCloudBookPath
+
 local function showSearchDialog(search_query, on_apply_query)
     R.Widgets.showInputDialog{
         title = _("Search Library"),
@@ -235,22 +237,7 @@ function UILibrary.buildView(on_open_book, opts)
     local select_state = { active = false, map = {} }
     local catalog_data, merged_progress, catalog_saved_at = R.Sync.loadCachedCatalog()
     function shelf_cache.mergeLocalProgressIntoMerged()
-        local local_st = R.Sync.loadLocalState()
-        if type(local_st) == "table" and type(local_st.progress) == "table" then
-            merged_progress = merged_progress or {}
-            for cid, rec in pairs(local_st.progress) do
-                if type(rec) == "table" then
-                    local cur = merged_progress[cid]
-                    local r_ts = tonumber(rec.updated_at) or 0
-                    local c_ts = cur and (tonumber(cur.updated_at) or 0) or 0
-                    local r_pct = tonumber(rec.percent) or 0
-                    local c_pct = cur and (tonumber(cur.percent) or 0) or 0
-                    if not cur or r_ts > c_ts or (r_ts == c_ts and r_pct > c_pct) then
-                        merged_progress[cid] = rec
-                    end
-                end
-            end
-        end
+        merged_progress = R.Sync.mergeLocalProgress(merged_progress)
     end
     shelf_cache.mergeLocalProgressIntoMerged()
 
@@ -693,13 +680,7 @@ function UILibrary.buildView(on_open_book, opts)
                     if not copy.status or copy.status == "unread" then copy.status = dev_b.status end
                     if not copy.last_read_ts then copy.last_read_ts = dev_b.last_read_ts end
                 end
-                if not copy.relative_dir_set_at and (not copy.relative_dir or copy.relative_dir == "") then
-                    if lp then
-                        copy.relative_dir = R.Scanner.getRelativeDir(lp, root_dirs)
-                    elseif copy.series and type(copy.series) == "string" and copy.series ~= "" then
-                        copy.relative_dir = R.Scanner.folderNameFromSeries(copy.series)
-                    end
-                end
+                copy.relative_dir = R.Scanner.cloudRelativeDir(copy, lp, root_dirs)
                 table.insert(shelf_cache.cloud_books, copy)
             end
         end

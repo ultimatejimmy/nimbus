@@ -1352,3 +1352,15 @@ msgstr "'%s' klasörü silinemedi."
 # en-hash: 1e8d7c921133e484713ab0b2fea64d7a
 msgid "Couldn't reach %s. Check your connection."
 msgstr "%s hizmetine ulaşılamadı. Bağlantınızı kontrol edin."
+
+msgid "On Device"
+msgstr "Cihazda"
+
+msgid "Show: %s"
+msgstr "Göster: %s"
+
+msgid "Offload to Nimbus"
+msgstr "Nimbus'a aktar"
+
+msgid "Delete from Nimbus"
+msgstr "Nimbus'tan sil"

@@ -1352,3 +1352,15 @@ msgstr "تعذر حذف المجلد '%s'."
 # en-hash: 1e8d7c921133e484713ab0b2fea64d7a
 msgid "Couldn't reach %s. Check your connection."
 msgstr "تعذر الوصول إلى %s. تحقق من اتصالك."
+
+msgid "On Device"
+msgstr "على الجهاز"
+
+msgid "Show: %s"
+msgstr "عرض: %s"
+
+msgid "Offload to Nimbus"
+msgstr "إخلاء إلى Nimbus"
+
+msgid "Delete from Nimbus"
+msgstr "حذف من Nimbus"

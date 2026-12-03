@@ -1352,3 +1352,15 @@ msgstr "Map '%s' kon niet worden verwijderd."
 # en-hash: 1e8d7c921133e484713ab0b2fea64d7a
 msgid "Couldn't reach %s. Check your connection."
 msgstr "Kan %s niet bereiken. Controleer je verbinding."
+
+msgid "On Device"
+msgstr "Op apparaat"
+
+msgid "Show: %s"
+msgstr "Tonen: %s"
+
+msgid "Offload to Nimbus"
+msgstr "Naar Nimbus verplaatsen"
+
+msgid "Delete from Nimbus"
+msgstr "Uit Nimbus verwijderen"

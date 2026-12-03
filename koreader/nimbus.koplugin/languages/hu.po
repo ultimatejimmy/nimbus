@@ -1352,3 +1352,15 @@ msgstr "A(z) '%s' mappa nem törölhető."
 # en-hash: 1e8d7c921133e484713ab0b2fea64d7a
 msgid "Couldn't reach %s. Check your connection."
 msgstr "Nem sikerült elérni: %s. Ellenőrizd a kapcsolatot."
+
+msgid "On Device"
+msgstr "Eszközön"
+
+msgid "Show: %s"
+msgstr "Megjelenítés: %s"
+
+msgid "Offload to Nimbus"
+msgstr "Kihelyezés a Nimbusba"
+
+msgid "Delete from Nimbus"
+msgstr "Törlés a Nimbusból"

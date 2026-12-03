@@ -193,6 +193,7 @@ function Nimbus:init()
     injectIntoToolsMenu()
     local cfg = Settings.load()
     self:onDispatcherRegisterActions()
+    self:registerBookshelf()
     if self.ui and self.ui.menu then
         self.ui.menu:registerToMainMenu(self)
     end
@@ -232,6 +233,20 @@ function Nimbus:init()
                 end
             end)
         end
+    end
+end
+
+--- Offers the Nimbus shelf to the Bookshelf plugin, when it is installed.
+function Nimbus:registerBookshelf()
+    local function register()
+        local ok, err = pcall(function() return require("nimbus_bookshelf").register(self.ui) end)
+        if not ok then Logger.warn("Bookshelf support failed to load: " .. tostring(err)) end
+    end
+    if self.ui and self.ui.bookshelf then
+        register()
+    elseif UIManager and UIManager.nextTick then
+        -- Plugins load in name order, so Bookshelf may not be there yet.
+        UIManager:nextTick(register)
     end
 end
 
@@ -695,6 +710,10 @@ end
 function Nimbus:onCloseDocument()
     -- The settings are written after this, when the document is already gone.
     self:stampPosition()
+    if package.loaded["nimbus_bookshelf"] then
+        -- Progress shown on the Bookshelf shelf is stale once a book is closed.
+        UIManager:nextTick(package.loaded["nimbus_bookshelf"].changed)
+    end
     local cfg = Settings.load()
     if not cfg.auto_sync_close then return end
 

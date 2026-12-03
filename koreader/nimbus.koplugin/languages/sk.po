@@ -1352,3 +1352,15 @@ msgstr "Priečinok „%s“ sa nepodarilo odstrániť."
 # en-hash: 1e8d7c921133e484713ab0b2fea64d7a
 msgid "Couldn't reach %s. Check your connection."
 msgstr "Nepodarilo sa spojiť so službou %s. Skontrolujte pripojenie."
+
+msgid "On Device"
+msgstr "V zariadení"
+
+msgid "Show: %s"
+msgstr "Zobraziť: %s"
+
+msgid "Offload to Nimbus"
+msgstr "Presunúť do Nimbus"
+
+msgid "Delete from Nimbus"
+msgstr "Odstrániť z Nimbus"

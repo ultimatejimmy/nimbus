@@ -1352,3 +1352,15 @@ msgstr "无法删除文件夹“%s”。"
 # en-hash: 1e8d7c921133e484713ab0b2fea64d7a
 msgid "Couldn't reach %s. Check your connection."
 msgstr "无法连接到 %s。请检查网络连接。"
+
+msgid "On Device"
+msgstr "设备上"
+
+msgid "Show: %s"
+msgstr "显示：%s"
+
+msgid "Offload to Nimbus"
+msgstr "转移到 Nimbus"
+
+msgid "Delete from Nimbus"
+msgstr "从 Nimbus 删除"

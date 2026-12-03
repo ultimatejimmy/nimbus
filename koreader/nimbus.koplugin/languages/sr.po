@@ -1352,3 +1352,15 @@ msgstr "Nije moguće obrisati fasciklu „%s“."
 # en-hash: 1e8d7c921133e484713ab0b2fea64d7a
 msgid "Couldn't reach %s. Check your connection."
 msgstr "Није могуће приступити услузи %s. Проверите везу."
+
+msgid "On Device"
+msgstr "Na uređaju"
+
+msgid "Show: %s"
+msgstr "Прикажи: %s"
+
+msgid "Offload to Nimbus"
+msgstr "Пребаци у Nimbus"
+
+msgid "Delete from Nimbus"
+msgstr "Обриши из Nimbus-а"

@@ -1352,3 +1352,15 @@ msgstr "フォルダー「%s」を削除できませんでした。"
 # en-hash: 1e8d7c921133e484713ab0b2fea64d7a
 msgid "Couldn't reach %s. Check your connection."
 msgstr "%s に接続できませんでした。接続を確認してください。"
+
+msgid "On Device"
+msgstr "端末内"
+
+msgid "Show: %s"
+msgstr "表示: %s"
+
+msgid "Offload to Nimbus"
+msgstr "Nimbusに退避"
+
+msgid "Delete from Nimbus"
+msgstr "Nimbusから削除"

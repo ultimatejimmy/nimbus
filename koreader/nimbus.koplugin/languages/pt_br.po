@@ -1352,3 +1352,15 @@ msgstr "Não foi possível excluir a pasta '%s'."
 # en-hash: 1e8d7c921133e484713ab0b2fea64d7a
 msgid "Couldn't reach %s. Check your connection."
 msgstr "Não foi possível acessar %s. Verifique sua conexão."
+
+msgid "On Device"
+msgstr "No dispositivo"
+
+msgid "Show: %s"
+msgstr "Mostrar: %s"
+
+msgid "Offload to Nimbus"
+msgstr "Descarregar para o Nimbus"
+
+msgid "Delete from Nimbus"
+msgstr "Excluir do Nimbus"

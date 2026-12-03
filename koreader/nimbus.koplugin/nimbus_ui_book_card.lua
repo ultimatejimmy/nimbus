@@ -255,6 +255,9 @@ local function promptDeleteFromCloud(item, opts)
     }
 end
 
+BookCardMixin.promptOffloadLocal = promptOffloadLocal
+BookCardMixin.promptDeleteFromCloud = promptDeleteFromCloud
+
 local function getNativeFileContext(local_path)
     local ok_fm, FileManager = pcall(require, "apps/filemanager/filemanager")
     local ok_fmu, filemanagerutil = pcall(require, "apps/filemanager/filemanagerutil")

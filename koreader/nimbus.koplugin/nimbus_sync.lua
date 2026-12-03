@@ -77,6 +77,27 @@ function Sync.loadCachedCatalogMeta()
     }
 end
 
+--- Adds this device's own progress to the merged progress where it is newer.
+function Sync.mergeLocalProgress(merged_progress)
+    local local_st = Sync.loadLocalState()
+    if type(local_st) == "table" and type(local_st.progress) == "table" then
+        merged_progress = merged_progress or {}
+        for cid, rec in pairs(local_st.progress) do
+            if type(rec) == "table" then
+                local cur = merged_progress[cid]
+                local r_ts = tonumber(rec.updated_at) or 0
+                local c_ts = cur and (tonumber(cur.updated_at) or 0) or 0
+                local r_pct = tonumber(rec.percent) or 0
+                local c_pct = cur and (tonumber(cur.percent) or 0) or 0
+                if not cur or r_ts > c_ts or (r_ts == c_ts and r_pct > c_pct) then
+                    merged_progress[cid] = rec
+                end
+            end
+        end
+    end
+    return merged_progress
+end
+
 function Sync.loadCachedCatalog()
     local cached = Sync.loadCachedCatalogMeta()
     return cached.catalog, cached.merged_progress or {}, cached.saved_at or 0

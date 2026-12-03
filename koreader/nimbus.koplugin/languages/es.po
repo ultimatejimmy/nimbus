@@ -1352,3 +1352,15 @@ msgstr "No se pudo eliminar la carpeta '%s'."
 # en-hash: 1e8d7c921133e484713ab0b2fea64d7a
 msgid "Couldn't reach %s. Check your connection."
 msgstr "No se pudo conectar con %s. Comprueba tu conexión."
+
+msgid "On Device"
+msgstr "En el dispositivo"
+
+msgid "Show: %s"
+msgstr "Mostrar: %s"
+
+msgid "Offload to Nimbus"
+msgstr "Liberar (queda en Nimbus)"
+
+msgid "Delete from Nimbus"
+msgstr "Eliminar de Nimbus"
