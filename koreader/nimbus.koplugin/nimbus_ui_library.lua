@@ -622,10 +622,13 @@ function UILibrary.buildView(on_open_book, opts)
                     sync_error = tostring((type(res) == "table" and res.err) or res or "sync_error")
                 end
                 if isAlive() then renderShelf() end
+                local stats_notice = R.Sync.consumeStatsNotice()
                 if post_toast_msg then
                     R.Widgets.showToast(post_toast_msg, 3)
                 elseif sync_error then
                     R.Widgets.showToast(_("Sync failed: ") .. tostring(sync_error), 3.5)
+                elseif stats_notice then
+                    R.Widgets.showToast(stats_notice, 4)
                 end
             end, {
                 user_initiated = true,

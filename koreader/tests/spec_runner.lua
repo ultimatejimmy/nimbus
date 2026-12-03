@@ -168,6 +168,7 @@ local test_files = {
     "tests/nimbus_thumbs_test.lua",
     "tests/nimbus_stats_history_test.lua",
     "tests/nimbus_stats_rows_test.lua",
+    "tests/nimbus_stats_import_test.lua",
     "tests/nimbus_http_test.lua",
     "tests/nimbus_reading_sync_test.lua",
     "tests/nimbus_bookshelf_test.lua",

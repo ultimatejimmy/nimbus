@@ -188,7 +188,7 @@ Settings.DEFAULTS = {
     auto_sync_close = true,
     sync_highlights = true,
     sync_stats = true,
-    import_remote_stats = false,
+    import_remote_stats = true,
     library_view_mode = "cover",
     library_filter = "all",
     library_active_tab = "device",
@@ -423,6 +423,12 @@ function Settings.load()
     end
     if not merged.device_id or merged.device_id == "" then
         merged.device_id = sanitizeDeviceModel(detectDeviceModel()) .. "_" .. randomHex4()
+        dirty = true
+    end
+    -- Earlier versions saved this as off before there was any way to choose it.
+    if not merged.stats_import_migrated then
+        merged.import_remote_stats = true
+        merged.stats_import_migrated = true
         dirty = true
     end
     if Settings.autoImportFromBackupPlugin(merged, false) then

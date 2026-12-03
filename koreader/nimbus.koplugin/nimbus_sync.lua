@@ -23,6 +23,8 @@ local Hash = require("nimbus_hash")
 local Matcher = require("nimbus_matcher")
 local Merge = require("nimbus_merge")
 local Stats = require("nimbus_stats")
+local ok_loc, Localization = pcall(require, "localization_nimbus")
+local _ = (ok_loc and Localization and Localization.getHelper) and Localization:getHelper() or require("gettext")
 
 local Sync = {}
 
@@ -117,6 +119,9 @@ function Sync.saveCachedCatalog(catalog, merged_progress, meta_updates)
         last_stats_sig = (meta_updates and meta_updates.last_stats_sig) or prev.last_stats_sig,
         last_history_sig = (meta_updates and meta_updates.last_history_sig) or prev.last_history_sig,
         last_history_month = (meta_updates and meta_updates.last_history_month) or prev.last_history_month,
+        last_import_full_sig = (meta_updates and meta_updates.last_import_full_sig) or prev.last_import_full_sig,
+        stats_import_announced = (meta_updates and meta_updates.stats_import_announced) or prev.stats_import_announced,
+        stats_import_notice = (meta_updates and meta_updates.stats_import_notice) or prev.stats_import_notice,
         last_uploaded_annotations_sig = (meta_updates and meta_updates.last_uploaded_annotations_sig)
             or prev.last_uploaded_annotations_sig,
     }
@@ -1079,7 +1084,90 @@ function Sync.uploadStatsHistory(device_id, md5_to_id, current_month)
     return complete
 end
 
---- Syncs reading statistics for the active month (and optionally imports remote sessions).
+--- Adds other devices' reading to KOReader's statistics. Reads every month on the first run, once a
+-- day and when a device appears (which picks up newly opened books), otherwise the last two months.
+function Sync.importStats(device_id, md5_to_id, current_month)
+    local devices
+    Sync.listDevices(function(ok, list)
+        if ok then devices = list end
+    end)
+    if not devices then return false end
+    table.sort(devices)
+
+    local meta = Sync.loadCachedCatalogMeta()
+    local full_sig = os.date("!%Y-%m-%d") .. "|" .. table.concat(devices, ",")
+    local full = meta.last_import_full_sig ~= full_sig
+    local previous_month = os.date("!%Y-%m", Stats.getMonthStartTs(current_month) - 1)
+
+    local function list(path)
+        local found
+        Cloud.listDir(path, function(ok, entries)
+            if ok and type(entries) == "table" then found = entries end
+        end)
+        return found
+    end
+
+    local complete, added = true, 0
+    for _, dev in ipairs(devices) do
+        if dev ~= device_id then
+            local dir = "_sync/devices/" .. dev
+            local top = list(dir)
+            local has_sessions = false
+            for _, entry in ipairs(top or {}) do
+                if entry.name == "sessions" then has_sessions = true end
+            end
+            local files = has_sessions and list(dir .. "/sessions")
+            if not top or (has_sessions and not files) then complete = false end
+            for _, entry in ipairs(files or {}) do
+                local month = entry.name:match("^(%d%d%d%d%-%d%d)%.json$")
+                if month and (full or month >= previous_month) then
+                    local shard
+                    Cloud.downloadString(dir .. "/sessions/" .. entry.name, function(ok, body)
+                        if ok and body then shard = Http.jsonDecode(body) end
+                    end)
+                    local seconds
+                    if type(shard) == "table" and type(shard.sessions) == "table" then
+                        for _, s in ipairs(shard.sessions) do
+                            s.device_id = dev
+                        end
+                        -- One month at a time, so an interrupted sync keeps what it has done.
+                        seconds = Stats.importSessions(shard.sessions, md5_to_id)
+                    end
+                    if seconds then
+                        added = added + seconds
+                    else
+                        complete = false
+                    end
+                    Sync.yield()
+                end
+            end
+        end
+    end
+
+    local latest = Sync.loadCachedCatalogMeta()
+    local updates = {}
+    if complete then updates.last_import_full_sig = full_sig end
+    if added > 0 and not latest.stats_import_announced then
+        updates.stats_import_notice = added
+        updates.stats_import_announced = true
+    end
+    Sync.saveCachedCatalog(latest.catalog, latest.merged_progress, updates)
+    return complete, added
+end
+
+--- Returns the message about the first import, once, or nil.
+function Sync.consumeStatsNotice()
+    local meta = Sync.loadCachedCatalogMeta()
+    local seconds = tonumber(meta.stats_import_notice)
+    if not seconds or seconds <= 0 then return nil end
+    Sync.saveCachedCatalog(meta.catalog, meta.merged_progress, { stats_import_notice = 0 })
+    if seconds >= 3600 then
+        return string.format(_("Added %d h of reading from other devices"), math.floor(seconds / 3600 + 0.5))
+    end
+    return string.format(_("Added %d min of reading from other devices"), math.max(1, math.floor(seconds / 60 + 0.5)))
+end
+
+--- Syncs reading statistics: imports other devices' reading, then uploads this device's.
 function Sync.syncStats(cb, preloaded_catalog)
     if not Cloud.isConfigured() then
         if cb then cb(false, "Not configured") end
@@ -1093,6 +1181,13 @@ function Sync.syncStats(cb, preloaded_catalog)
     local function doSync(catalog)
         local month = os.date("!%Y-%m")
         local md5_to_id = Sync.statsBookMap(catalog)
+        -- Imported first, so rows another sync copied here are known before the upload.
+        if cfg.import_remote_stats then
+            local ok_imp, err = pcall(Sync.importStats, cfg.device_id, md5_to_id, month)
+            if not ok_imp then
+                Logger.warn("Stats import failed: " .. tostring(err))
+            end
+        end
         local function uploadHistory()
             local ok_hist, err = pcall(Sync.uploadStatsHistory, cfg.device_id, md5_to_id, month)
             if not ok_hist then

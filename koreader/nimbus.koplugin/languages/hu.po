@@ -605,9 +605,25 @@ msgstr "Kézi"
 msgid "Merge bookmarks, highlights, and notes across devices"
 msgstr "Könyvjelzők, kiemelések és jegyzetek egyesítése az eszközök között"
 
-# en-hash: e5ed16c60bea686866785fd914f93c16
-msgid "Merge reading time and session history across devices"
-msgstr "Olvasási idő és munkamenet-előzmények egyesítése az eszközök között"
+# en-hash: b53d9754cd99db841a884a6ba65380b6
+msgid "Send reading time and session history to your cloud library"
+msgstr "Olvasási idő és munkamenetek küldése a felhőkönyvtárba"
+
+# en-hash: f9a7ed1ba69c5bb70b8cb9042c25a66c
+msgid "Add Reading From Other Devices"
+msgstr "Más eszközök olvasásának hozzáadása"
+
+# en-hash: 99e9c613fdbf4befb28830814a68fe78
+msgid "Include it in KOReader's own reading statistics"
+msgstr "Bekerül a KOReader saját olvasási statisztikájába"
+
+# en-hash: e12edf791c841dc045954fdd39ed31d2
+msgid "Added %d h of reading from other devices"
+msgstr "%d óra olvasás hozzáadva más eszközökről"
+
+# en-hash: 7c18a82ac622b9e10d466afa9b1c7fb2
+msgid "Added %d min of reading from other devices"
+msgstr "%d perc olvasás hozzáadva más eszközökről"
 
 # en-hash: c51da2367ad7f55bbc0b222c8b48b104
 msgid "Merging reading progress..."

@@ -1,9 +1,9 @@
 --[[--
 nimbus_stats.lua
 Reads KOReader's settings/statistics.sqlite3 and aggregates page_stat_data into
-monthly Nimbus reading sessions (sessions/YYYY-MM.json), plus optional safe import. Each session
-carries its page rows as { page, start_time, duration, total_pages }, so other devices can add them
-to their own statistics.
+monthly Nimbus reading sessions (sessions/YYYY-MM.json), plus the import of other devices' reading. Each session
+carries its page rows as { page, start_time, duration, total_pages }, which other devices add to
+their own statistics.
 --]]
 
 local ok_ds, DataStorage = pcall(require, "datastorage")
@@ -26,6 +26,13 @@ local function getImportedDbPath()
     return base .. "/settings/nimbus/stats_imported.sqlite3"
 end
 
+local IMPORTED_SCHEMA = [[
+    CREATE TABLE IF NOT EXISTS %simported (
+        md5 TEXT NOT NULL, page INTEGER NOT NULL, start_time INTEGER NOT NULL,
+        UNIQUE (md5, start_time, page)
+    )
+]]
+
 local function importedKey(md5, page, start_time)
     return tostring(md5) .. "|" .. tostring(tonumber(page)) .. "|" .. tostring(tonumber(start_time))
 end
@@ -39,12 +46,7 @@ function Stats.recordImported(rows)
     local ok_open, conn = pcall(SQ3.open, getImportedDbPath())
     if not ok_open or not conn then return false end
     local ok = pcall(function()
-        conn:exec([[
-            CREATE TABLE IF NOT EXISTS imported (
-                md5 TEXT NOT NULL, page INTEGER NOT NULL, start_time INTEGER NOT NULL,
-                UNIQUE (md5, start_time, page)
-            )
-        ]])
+        conn:exec(string.format(IMPORTED_SCHEMA, ""))
         conn:exec("BEGIN")
         local stmt = conn:prepare("INSERT OR IGNORE INTO imported (md5, page, start_time) VALUES (?, ?, ?)")
         for _, r in ipairs(rows or {}) do
@@ -325,51 +327,180 @@ function Stats.exportMonthlySessions(md5_to_book_id, target_month)
     return by_month
 end
 
---- Safely imports remote sessions into KOReader's statistics.sqlite3 (idempotent).
-function Stats.importRemoteSessions(sessions, catalog_books)
-    if not ok_sq3 or not SQ3 or not sessions or #sessions == 0 then return 0 end
+local WEB_DEVICE_PREFIX = "Web-Browser_"
+
+--- Builds page rows for a web reader session, which only knows where it started and ended. The
+-- result depends on nothing but the session, so every device builds the same rows.
+function Stats.estimateRows(session)
+    local start = tonumber(session.start_time)
+    local duration = math.floor(tonumber(session.duration_sec) or 0)
+    if not start or duration <= 0 then return {} end
+    local function page(percent)
+        return math.min(100, math.max(1, math.floor((tonumber(percent) or 0) * 100) + 1))
+    end
+    local first = page(session.start_percent)
+    local span = math.max(1, page(session.end_percent) - first)
+    local count = math.min(span, duration)
+    local each = math.floor(duration / count)
+    local rows = {}
+    for i = 0, count - 1 do
+        local dur = (i == count - 1) and (duration - each * i) or each
+        rows[#rows + 1] = { first + math.floor(i * span / count), start + each * i, dur, 100 }
+    end
+    return rows
+end
+
+--- Adds other devices' reading to KOReader's statistics. Books this device has never opened are
+-- left for a later sync. KOReader sessions without page rows are skipped: their device sends the
+-- rows once it updates, and estimating them now would count that reading twice then.
+-- @param sessions table[] sessions from the cloud, each with device_id set
+-- @param md5_to_book_id table { [partial_md5] = book_id }
+-- @return number seconds of reading added, or nil if the databases couldn't be updated
+function Stats.importSessions(sessions, md5_to_book_id)
+    if not ok_sq3 or not SQ3 then return nil end
     local db_path = getStatsDbPath()
     local f = io.open(db_path, "rb")
     if not f then return 0 end
     f:close()
 
     local ok_open, conn = pcall(SQ3.open, db_path)
-    if not ok_open or not conn then return 0 end
+    if not ok_open or not conn then return nil end
 
-    local imported = 0
-    local md5_to_id = {}
-    local q_books, stmt_b = pcall(conn.prepare, conn, "SELECT id, md5 FROM book WHERE md5 IS NOT NULL")
-    if q_books and stmt_b then
+    local added, touched = 0, {}
+    local ok = pcall(function()
+        pcall(conn.rowexec, conn, "PRAGMA busy_timeout = 5000")
+        -- Attached, so rows and the record of them are written in one transaction.
+        conn:exec("ATTACH DATABASE '" .. getImportedDbPath():gsub("'", "''") .. "' AS nimbus")
+        conn:exec(string.format(IMPORTED_SCHEMA, "nimbus."))
+        conn:exec([[
+            CREATE TABLE IF NOT EXISTS nimbus.estimated (
+                md5 TEXT NOT NULL, start_time INTEGER NOT NULL, duration INTEGER NOT NULL,
+                UNIQUE (md5, start_time)
+            )
+        ]])
+
+        local local_books = {}
+        local books = conn:prepare("SELECT id, md5 FROM book WHERE md5 IS NOT NULL ORDER BY last_open")
         while true do
-            local row = stmt_b:step()
+            local row = books:step()
             if not row then break end
-            md5_to_id[row[2]] = tonumber(row[1])
+            local_books[row[2]] = tonumber(row[1])
         end
-        stmt_b:close()
-    end
+        books:close()
 
-    pcall(conn.exec, conn, "BEGIN TRANSACTION")
-    local ok_ins, ins_stmt = pcall(conn.prepare, conn,
-        "INSERT OR IGNORE INTO page_stat_data (id_book, page, start_time, duration, total_pages) VALUES (?, ?, ?, ?, ?)")
-    if ok_ins and ins_stmt then
-        for _, s in ipairs(sessions) do
-            local pmd5 = s.partial_md5
-            if (not pmd5 or pmd5 == "") and catalog_books and catalog_books[s.book_id] and catalog_books[s.book_id].hashes then
-                pmd5 = catalog_books[s.book_id].hashes.partial_md5
-            end
-            local id_book = pmd5 and md5_to_id[pmd5]
-            if id_book and s.start_time and s.duration_sec then
-                ins_stmt:reset()
-                ins_stmt:bind(id_book, 1, tonumber(s.start_time), tonumber(s.duration_sec), 100)
-                local ok_step = pcall(ins_stmt.step, ins_stmt)
-                if ok_step then imported = imported + 1 end
+        -- A cloud book can be filed here under any of the md5s linked to it.
+        local linked = {}
+        for md5, book_id in pairs(md5_to_book_id or {}) do
+            if local_books[md5] and (not linked[book_id] or md5 < linked[book_id]) then
+                linked[book_id] = md5
             end
         end
-        ins_stmt:close()
-    end
-    pcall(conn.exec, conn, "COMMIT")
+
+        conn:exec("BEGIN")
+        local function prepare(sql) return conn:prepare(sql) end
+        local recorded = prepare("SELECT 1 FROM nimbus.imported WHERE md5 = ? AND page = ? AND start_time = ?")
+        local record = prepare("INSERT OR IGNORE INTO nimbus.imported (md5, page, start_time) VALUES (?, ?, ?)")
+        local present = prepare("SELECT 1 FROM page_stat_data WHERE id_book = ? AND page = ? AND start_time = ?")
+        local insert = prepare("INSERT OR IGNORE INTO page_stat_data (id_book, page, start_time, duration, total_pages) VALUES (?, ?, ?, ?, ?)")
+        local get_estimate = prepare("SELECT duration FROM nimbus.estimated WHERE md5 = ? AND start_time = ?")
+        local set_estimate = prepare("INSERT OR REPLACE INTO nimbus.estimated (md5, start_time, duration) VALUES (?, ?, ?)")
+        local window = prepare("SELECT page, start_time, duration FROM nimbus.imported JOIN page_stat_data USING (page, start_time) WHERE md5 = ? AND id_book = ? AND start_time >= ? AND start_time < ?")
+        local remove = prepare("DELETE FROM page_stat_data WHERE id_book = ? AND page = ? AND start_time = ?")
+        local forget = prepare("DELETE FROM nimbus.imported WHERE md5 = ? AND start_time >= ? AND start_time < ?")
+
+        local function exists(stmt, a, b, c)
+            local found = stmt:reset():bind(a, b, c):step() ~= nil
+            stmt:reset()
+            return found
+        end
+
+        -- Adds one row unless it was imported before (and perhaps deleted since).
+        -- A row already here is left unrecorded, so a device's own reading is still uploaded.
+        local function addRow(md5, id_book, row, estimated)
+            local page, start, duration, total = tonumber(row[1]), tonumber(row[2]), tonumber(row[3]), tonumber(row[4])
+            if not (page and start and duration and total) then return 0 end
+            if exists(recorded, md5, page, start) then return 0 end
+            local here = exists(present, id_book, page, start)
+            -- Estimated rows can only be copies of an import, so those are recorded either way.
+            if estimated or not here then record:reset():bind(md5, page, start):step() end
+            if here then return 0 end
+            insert:reset():bind(id_book, page, start, duration, total):step()
+            touched[id_book] = true
+            return duration
+        end
+
+        for _, s in ipairs(sessions or {}) do
+            local md5 = type(s.partial_md5) == "string" and local_books[s.partial_md5] and s.partial_md5
+                or linked[s.book_id]
+            local id_book = md5 and local_books[md5]
+            if id_book and type(s.rows) == "table" then
+                for _, row in ipairs(s.rows) do
+                    added = added + addRow(md5, id_book, row, false)
+                end
+            elseif id_book and tostring(s.device_id):sub(1, #WEB_DEVICE_PREFIX) == WEB_DEVICE_PREFIX then
+                local rows = Stats.estimateRows(s)
+                local start, duration = tonumber(s.start_time), math.floor(tonumber(s.duration_sec) or 0)
+                if #rows > 0 then
+                    local old = get_estimate:reset():bind(md5, start):step()
+                    local old_duration = old and tonumber(old[1])
+                    get_estimate:reset()
+                    local replaced, wanted = 0, true
+                    -- The web reader saves a session as it goes, so a longer one replaces its rows.
+                    if old_duration and old_duration >= duration then
+                        wanted = false
+                    elseif old_duration then
+                        local stale = {}
+                        window:reset():bind(md5, id_book, start, start + old_duration)
+                        while true do
+                            local row = window:step()
+                            if not row then break end
+                            stale[#stale + 1] = { tonumber(row[1]), tonumber(row[2]), tonumber(row[3]) }
+                        end
+                        window:reset()
+                        -- None left means they were deleted here, so they stay deleted.
+                        wanted = #stale > 0
+                        if wanted then
+                            for _, row in ipairs(stale) do
+                                remove:reset():bind(id_book, row[1], row[2]):step()
+                                replaced = replaced + row[3]
+                            end
+                            forget:reset():bind(md5, start, start + old_duration):step()
+                            touched[id_book] = true
+                        end
+                    end
+                    if wanted then
+                        local gained = 0
+                        for _, row in ipairs(rows) do
+                            gained = gained + addRow(md5, id_book, row, true)
+                        end
+                        added = added + math.max(0, gained - replaced)
+                    end
+                    if not old_duration or duration > old_duration then
+                        set_estimate:reset():bind(md5, start, duration):step()
+                    end
+                end
+            end
+        end
+
+        for _, stmt in ipairs({ recorded, record, present, insert, get_estimate, set_estimate, window, remove, forget }) do
+            stmt:close()
+        end
+
+        -- KOReader keeps each book's totals, worked out from the rescaled page_stat view.
+        for id_book in pairs(touched) do
+            local id = string.format("%d", id_book)
+            local seconds = conn:rowexec("SELECT sum(duration) FROM page_stat WHERE id_book = " .. id)
+            if seconds then
+                conn:exec("UPDATE book SET total_read_time = " .. string.format("%d", tonumber(seconds))
+                    .. ", total_read_pages = (SELECT count(DISTINCT page) FROM page_stat WHERE id_book = " .. id
+                    .. ") WHERE id = " .. id)
+            end
+        end
+        conn:exec("COMMIT")
+    end)
+    if not ok then pcall(conn.exec, conn, "ROLLBACK") end
     conn:close()
-    return imported
+    return ok and added or nil
 end
 
 return Stats

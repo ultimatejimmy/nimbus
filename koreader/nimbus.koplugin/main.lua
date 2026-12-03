@@ -821,7 +821,10 @@ function Nimbus:onCloseDocument()
             if cfg.sync_stats and cloud_ok then
                 Sync.syncStats()
             end
-        end, nil, {
+        end, function()
+            local notice = Sync.consumeStatsNotice()
+            if notice then Widgets.showToast(notice, 4) end
+        end, {
             priority = "interactive_bg",
             task = "close_sync",
             dedupe_key = "nimbus:close_sync:" .. tostring(pmd5_hint or filepath),

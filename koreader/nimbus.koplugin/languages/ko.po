@@ -605,9 +605,25 @@ msgstr "수동"
 msgid "Merge bookmarks, highlights, and notes across devices"
 msgstr "기기 간 책갈피, 형광펜 및 메모 병합"
 
-# en-hash: e5ed16c60bea686866785fd914f93c16
-msgid "Merge reading time and session history across devices"
-msgstr "기기 간 읽기 시간 및 세션 기록 병합"
+# en-hash: b53d9754cd99db841a884a6ba65380b6
+msgid "Send reading time and session history to your cloud library"
+msgstr "독서 시간과 세션 기록을 클라우드 서재로 보내기"
+
+# en-hash: f9a7ed1ba69c5bb70b8cb9042c25a66c
+msgid "Add Reading From Other Devices"
+msgstr "다른 기기의 독서 기록 추가"
+
+# en-hash: 99e9c613fdbf4befb28830814a68fe78
+msgid "Include it in KOReader's own reading statistics"
+msgstr "KOReader 자체 독서 통계에 포함"
+
+# en-hash: e12edf791c841dc045954fdd39ed31d2
+msgid "Added %d h of reading from other devices"
+msgstr "다른 기기의 독서 %d시간을 추가했습니다"
+
+# en-hash: 7c18a82ac622b9e10d466afa9b1c7fb2
+msgid "Added %d min of reading from other devices"
+msgstr "다른 기기의 독서 %d분을 추가했습니다"
 
 # en-hash: c51da2367ad7f55bbc0b222c8b48b104
 msgid "Merging reading progress..."

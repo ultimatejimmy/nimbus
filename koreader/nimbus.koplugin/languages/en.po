@@ -455,8 +455,20 @@ msgstr "Manual"
 msgid "Merge bookmarks, highlights, and notes across devices"
 msgstr "Merge bookmarks, highlights, and notes across devices"
 
-msgid "Merge reading time and session history across devices"
-msgstr "Merge reading time and session history across devices"
+msgid "Send reading time and session history to your cloud library"
+msgstr "Send reading time and session history to your cloud library"
+
+msgid "Add Reading From Other Devices"
+msgstr "Add Reading From Other Devices"
+
+msgid "Include it in KOReader's own reading statistics"
+msgstr "Include it in KOReader's own reading statistics"
+
+msgid "Added %d h of reading from other devices"
+msgstr "Added %d h of reading from other devices"
+
+msgid "Added %d min of reading from other devices"
+msgstr "Added %d min of reading from other devices"
 
 msgid "Merging reading progress..."
 msgstr "Merging reading progress..."

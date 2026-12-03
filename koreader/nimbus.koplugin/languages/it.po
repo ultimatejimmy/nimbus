@@ -605,9 +605,25 @@ msgstr "Manuale"
 msgid "Merge bookmarks, highlights, and notes across devices"
 msgstr "Unisci segnalibri, evidenziazioni e note tra i dispositivi"
 
-# en-hash: e5ed16c60bea686866785fd914f93c16
-msgid "Merge reading time and session history across devices"
-msgstr "Unisci tempo di lettura e cronologia sessioni tra i dispositivi"
+# en-hash: b53d9754cd99db841a884a6ba65380b6
+msgid "Send reading time and session history to your cloud library"
+msgstr "Invia tempo di lettura e sessioni alla tua libreria cloud"
+
+# en-hash: f9a7ed1ba69c5bb70b8cb9042c25a66c
+msgid "Add Reading From Other Devices"
+msgstr "Aggiungi letture da altri dispositivi"
+
+# en-hash: 99e9c613fdbf4befb28830814a68fe78
+msgid "Include it in KOReader's own reading statistics"
+msgstr "Includile nelle statistiche di lettura di KOReader"
+
+# en-hash: e12edf791c841dc045954fdd39ed31d2
+msgid "Added %d h of reading from other devices"
+msgstr "Aggiunte %d h di lettura da altri dispositivi"
+
+# en-hash: 7c18a82ac622b9e10d466afa9b1c7fb2
+msgid "Added %d min of reading from other devices"
+msgstr "Aggiunti %d min di lettura da altri dispositivi"
 
 # en-hash: c51da2367ad7f55bbc0b222c8b48b104
 msgid "Merging reading progress..."

@@ -949,7 +949,7 @@ function UISettings.showSettingsDialog(on_finish_cb)
                 ))
                 table.insert(vg, Widgets.createCheckboxRow(
                     _("Sync Reading Statistics"),
-                    _("Merge reading time and session history across devices"),
+                    _("Send reading time and session history to your cloud library"),
                     cfg.sync_stats,
                     inner_w,
                     function()
@@ -959,6 +959,20 @@ function UISettings.showSettingsDialog(on_finish_cb)
                         reopen()
                     end
                 ))
+                if cfg.sync_stats then
+                    table.insert(vg, Widgets.createCheckboxRow(
+                        _("Add Reading From Other Devices"),
+                        _("Include it in KOReader's own reading statistics"),
+                        cfg.import_remote_stats,
+                        inner_w,
+                        function()
+                            closeDlg()
+                            cfg.import_remote_stats = not cfg.import_remote_stats
+                            Settings.save(cfg)
+                            reopen()
+                        end
+                    ))
+                end
                 table.insert(vg, VerticalSpan:new{ width = sc(4) })
                 table.insert(vg, Widgets.createSettingRow(
                     _("CrossPoint / Sink / KOSync"),
