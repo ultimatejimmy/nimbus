@@ -146,6 +146,7 @@ local function showWebDAVInputDialog(on_finish_cb)
                     cfg.provider = Constants.CLOUD_PROVIDERS.WEBDAV
                     cfg.provider_user_selected = true
                     Settings.save(cfg)
+                    Sync.clearCachedCatalog()
                     Widgets.showToast(_("WebDAV settings saved."), 2)
                     if on_finish_cb then UIManager:nextTick(on_finish_cb) end
                 end,
@@ -382,6 +383,7 @@ function UISettings.showCloudConfigDialog(provider, on_finish_cb)
                             cfg.provider = provider
                             cfg.provider_user_selected = true
                             Settings.save(cfg)
+                            Sync.clearCachedCatalog()
                             Widgets.showToast(string.format(_("Connected to %s successfully!"), prov_label), 3)
                             if on_finish_cb then UIManager:nextTick(on_finish_cb) end
                             return

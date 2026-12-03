@@ -298,7 +298,8 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
         end
     end
 
-    local has_catalog = (type(catalog) == "table" and type(catalog.books) == "table" and (catalog.version ~= nil or next(catalog.books) ~= nil))
+    -- An empty catalog still counts: it means none of these books are in this cloud.
+    local has_catalog = (type(catalog) == "table" and type(catalog.books) == "table")
     local links = Settings.loadBookLinks()
     local pending_links = {}
     local prev_by_path = {}
@@ -852,7 +853,7 @@ function Scanner.getCachedLocalBooks(catalog, open_doc_info)
         return Scanner.scanLocalBooks(catalog, open_doc_info)
     end
 
-    local has_catalog = (type(catalog) == "table" and type(catalog.books) == "table" and next(catalog.books) ~= nil)
+    local has_catalog = (type(catalog) == "table" and type(catalog.books) == "table")
     local links = Settings.loadBookLinks()
     for _, item in ipairs(cached) do
         local cid = links.by_path[item.local_path] or item.cloud_id

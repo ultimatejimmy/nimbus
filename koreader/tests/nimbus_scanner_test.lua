@@ -396,4 +396,34 @@ describe("nimbus_scanner", function()
         local links_after = Settings.loadBookLinks()
         assert.is_nil(links_after.by_path[series_book])
     end)
+
+    it("drops cloud status when the catalog is empty and restores it on switching back", function()
+        mkdir_p(tmp_root .. "/switch")
+        local book_path = tmp_root .. "/switch/Dune.epub"
+        write_bytes(book_path, "dune-switch-bytes")
+        Settings.save({ provider = "gdrive", custom_books_dirs = { tmp_root .. "/switch" } })
+
+        local full = {
+            version = 1,
+            books = { c1 = { id = "c1", title = "Dune", folder = "Books/Dune [c1]" } },
+        }
+        Settings.linkBook(book_path, "c1")
+        assert.is_true(Scanner.scanLocalBooks(full)[1].is_in_cloud)
+
+        -- Cleared cache after a switch, then a new cloud with nothing in it.
+        for _, empty in ipairs({ { books = {} }, { version = 1, books = {} } }) do
+            Scanner.getCachedLocalBooks(full)
+            local cached = Scanner.getCachedLocalBooks(empty)[1]
+            assert.is_false(cached.is_in_cloud)
+            assert.is_nil(cached.cloud_id)
+            assert.is_nil(cached.folder)
+            assert.are.equal(book_path, cached.id)
+
+            local scanned = Scanner.scanLocalBooks(empty)[1]
+            assert.is_false(scanned.is_in_cloud)
+            assert.is_nil(scanned.cloud_id)
+        end
+
+        assert.are.equal("c1", Scanner.getCachedLocalBooks(full)[1].cloud_id)
+    end)
 end)

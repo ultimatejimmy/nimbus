@@ -862,6 +862,8 @@ function UILibrary.buildView(on_open_book, opts)
                                 local cloud_changed = (after_cfg.remote_root or "") ~= prev_root
                                     or (after_cfg.provider or "") ~= prev_prov
                                     or now_conn ~= prev_conn
+                                    -- Signing in again or editing WebDAV drops the cached catalog.
+                                    or R.Sync.loadCachedCatalogMeta().saved_at == 0
                                 if cloud_changed then
                                     catalog_data = { books = {} }
                                     merged_progress = {}
