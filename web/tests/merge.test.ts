@@ -49,6 +49,52 @@ describe('merge engine against spec/fixtures', () => {
     });
   });
 
+  describe('page rows', () => {
+    const shard = (device_id: string, sessions: any[]) => ({ version: 1, device_id, month: '2026-12', sessions });
+    const session = (rows: [number, number, number, number][], extra = {}) => ({
+      book_id: 'b',
+      start_time: rows[0][1],
+      duration_sec: rows.reduce((sum, r) => sum + r[2], 0),
+      pages_read: rows.length,
+      rows,
+      ...extra,
+    });
+    const first: [number, number, number, number] = [10, 1000, 30, 100];
+    const second: [number, number, number, number] = [11, 1030, 40, 100];
+    const third: [number, number, number, number] = [12, 1070, 50, 100];
+
+    it('counts rows copied to another device once', () => {
+      const merged = mergeSessions([
+        shard('kobo', [session([first, second])]),
+        shard('kindle', [session([first, second])]),
+      ]);
+      expect(merged).toHaveLength(1);
+      expect(merged[0].duration_sec).toBe(70);
+      expect(merged[0].rows).toBeUndefined();
+    });
+
+    it('trims a session down to the rows no other session counted', () => {
+      const merged = mergeSessions([
+        shard('kobo', [session([first, second])]),
+        shard('kindle', [session([second, third])]),
+      ]);
+      expect(merged.map((s) => [s.device_id, s.start_time, s.duration_sec, s.pages_read])).toEqual([
+        ['kobo', 1000, 70, 2],
+        ['kindle', 1070, 50, 1],
+      ]);
+      expect(merged[1].start_percent).toBe(0.12);
+    });
+
+    it('leaves sessions without rows and other books alone', () => {
+      const merged = mergeSessions([
+        shard('kobo', [session([first])]),
+        shard('web', [{ book_id: 'b', start_time: 1000, duration_sec: 30 }]),
+        shard('kindle', [session([first], { book_id: 'other' })]),
+      ]);
+      expect(merged.reduce((sum, s) => sum + s.duration_sec, 0)).toBe(90);
+    });
+  });
+
   it('ignores non-array sessions such as Lua empty object {}', () => {
     const merged = mergeSessions([
       { version: 1, device_id: 'Kobo', updated_at: '', sessions: {} as any },

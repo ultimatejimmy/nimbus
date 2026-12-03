@@ -101,6 +101,51 @@ export function mergeAnnotations(shards: AnnotationsShard[]): Record<string, Mer
   return out;
 }
 
+/**
+ * Counts each KOReader page row once. Rows copied between devices (by KOReader's own statistics
+ * sync, say) would otherwise add the same reading again. Sessions without rows are left as they are.
+ */
+function countRowsOnce(sessions: ReadingSession[]): ReadingSession[] {
+  const seen = new Set<string>();
+  // The fullest session claims its rows first, so the same one wins on every run.
+  const order = [...sessions].sort(
+    (a, b) =>
+      a.start_time - b.start_time ||
+      (b.rows?.length || 0) - (a.rows?.length || 0) ||
+      (a.device_id || '').localeCompare(b.device_id || ''),
+  );
+  const out: ReadingSession[] = [];
+  for (const session of order) {
+    const { rows, ...rest } = session;
+    if (!Array.isArray(rows) || rows.length === 0) {
+      out.push(rest);
+      continue;
+    }
+    const fresh = rows.filter(([page, start]) => {
+      const key = `${session.book_id}|${page}|${start}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (fresh.length === rows.length) {
+      out.push(rest);
+      continue;
+    }
+    if (fresh.length === 0) continue;
+    const percent = ([page, , , total]: [number, number, number, number]) =>
+      total > 0 ? Math.min(1, Math.max(0, page / total)) : 0;
+    out.push({
+      ...rest,
+      start_time: fresh[0][1],
+      duration_sec: Math.max(1, fresh.reduce((sum, row) => sum + row[2], 0)),
+      pages_read: fresh.filter((row, i) => i === 0 || row[0] !== fresh[i - 1][0]).length,
+      start_percent: percent(fresh[0]),
+      end_percent: percent(fresh[fresh.length - 1]),
+    });
+  }
+  return out;
+}
+
 export function mergeSessions(shards: SessionsShard[]): ReadingSession[] {
   const dedup = new Map<string, ReadingSession>();
   for (const shard of shards || []) {
@@ -120,7 +165,7 @@ export function mergeSessions(shards: SessionsShard[]): ReadingSession[] {
       }
     }
   }
-  return Array.from(dedup.values()).sort((a, b) => {
+  return countRowsOnce(Array.from(dedup.values())).sort((a, b) => {
     if (a.start_time !== b.start_time) return a.start_time - b.start_time;
     const bc = a.book_id.localeCompare(b.book_id);
     if (bc !== 0) return bc;

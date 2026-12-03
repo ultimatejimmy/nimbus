@@ -132,6 +132,8 @@ export interface ReadingSession {
   start_percent?: number;
   end_percent?: number;
   device_id?: string;
+  /** KOReader page rows: [page, start_time, duration, total_pages]. Dropped once merged. */
+  rows?: [number, number, number, number][];
 }
 
 export interface ReadingGoals {
