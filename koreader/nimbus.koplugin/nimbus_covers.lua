@@ -215,8 +215,22 @@ local function normalizeToRGB24(src_bb)
     pcall(function() clean_bb:fill(Blitbuffer.COLOR_WHITE) end)
     local has_alpha = (bb_type == Blitbuffer.TYPE_BBRGB32 or bb_type == Blitbuffer.TYPE_BB8A)
     local ok_blit = false
-    if has_alpha and clean_bb.alphablitFrom then
-        ok_blit = pcall(function() clean_bb:alphablitFrom(src_bb, 0, 0, 0, 0, w, h) end)
+    if has_alpha then
+        -- Alpha blitting straight into a 24-bit buffer aborts KOReader (pcall cannot catch it),
+        -- so flatten onto a white 32-bit buffer and copy that across.
+        ok_blit = pcall(function()
+            local rgba = src_bb
+            if bb_type ~= Blitbuffer.TYPE_BBRGB32 then
+                rgba = Blitbuffer.new(w, h, Blitbuffer.TYPE_BBRGB32)
+                rgba:blitFrom(src_bb, 0, 0, 0, 0, w, h)
+            end
+            local flat = Blitbuffer.new(w, h, Blitbuffer.TYPE_BBRGB32)
+            flat:fill(Blitbuffer.COLOR_WHITE)
+            flat:alphablitFrom(rgba, 0, 0, 0, 0, w, h)
+            clean_bb:blitFrom(flat, 0, 0, 0, 0, w, h)
+            flat:free()
+            if rgba ~= src_bb then rgba:free() end
+        end)
     end
     if not ok_blit and clean_bb.blitFrom then
         ok_blit = pcall(function() clean_bb:blitFrom(src_bb, 0, 0, 0, 0, w, h) end)
