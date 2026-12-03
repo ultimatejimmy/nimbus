@@ -103,6 +103,7 @@ Given all device annotation maps `{ device_id -> { books: { book_id -> Annotatio
   1. Highest `updated_at` (Unix epoch seconds).
   2. Tie-breaker: `deleted == true` wins if `updated_at` is equal (safe tombstone propagation).
   3. Tie-breaker: record with non-empty `note`, then lexicographically greatest `device_id`.
+- KOReader also writes `drawer` (highlight style), `text_edited`, and for PDFs `pdf` (`page`, `pos0`, `pos1`, `pboxes`, and for multi-page highlights `ext`, a list of `page`, `pos0`, `pos1`, `pboxes`) in place of the `pos0`/`pos1` strings. Other clients keep these fields as they are.
 - Tombstone records (`"deleted": true`) are retained in the merged state so deletions propagate to offline devices, and filtered out when displaying active highlights in the UI.
 - Sort active annotations for a book by `percent` ascending, then `created_at` ascending, then `id` ascending.
 

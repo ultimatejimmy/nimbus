@@ -617,6 +617,7 @@ function UILibrary.buildView(on_open_book, opts)
                     shelf_cache.mergeLocalProgressIntoMerged()
                     sync_error = nil
                     refreshLocalBooks(false)
+                    require("nimbus_annotations").publishExisting(R.Scanner.getCachedLocalBooks(catalog_data))
                 else
                     sync_error = tostring((type(res) == "table" and res.err) or res or "sync_error")
                 end

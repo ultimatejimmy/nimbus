@@ -117,6 +117,8 @@ function Sync.saveCachedCatalog(catalog, merged_progress, meta_updates)
         last_stats_sig = (meta_updates and meta_updates.last_stats_sig) or prev.last_stats_sig,
         last_history_sig = (meta_updates and meta_updates.last_history_sig) or prev.last_history_sig,
         last_history_month = (meta_updates and meta_updates.last_history_month) or prev.last_history_month,
+        last_uploaded_annotations_sig = (meta_updates and meta_updates.last_uploaded_annotations_sig)
+            or prev.last_uploaded_annotations_sig,
     }
     local json_p = getCatalogCachePaths()
     return Settings.writeJsonCache(json_p, payload)
@@ -624,20 +626,60 @@ function Sync.uploadDeviceProgress(progress_books, cb, opts)
     end)
 end
 
-function Sync.uploadDeviceAnnotations(annotations_books, cb)
-    local cfg = Settings.load()
-    local payload = {
-        version = Constants.SCHEMA_VERSION,
-        device_id = cfg.device_id,
-        updated_at = os.date("!%Y-%m-%dT%H:%M:%SZ"),
-        books = annotations_books or {},
-    }
-    local rel = "_sync/devices/" .. cfg.device_id .. "/annotations.json"
-    Cloud.uploadString(rel, Http.jsonEncode(payload), "application/json", function(ok, err)
-        if not ok then
-            Sync.enqueue({ type = "upload_json", rel_path = rel, body = Http.jsonEncode(payload) })
-        end
+--- Uploads this device's highlight records if they changed. A failure leaves the signature
+-- unset, so the next sync or reconnect sends the then-current records instead of a queued copy.
+function Sync.uploadDeviceAnnotations(cb)
+    local function done(ok, err)
         if cb then cb(ok, err) end
+    end
+    local cfg = Settings.load()
+    if not cfg.sync_highlights then return done(true) end
+    local books = require("nimbus_annotations").ownBooks()
+    if next(books) == nil then return done(true) end
+
+    local ids = {}
+    for book_id in pairs(books) do table.insert(ids, book_id) end
+    table.sort(ids)
+    local parts = { cfg.device_id }
+    for _, book_id in ipairs(ids) do
+        for _, rec in ipairs(books[book_id]) do
+            table.insert(parts, string.format("%s:%s:%s:%s", book_id, rec.id, tostring(rec.updated_at), tostring(rec.deleted)))
+        end
+    end
+    local sig = Hash.sha256String(table.concat(parts, "|"))
+    if sig and Sync.loadCachedCatalogMeta().last_uploaded_annotations_sig == sig then return done(true) end
+
+    local rel = "_sync/devices/" .. cfg.device_id .. "/annotations.json"
+    Cloud.downloadString(rel, function(ok_dl, body)
+        -- Keep what is already in the cloud, in case the local state file was lost.
+        if not ok_dl and body ~= "not_found" then return done(false, body) end
+        local remote = ok_dl and Http.jsonDecode(body) or nil
+        if ok_dl and type(remote) ~= "table" then return done(false, "Invalid annotations.json") end
+        local merged = Merge.mergeAnnotations({
+            { device_id = cfg.device_id, books = (remote and remote.books) or {} },
+            { device_id = cfg.device_id, books = books },
+        })
+        local out = {}
+        for book_id, lists in pairs(merged) do
+            if #lists.all > 0 then out[book_id] = lists.all end
+        end
+        local encoded = Http.jsonEncode({
+            version = Constants.SCHEMA_VERSION,
+            device_id = cfg.device_id,
+            updated_at = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+            books = out,
+        })
+        Cloud.uploadString(rel, encoded, "application/json", function(ok, err)
+            if ok and sig then
+                local meta = Sync.loadCachedCatalogMeta()
+                Sync.saveCachedCatalog(meta.catalog, meta.merged_progress, {
+                    last_uploaded_annotations_sig = sig,
+                })
+            elseif not ok then
+                Logger.warn("Highlight upload failed: " .. tostring(err))
+            end
+            done(ok, err)
+        end)
     end)
 end
 
@@ -1456,6 +1498,14 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
         if completed then return end
         completed = true
         finishSlot()
+        if ok_res then
+            -- In this process, not the sync's subprocess: it is the only writer of the highlight records.
+            local ok_pub, err = pcall(function()
+                local Scanner = require("nimbus_scanner")
+                require("nimbus_annotations").publishExisting(Scanner.getCachedLocalBooks((Sync.loadCachedCatalog())))
+            end)
+            if not ok_pub then Logger.warn("Could not collect existing highlights: " .. tostring(err)) end
+        end
         if on_complete then on_complete(ok_res, val) end
     end
 
