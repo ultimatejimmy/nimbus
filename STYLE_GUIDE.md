@@ -45,7 +45,7 @@ Keep files small, single-purpose (target **under 450 lines per file**), and stri
 - **Feather SVG Icons**: Uniform `stroke="#000000" stroke-width="1.2"` across all header and row icons.
 - **Header Density**: Keep the top-right header to at most **1–2 action icons** (`[⋯]` in Home Screen mode; `[⋯]` + `[✕]` in Plugin Overlay mode). Place search directly in the header bar (`[ 🔍 Search library... ]`) and filter/view/sync in the sub-toolbar below the tabs.
 - **Home Screen Neutrality**: When running as the KOReader Home Screen, show `[☰]` (to open KOReader's native top menu) without `"Nimbus"` branding or an `X` close button.
-- **Neutral Terminology**: Never use trademarked terms such as `"Whispersync"` in UI copy, settings, or comments; use `"Reading Sync"` / `"Auto-Jump to Latest Page"`.
+- **Neutral Terminology**: Never use trademarked terms such as `"Whispersync"` in UI copy, settings, or comments; use `"Reading Sync"`.
 
 ### Typography
 Always use KOReader's fontmap slots (`tfont` / `cfont`) rather than hardcoded `.ttf` filenames so Nimbus automatically inherits KOReader / SimpleUI font choices.

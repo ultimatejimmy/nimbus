@@ -74,9 +74,6 @@ msgstr "Auto"
 msgid "Auto-Download New Books"
 msgstr "Auto-Download New Books"
 
-msgid "Auto-Jump to Latest Page"
-msgstr "Auto-Jump to Latest Page"
-
 msgid "Automatically download newly added cloud books to this device"
 msgstr "Automatically download newly added cloud books to this device"
 
@@ -422,15 +419,6 @@ msgstr "In Cloud"
 msgid "Input"
 msgstr "Input"
 
-msgid "Jump"
-msgstr "Jump"
-
-msgid "Jump automatically when another device is ahead (otherwise ask)"
-msgstr "Jump automatically when another device is ahead (otherwise ask)"
-
-msgid "Jump forward to %.1f%% from %s?"
-msgstr "Jump forward to %.1f%% from %s?"
-
 msgid "Jumped to %.1f%% from %s"
 msgstr "Jumped to %.1f%% from %s"
 
@@ -748,9 +736,6 @@ msgstr "Show in Files"
 
 msgid "Sink / KOSync Server URL"
 msgstr "Sink / KOSync Server URL"
-
-msgid "Stay Here"
-msgstr "Stay Here"
 
 msgid "Storage Provider"
 msgstr "Storage Provider"

@@ -339,12 +339,78 @@ function Nimbus:getDocProps()
     }
 end
 
+-- Identifies the place in the open book, plus a finished/on hold mark set by the reader.
+function Nimbus:getPositionKey()
+    local ui = self.ui
+    local pos = (ui.document.getXPointer and ui.document:getXPointer())
+        or (ui.paging and ui.paging.current_page)
+    local summary = ui.doc_settings and ui.doc_settings:readSetting("summary")
+    local status = summary and summary.status
+    if status ~= "complete" and status ~= "abandoned" then status = "" end
+    return tostring(pos) .. "|" .. status
+end
+
+-- When this device last moved to its current position. Syncing compares this with other
+-- devices' timestamps, so merely opening a book must not make its position look new.
+function Nimbus:stampPosition()
+    local ds = self.ui and self.ui.doc_settings
+    if not ds or not self.ui.document then return os.time() end
+    local key = self:getPositionKey()
+    local rec = ds:readSetting("nimbus_position")
+    if rec and rec.key == key then return rec.updated_at end
+    local ts
+    if rec then
+        ts = os.time()
+    else
+        -- First time seen: the settings file dates from the last read (0 if never opened).
+        local ok_lfs, lfs = pcall(require, "libs/libkoreader-lfs")
+        ts = ok_lfs and ds.source_candidate and lfs.attributes(ds.source_candidate, "modification") or 0
+    end
+    ds:saveSetting("nimbus_position", { key = key, updated_at = ts })
+    return ts
+end
+
+-- KOReader sends this just before writing the book's settings (autosave, suspend).
+function Nimbus:onSaveSettings()
+    if self.ui and self.ui.document then self:stampPosition() end
+end
+
+-- Sink or KOReader's KOSync, when set to sync automatically, does the jumping itself.
+-- Returns its server and username, or nil when Nimbus is on its own.
+function Nimbus:getExternalSync()
+    for _, name in ipairs({ "sink", "kosync" }) do
+        local plugin = self.ui and self.ui[name]
+        local s = plugin and plugin.settings
+        if s and s.auto_sync and s.username and s.username ~= "" then
+            local server
+            if name == "sink" then
+                server = s.server_url
+            else
+                server = s.custom_server
+                if not server or server == "" then server = "https://sync.koreader.rocks" end
+            end
+            return { name = name, server = tostring(server or ""):gsub("/+$", ""), username = s.username }
+        end
+    end
+end
+
+-- False when the bridge is off, or the other plugin already reads and writes the same account.
+function Nimbus:useKOSyncBridge(cfg, external)
+    if not KOSync.isConfigured(cfg) then return false end
+    return not (external and external.username == cfg.kosync_username
+        and external.server == tostring(cfg.kosync_server or ""):gsub("/+$", ""))
+end
+
 function Nimbus:getCurrentProgressState(book_id, partial_md5)
     local ui = self.ui
     if not ui or not ui.document then return nil end
     local ds = ui.doc_settings
-    local pct = (ds and ds:readSetting("percent_finished")) or 0
-    local page = ui.document.getCurrentPage and ui.document:getCurrentPage() or nil
+    -- percent_finished in the settings is only as fresh as the last save, so ask the reader.
+    local view = ui.rolling or ui.paging
+    local pct = (view and view.getLastPercent and view:getLastPercent())
+        or (ds and ds:readSetting("percent_finished")) or 0
+    local page = (ui.paging and ui.paging.current_page)
+        or (ui.document.getCurrentPage and ui.document:getCurrentPage()) or nil
     local total = ui.document.getPageCount and ui.document:getPageCount() or nil
     local xpointer = (ui.document.getXPointer and ui.document:getXPointer())
         or (ds and ds:readSetting("last_xpointer"))
@@ -375,22 +441,27 @@ function Nimbus:getCurrentProgressState(book_id, partial_md5)
         text_anchor = nil,
         status = status,
         rating = nil,
-        updated_at = os.time(),
+        updated_at = self:stampPosition(),
     }
 end
 
 function Nimbus:jumpToRemotePosition(remote_prog)
     local ui = self.ui
     if not ui or not ui.document or not remote_prog then return end
-    if remote_prog.xpointer and ui.rolling and ui.rolling.gotoXPointer then
-        ui.rolling:gotoXPointer(remote_prog.xpointer)
-    elseif remote_prog.percent and ui.document.getPageFromXPointer == nil and ui.paging and remote_prog.page then
-        ui:handleEvent(Event:new("GotoPage", remote_prog.page))
-    elseif remote_prog.percent and ui.rolling and ui.rolling.gotoPercent then
-        ui.rolling:gotoPercent(remote_prog.percent * 100)
-    elseif remote_prog.page then
-        ui:handleEvent(Event:new("GotoPage", remote_prog.page))
+    -- Lets the reader's "back" return to where they were.
+    if ui.link and ui.link.addCurrentLocationToStack then ui.link:addCurrentLocationToStack() end
+    local page = tonumber(remote_prog.page)
+    if ui.paging then
+        -- KOSync sends a paged document's page number in place of the xpointer.
+        page = page or tonumber(remote_prog.xpointer)
+    elseif remote_prog.xpointer then
+        ui:handleEvent(Event:new("GotoXPointer", remote_prog.xpointer))
+        return
+    elseif remote_prog.percent then
+        ui:handleEvent(Event:new("GotoPercent", remote_prog.percent * 100))
+        return
     end
+    if page then ui:handleEvent(Event:new("GotoPage", page)) end
 end
 
 function Nimbus:uploadCurrentBook(on_done)
@@ -452,31 +523,38 @@ function Nimbus:syncCurrentBook(interactive)
     local ds = self.ui and self.ui.doc_settings
     local pmd5_hint = ds and ds:readSetting("partial_md5_checksum") or nil
 
+    local external = self:getExternalSync()
+    kosync_ok = self:useKOSyncBridge(cfg, external)
+
+    local function samePosition(remote, local_prog)
+        if remote.xpointer then
+            return tostring(remote.xpointer) == tostring(local_prog.xpointer or local_prog.page)
+        end
+        return remote.page ~= nil and remote.page == local_prog.page
+    end
+
+    -- Sink's rule: jump to a position that is further along, or more recent than ours.
+    local function worthJumpingTo(remote, local_prog)
+        if not remote or not local_prog or remote.device_id == cfg.device_id then return false end
+        if samePosition(remote, local_prog) then return false end
+        local ahead = (tonumber(remote.percent) or 0) - (tonumber(local_prog.percent) or 0)
+        if ahead > Constants.WHISPERSYNC_FORWARD_THRESHOLD then return true end
+        -- Going back needs a real position: some records only carry a percentage and a file time.
+        return (remote.xpointer or remote.page) ~= nil
+            and (tonumber(remote.updated_at) or 0) > (tonumber(local_prog.updated_at) or 0)
+    end
+
     local function applyRemoteCandidate(remote, local_prog)
-        if not remote or remote.device_id == cfg.device_id or not local_prog then return end
-        local remote_ts = tonumber(remote.updated_at) or 0
-        local local_ts = tonumber(local_prog.updated_at) or 0
         local remote_pct = tonumber(remote.percent) or 0
         local local_pct = tonumber(local_prog.percent) or 0
-
-        if remote_ts > local_ts and remote_pct > (local_pct + Constants.WHISPERSYNC_FORWARD_THRESHOLD) then
-            Logger.info(string.format("Remote progress ahead (%.1f%% vs %.1f%%) from %s", remote_pct * 100, local_pct * 100, tostring(remote.device_id)))
-            if cfg.whispersync_auto_jump then
-                self:jumpToRemotePosition(remote)
-                Widgets.showToast(string.format(_("Jumped to %.1f%% from %s"), remote_pct * 100, tostring(remote.device_id)), 4)
-            else
-                Widgets.showConfirmDialog{
-                    title = _("Reading Sync"),
-                    text = string.format(_("Jump forward to %.1f%% from %s?"), remote_pct * 100, tostring(remote.device_id)),
-                    ok_text = _("Jump"),
-                    cancel_text = _("Stay Here"),
-                    ok_callback = function() self:jumpToRemotePosition(remote) end,
-                }
-            end
-        end
+        Logger.info(string.format("Remote progress (%.1f%% vs %.1f%%) from %s", remote_pct * 100, local_pct * 100, tostring(remote.device_id)))
+        self:jumpToRemotePosition(remote)
+        Widgets.showToast(string.format(_("Jumped to %.1f%% from %s"), remote_pct * 100, tostring(remote.device_id)), 4)
     end
 
     local local_prog = self:getCurrentProgressState(pmd5_hint, pmd5_hint)
+
+    local position_key = local_prog and self:getPositionKey()
 
     Sync.runInBackground(function()
         local pmd5 = pmd5_hint or Hash.partialMD5(filepath)
@@ -487,6 +565,15 @@ function Nimbus:syncCurrentBook(interactive)
         local best_remote = nil
         local sync_err = nil
         local not_in_cloud = false
+        local kosync_pushed = false
+
+        -- Of the positions worth jumping to, the most recently read wins.
+        local function consider(remote)
+            if not worthJumpingTo(remote, local_prog) then return end
+            if not best_remote or (tonumber(remote.updated_at) or 0) > (tonumber(best_remote.updated_at) or 0) then
+                best_remote = remote
+            end
+        end
 
         if cloud_ok then
             local ok_cat, catalog = false, nil
@@ -503,7 +590,7 @@ function Nimbus:syncCurrentBook(interactive)
                     Sync.fetchAllDeviceShards("progress.json", function(ok_p, shards)
                         if ok_p then
                             merged = Merge.mergeProgress(shards)
-                            best_remote = merged[book_id]
+                            consider(merged[book_id])
                         end
                     end)
                     if merged then
@@ -525,15 +612,21 @@ function Nimbus:syncCurrentBook(interactive)
         end
 
         if kosync_ok then
+            -- The server keeps one position per book, so don't replace one we would jump to.
+            local may_push = false
             KOSync.pullProgress(filepath, props, function(ok_k, k_remote)
                 if ok_k and k_remote then
-                    if not best_remote or (tonumber(k_remote.percent) or 0) > (tonumber(best_remote.percent) or 0) then
-                        best_remote = k_remote
-                    end
+                    consider(k_remote)
+                    may_push = local_prog ~= nil and (k_remote.device_id == cfg.device_id
+                        or not (samePosition(k_remote, local_prog) or worthJumpingTo(k_remote, local_prog)))
+                else
+                    may_push = k_remote == "empty"
                 end
             end)
-            if local_prog then
-                KOSync.pushProgress(filepath, props, local_prog)
+            if may_push and local_prog then
+                KOSync.pushProgress(filepath, props, local_prog, function(ok_push)
+                    kosync_pushed = ok_push
+                end)
             end
         end
 
@@ -541,6 +634,7 @@ function Nimbus:syncCurrentBook(interactive)
             best_remote = best_remote,
             sync_err = sync_err,
             not_in_cloud = not_in_cloud,
+            kosync_pushed = kosync_pushed,
         }
     end, function(ok_bg, res)
         if not ok_bg or type(res) ~= "table" then
@@ -553,6 +647,9 @@ function Nimbus:syncCurrentBook(interactive)
                 Widgets.showToast(_("Sync error: ") .. tostring(res), 3)
             end
             return
+        end
+        if res.kosync_pushed then
+            self._synced_position = position_key
         end
         if res.sync_err then
             Logger.warn("Sync current book cloud error: " .. tostring(res.sync_err))
@@ -567,7 +664,7 @@ function Nimbus:syncCurrentBook(interactive)
             end
             return
         end
-        if self.ui and self.ui.document and res.best_remote then
+        if self.ui and self.ui.document and res.best_remote and not external then
             applyRemoteCandidate(res.best_remote, local_prog)
         end
         if interactive then
@@ -583,6 +680,10 @@ end
 
 function Nimbus:onReaderReady()
     local cfg = Settings.load()
+    if self.ui and self.ui.document then
+        self:stampPosition()
+        self._synced_position = self:getPositionKey()
+    end
     if cfg.auto_sync_open then
         Logger.debug("onReaderReady: scheduling auto-sync")
         UIManager:scheduleIn(1, function()
@@ -592,6 +693,8 @@ function Nimbus:onReaderReady()
 end
 
 function Nimbus:onCloseDocument()
+    -- The settings are written after this, when the document is already gone.
+    self:stampPosition()
     local cfg = Settings.load()
     if not cfg.auto_sync_close then return end
 
@@ -601,6 +704,8 @@ function Nimbus:onCloseDocument()
     local pmd5_hint = ds and ds:readSetting("partial_md5_checksum") or nil
     local local_prog = self:getCurrentProgressState(pmd5_hint, pmd5_hint)
     if not local_prog then return end
+    -- Closing without reading must not replace a position another device saved meanwhile.
+    local moved = self:getPositionKey() ~= self._synced_position
 
     -- Update in-memory scanner cache immediately so Home Screen shows the new % without re-scanning disk
     local ok_sc, Scanner = pcall(require, "nimbus_scanner")
@@ -609,14 +714,14 @@ function Nimbus:onCloseDocument()
             if item.local_path == filepath then
                 item.percent = local_prog.percent
                 item.status = local_prog.status
-                item.last_read_ts = local_prog.updated_at or os.time()
+                item.last_read_ts = os.time()
                 break
             end
         end
     end
 
     local cloud_ok = Cloud.isConfigured()
-    local kosync_ok = KOSync.isConfigured()
+    local kosync_ok = self:useKOSyncBridge(cfg, self:getExternalSync())
 
     UIManager:scheduleIn(0.2, function()
         Sync.runInBackground(function()
@@ -641,7 +746,7 @@ function Nimbus:onCloseDocument()
             if upload_progress then
                 Sync.uploadDeviceProgress(upload_progress)
             end
-            if kosync_ok then
+            if kosync_ok and moved then
                 KOSync.pushProgress(filepath, props, local_prog)
             end
             if cfg.sync_stats and cloud_ok then

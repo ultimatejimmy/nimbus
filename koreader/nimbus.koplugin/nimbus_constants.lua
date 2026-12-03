@@ -34,7 +34,7 @@ Constants.SUPPORTED_FORMATS = {
     fb2 = true,
 }
 
-Constants.WHISPERSYNC_FORWARD_THRESHOLD = 0.002
+Constants.WHISPERSYNC_FORWARD_THRESHOLD = 0.001
 Constants.AUTO_SYNC_DEBOUNCE_SEC = 5
 
 --- KOReader's JSON library decodes `null` as a function (other codecs use userdata). Both are

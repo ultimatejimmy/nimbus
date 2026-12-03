@@ -97,10 +97,6 @@ msgstr "자동"
 msgid "Auto-Download New Books"
 msgstr "새 도서 자동 다운로드"
 
-# en-hash: 5eea291bf9eebdf4780610eeb7c21c15
-msgid "Auto-Jump to Latest Page"
-msgstr "최근 페이지로 자동 이동"
-
 # en-hash: 7b96aaf200aeaf7f5a163f37bcb81739
 msgid "Automatically download newly added cloud books to this device"
 msgstr "새로 추가된 클라우드 도서를 이 기기에 자동으로 다운로드합니다"
@@ -561,18 +557,6 @@ msgstr "클라우드에 있음"
 msgid "Input"
 msgstr "입력"
 
-# en-hash: 101f693f72287a2819a364f64ca1c0ed
-msgid "Jump"
-msgstr "이동"
-
-# en-hash: e13f67f33d23572ce980b5a131c7e2c0
-msgid "Jump automatically when another device is ahead (otherwise ask)"
-msgstr "다른 기기가 앞서 있는 경우 자동으로 이동 (아닌 경우 확인)"
-
-# en-hash: af500646e97a5178e1bd203a9819ecef
-msgid "Jump forward to %.1f%% from %s?"
-msgstr "%.1f%% (%s에서) 앞으로 이동하시겠습니까?"
-
 # en-hash: 77f7f9da21804f265b11e864b0c53f05
 msgid "Jumped to %.1f%% from %s"
 msgstr "%.1f%% (%s에서) 이동함"
@@ -996,10 +980,6 @@ msgstr "파일에서 보기"
 # en-hash: 52e1b8c7bccf297b773cfb345260eb6c
 msgid "Sink / KOSync Server URL"
 msgstr "Sink / KOSync 서버 URL"
-
-# en-hash: 4c178ca3be0e1a7d167b19627d4f92f6
-msgid "Stay Here"
-msgstr "여기 머물기"
 
 # en-hash: 8e46c7dd86ece88b71f31be142dc7232
 msgid "Storage Provider"

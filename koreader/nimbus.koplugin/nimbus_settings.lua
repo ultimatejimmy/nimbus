@@ -186,7 +186,6 @@ Settings.DEFAULTS = {
     device_id = nil,    -- generated once and persisted
     auto_sync_open = true,
     auto_sync_close = true,
-    whispersync_auto_jump = true,
     sync_highlights = true,
     sync_stats = true,
     import_remote_stats = false,

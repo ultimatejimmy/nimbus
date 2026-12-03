@@ -567,17 +567,6 @@ function UISettings.getSyncSettingsSubmenu(refresh_cb)
                 refreshMenuState(refresh_cb, touch_menu)
             end,
         },
-        {
-            text = _("Auto-Jump to Latest Page"),
-            keep_menu_open = true,
-            checked_func = function() return Settings.load().whispersync_auto_jump end,
-            callback = function(touch_menu)
-                local c = Settings.load()
-                c.whispersync_auto_jump = not c.whispersync_auto_jump
-                Settings.save(c)
-                refreshMenuState(refresh_cb, touch_menu)
-            end,
-        },
     }
 end
 
@@ -942,18 +931,6 @@ function UISettings.showSettingsDialog(on_finish_cb)
                         closeDlg()
                         cfg.auto_sync_open = not cfg.auto_sync_open
                         cfg.auto_sync_close = cfg.auto_sync_open
-                        Settings.save(cfg)
-                        reopen()
-                    end
-                ))
-                table.insert(vg, Widgets.createCheckboxRow(
-                    _("Auto-Jump to Latest Page"),
-                    _("Jump automatically when another device is ahead (otherwise ask)"),
-                    cfg.whispersync_auto_jump,
-                    inner_w,
-                    function()
-                        closeDlg()
-                        cfg.whispersync_auto_jump = not cfg.whispersync_auto_jump
                         Settings.save(cfg)
                         reopen()
                     end

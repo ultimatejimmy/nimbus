@@ -97,10 +97,6 @@ msgstr "Aut."
 msgid "Auto-Download New Books"
 msgstr "Automaticky sťahovať nové knihy"
 
-# en-hash: 5eea291bf9eebdf4780610eeb7c21c15
-msgid "Auto-Jump to Latest Page"
-msgstr "Automaticky prejsť na poslednú stranu"
-
 # en-hash: 7b96aaf200aeaf7f5a163f37bcb81739
 msgid "Automatically download newly added cloud books to this device"
 msgstr "Automaticky sťahovať nové knihy z cloudu do tohto zariadenia"
@@ -561,18 +557,6 @@ msgstr "V cloude"
 msgid "Input"
 msgstr "Vstup"
 
-# en-hash: 101f693f72287a2819a364f64ca1c0ed
-msgid "Jump"
-msgstr "Prejsť"
-
-# en-hash: e13f67f33d23572ce980b5a131c7e2c0
-msgid "Jump automatically when another device is ahead (otherwise ask)"
-msgstr "Prejsť automaticky, ak je iné zariadenie napred (inak sa opýtať)"
-
-# en-hash: af500646e97a5178e1bd203a9819ecef
-msgid "Jump forward to %.1f%% from %s?"
-msgstr "Prejsť vpred na %.1f%% zo zariadenia %s?"
-
 # en-hash: 77f7f9da21804f265b11e864b0c53f05
 msgid "Jumped to %.1f%% from %s"
 msgstr "Prechodené na %.1f%% zo zariadenia %s"
@@ -996,10 +980,6 @@ msgstr "Zobraziť v Súboroch"
 # en-hash: 52e1b8c7bccf297b773cfb345260eb6c
 msgid "Sink / KOSync Server URL"
 msgstr "URL adresa servera Sink / KOSync"
-
-# en-hash: 4c178ca3be0e1a7d167b19627d4f92f6
-msgid "Stay Here"
-msgstr "Zostať tu"
 
 # en-hash: 8e46c7dd86ece88b71f31be142dc7232
 msgid "Storage Provider"

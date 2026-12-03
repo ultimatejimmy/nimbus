@@ -97,10 +97,6 @@ msgstr "Automatycznie"
 msgid "Auto-Download New Books"
 msgstr "Automatycznie pobieraj nowe książki"
 
-# en-hash: 5eea291bf9eebdf4780610eeb7c21c15
-msgid "Auto-Jump to Latest Page"
-msgstr "Automatycznie przejdź do ostatniej strony"
-
 # en-hash: 7b96aaf200aeaf7f5a163f37bcb81739
 msgid "Automatically download newly added cloud books to this device"
 msgstr "Automatycznie pobieraj nowo dodane książki w chmurze na to urządzenie"
@@ -561,18 +557,6 @@ msgstr "W chmurze"
 msgid "Input"
 msgstr "Wprowadź"
 
-# en-hash: 101f693f72287a2819a364f64ca1c0ed
-msgid "Jump"
-msgstr "Przejdź"
-
-# en-hash: e13f67f33d23572ce980b5a131c7e2c0
-msgid "Jump automatically when another device is ahead (otherwise ask)"
-msgstr "Przechodź automatycznie, gdy inne urządzenie jest dalej (w przeciwnym razie pyta)"
-
-# en-hash: af500646e97a5178e1bd203a9819ecef
-msgid "Jump forward to %.1f%% from %s?"
-msgstr "Przejść do %.1f%% z %s?"
-
 # en-hash: 77f7f9da21804f265b11e864b0c53f05
 msgid "Jumped to %.1f%% from %s"
 msgstr "Przejściu do %.1f%% z %s"
@@ -996,10 +980,6 @@ msgstr "Pokaż w Plikach"
 # en-hash: 52e1b8c7bccf297b773cfb345260eb6c
 msgid "Sink / KOSync Server URL"
 msgstr "Adres URL serwera Sink / KOSync"
-
-# en-hash: 4c178ca3be0e1a7d167b19627d4f92f6
-msgid "Stay Here"
-msgstr "Zostań tutaj"
 
 # en-hash: 8e46c7dd86ece88b71f31be142dc7232
 msgid "Storage Provider"
