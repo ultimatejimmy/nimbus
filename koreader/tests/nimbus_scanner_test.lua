@@ -87,6 +87,58 @@ describe("nimbus_scanner", function()
         assert.are.equal(tmp_root .. "/sub/book2.pdf", out[2])
     end)
 
+    it("skips a folder it is not allowed to open", function()
+        mkdir_p(tmp_root .. "/locked")
+        write_bytes(tmp_root .. "/book.epub", "epub-bytes")
+
+        local real_dir = lfs.dir
+        lfs.dir = function(path)
+            if path == tmp_root .. "/locked" then error("cannot open " .. path .. ": Permission denied") end
+            return real_dir(path)
+        end
+        local out = {}
+        local ok, err = pcall(Scanner.scanDirectory, tmp_root, {}, out)
+        lfs.dir = real_dir
+
+        assert.is_true(ok, tostring(err))
+        assert.are.equal(1, #out)
+    end)
+
+    it("does not let the home or download folder widen the chosen book folder", function()
+        local storage = tmp_root .. "/storage"
+        mkdir_p(storage .. "/Books")
+        mkdir_p(storage .. "/Other")
+        local previous = _G.G_reader_settings
+        local home_dir
+        _G.G_reader_settings = { readSetting = function(_, key) if key == "home_dir" then return home_dir end end }
+        local function roots(cfg)
+            Settings.save(cfg)
+            return table.concat(Scanner.getEffectiveBooksDirs(), "|")
+        end
+
+        local ok, err = pcall(function()
+            home_dir = storage
+            assert.are.equal(storage .. "/Books",
+                roots({ custom_books_dirs = { storage .. "/Books" }, download_dir = storage }))
+
+            -- A folder beside the chosen one is still scanned.
+            home_dir = storage .. "/Other"
+            assert.are.equal(storage .. "/Books|" .. storage .. "/Other",
+                roots({ custom_books_dirs = { storage .. "/Books" }, download_dir = storage .. "/Books" }))
+
+            -- With no chosen folder, the home folder takes its place.
+            home_dir = storage .. "/Books"
+            assert.are.equal(storage .. "/Books", roots({ download_dir = storage }))
+            home_dir = storage
+            assert.are.equal(storage, roots({ download_dir = storage }))
+
+            -- A chosen folder that is gone does not hide the others.
+            assert.are.equal(storage, roots({ custom_books_dirs = { storage .. "/Gone" }, download_dir = storage }))
+        end)
+        _G.G_reader_settings = previous
+        assert.is_true(ok, tostring(err))
+    end)
+
     it("scans local books and matches against cloud catalog", function()
         mkdir_p(tmp_root .. "/library/cloud_book.sdr")
         local cloud_book = tmp_root .. "/library/cloud_book.epub"

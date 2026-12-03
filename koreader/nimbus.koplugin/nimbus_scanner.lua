@@ -38,6 +38,24 @@ function Scanner.isBookFile(filename)
     return ext ~= nil and Constants.SUPPORTED_FORMATS[ext:lower()] == true
 end
 
+-- Android's whole internal storage, under the names it goes by.
+local WHOLE_STORAGE_DIRS = {
+    ["/sdcard"] = true,
+    ["/mnt/sdcard"] = true,
+    ["/storage/emulated/0"] = true,
+    ["/storage/self/primary"] = true,
+}
+
+local function normalizeRoot(path)
+    return (tostring(path):gsub("\\", "/"):gsub("/+$", ""))
+end
+
+local function isDirectory(path)
+    return path ~= "" and lfs and lfs.attributes and lfs.attributes(path, "mode") == "directory"
+end
+
+--- The folders to scan for books. The chosen book folder (else KOReader's home folder)
+-- comes first; another folder never widens it to its parents or to the whole storage.
 function Scanner.getEffectiveBooksDirs()
     local cfg = Settings.load()
     local raw = {}
@@ -59,23 +77,37 @@ function Scanner.getEffectiveBooksDirs()
         end
     end
 
+    local chosen_count = #raw
+
     if _G.G_reader_settings and type(_G.G_reader_settings.readSetting) == "function" then
         local home_dir = _G.G_reader_settings:readSetting("home_dir")
         if type(home_dir) == "string" and home_dir ~= "" then
             table.insert(raw, home_dir)
         end
     end
+    -- Without a chosen folder, KOReader's home folder takes its place.
+    if chosen_count == 0 then chosen_count = #raw end
 
     if cfg.download_dir and cfg.download_dir ~= "" then
         table.insert(raw, cfg.download_dir)
     end
 
-    local valid, seen = {}, {}
-    for _, p in ipairs(raw) do
-        local norm = tostring(p):gsub("\\", "/"):gsub("/+$", "")
-        if norm ~= "" and not seen[norm] and lfs and lfs.attributes and lfs.attributes(norm, "mode") == "directory" then
+    local valid, seen, chosen = {}, {}, {}
+    local function widensChosen(dir)
+        if #chosen == 0 then return false end
+        if WHOLE_STORAGE_DIRS[dir] then return true end
+        for _, c in ipairs(chosen) do
+            if c:sub(1, #dir + 1) == dir .. "/" then return true end
+        end
+        return false
+    end
+    for i, p in ipairs(raw) do
+        local norm = normalizeRoot(p)
+        local is_chosen = i <= chosen_count
+        if not seen[norm] and isDirectory(norm) and (is_chosen or not widensChosen(norm)) then
             seen[norm] = true
             table.insert(valid, norm)
+            if is_chosen then table.insert(chosen, norm) end
         end
     end
     return valid
@@ -161,7 +193,10 @@ function Scanner.scanDirectory(dir_path, seen, out)
     if not lfs or not lfs.dir or not dir_path then return end
     if lfs.attributes(dir_path, "mode") ~= "directory" then return end
     local ok_sync, SyncMod = pcall(require, "nimbus_sync")
-    for item in lfs.dir(dir_path) do
+    -- Some folders can't be opened (Android/data); skip them instead of failing the scan.
+    local opened, iter, state = pcall(lfs.dir, dir_path)
+    if not opened then return end
+    for item in iter, state do
         if item ~= "." and item ~= ".." and not item:match("^%.") then
             local full = dir_path .. "/" .. item
             local mode = lfs.attributes(full, "mode")
