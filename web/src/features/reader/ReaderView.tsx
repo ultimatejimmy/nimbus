@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Highlighter, List, Moon, Sun, Type } from 'lucide-react';
 import { AnnotationRecord, BookCatalogEntry, ProgressRecord, ReadingSession } from '../../cloud/types';
 import { annotationId } from '../../sync/hasher';
+import { ReadingSessionTracker } from './readingSession';
 
 interface ReaderPrefs {
   theme: 'dark' | 'light' | 'sepia';
@@ -14,6 +15,8 @@ interface ReaderPrefs {
 }
 
 const READER_PREFS_KEY = 'nimbus_reader_prefs_v1';
+
+const ACTIVITY_EVENTS = ['keydown', 'pointerdown', 'pointermove', 'touchstart', 'wheel', 'scroll'] as const;
 
 const DEFAULT_PREFS: ReaderPrefs = {
   theme: 'dark',
@@ -136,26 +139,48 @@ export const ReaderView: React.FC<Props> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const pdfDocRef = useRef<any>(null);
 
-  const sessionStartRef = useRef<number>(Math.floor(Date.now() / 1000));
-  const startPercentRef = useRef<number>(initialProgress?.percent || 0);
-  const pagesTurnedRef = useRef<number>(0);
+  const trackerRef = useRef<ReadingSessionTracker | null>(null);
+  if (!trackerRef.current) {
+    trackerRef.current = new ReadingSessionTracker({
+      bookId: book.id,
+      partialMd5: book.hashes.partial_md5,
+      percent: initialProgress?.percent || 0,
+      now: Date.now(),
+      visible: document.visibilityState !== 'hidden',
+    });
+  }
+  const tracker = trackerRef.current;
+  // The listeners below are set up once, so they reach the latest callback through a ref.
+  const onRecordSessionRef = useRef(onRecordSession);
+  onRecordSessionRef.current = onRecordSession;
 
-  // Record reading session on unmount
+  const recordSession = (session: ReadingSession | null) => {
+    if (session) onRecordSessionRef.current(session);
+  };
+  const noteActivity = () => recordSession(tracker.activity(Date.now()));
+  const notePageTurn = (frac: number) => recordSession(tracker.pageTurn(Date.now(), frac));
+
+  // Save the reading session when the page is hidden or unloaded, and on leaving the reader
   useEffect(() => {
+    const save = () => recordSession(tracker.snapshot(Date.now()));
+    const pause = () => {
+      tracker.hide(Date.now());
+      save();
+    };
+    const resume = () => recordSession(tracker.show(Date.now()));
+    const onVisibility = () => (document.visibilityState === 'hidden' ? pause() : resume());
+    const options = { capture: true, passive: true };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', pause);
+    window.addEventListener('pageshow', resume);
+    ACTIVITY_EVENTS.forEach((name) => window.addEventListener(name, noteActivity, options));
     return () => {
-      const now = Math.floor(Date.now() / 1000);
-      const dur = now - sessionStartRef.current;
-      if (dur >= 10) {
-        onRecordSession({
-          book_id: book.id,
-          partial_md5: book.hashes.partial_md5,
-          start_time: sessionStartRef.current,
-          duration_sec: dur,
-          pages_read: Math.max(1, pagesTurnedRef.current),
-          start_percent: startPercentRef.current,
-          end_percent: percent,
-        });
-      }
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', pause);
+      window.removeEventListener('pageshow', resume);
+      ACTIVITY_EVENTS.forEach((name) => window.removeEventListener(name, noteActivity, options));
+      save();
     };
   }, []);
 
@@ -213,13 +238,16 @@ export const ReaderView: React.FC<Props> = ({
 
         view.addEventListener('load', (e: any) => {
           const doc = e.detail?.doc as Document | undefined;
-          if (doc) doc.addEventListener('keydown', handleKeyDownRef.current);
+          if (!doc) return;
+          doc.addEventListener('keydown', handleKeyDownRef.current);
+          // Events inside the book's frame never reach the window listeners.
+          ACTIVITY_EVENTS.forEach((name) => doc.addEventListener(name, noteActivity, { capture: true, passive: true }));
         });
 
         view.addEventListener('relocate', (e: any) => {
           const detail = e.detail || {};
           const frac = Number(detail.fraction ?? 0);
-          pagesTurnedRef.current += 1;
+          notePageTurn(frac);
           setPercent(frac);
           if (detail.tocItem?.label) setChapter(detail.tocItem.label);
           onSaveProgress({
@@ -297,7 +325,7 @@ export const ReaderView: React.FC<Props> = ({
   const goPrev = () => {
     if (book.format === 'pdf' && pdfDocRef.current && pdfPage > 1) {
       const next = pdfPage - 1;
-      pagesTurnedRef.current += 1;
+      notePageTurn(next / pdfTotal);
       setPdfPage(next);
       renderPdfPage(pdfDocRef.current, next);
     } else {
@@ -308,7 +336,7 @@ export const ReaderView: React.FC<Props> = ({
   const goNext = () => {
     if (book.format === 'pdf' && pdfDocRef.current && pdfPage < pdfTotal) {
       const next = pdfPage + 1;
-      pagesTurnedRef.current += 1;
+      notePageTurn(next / pdfTotal);
       setPdfPage(next);
       renderPdfPage(pdfDocRef.current, next);
     } else {

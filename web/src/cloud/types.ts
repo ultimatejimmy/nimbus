@@ -134,6 +134,12 @@ export interface ReadingSession {
   device_id?: string;
 }
 
+export interface ReadingGoals {
+  daily_minutes: number | null;
+  yearly_books: number | null;
+  updated_at: number;
+}
+
 export interface SessionsShard {
   version: number;
   device_id: string;

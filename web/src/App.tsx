@@ -7,6 +7,7 @@ import {
   BookCatalogEntry,
   OAuthTokens,
   ProgressRecord,
+  ReadingGoals,
   ReadingSession,
 } from './cloud/types';
 import { ConnectModal } from './features/auth/ConnectModal';
@@ -17,6 +18,8 @@ import { ReaderView } from './features/reader/ReaderView';
 import { SettingsView } from './features/settings/SettingsView';
 import { StatsView } from './features/stats/StatsView';
 import { db } from './sync/db';
+import { upsertSession } from './sync/sessionOutbox';
+import { fetchGoals, loadLocalGoals, newestGoals, pushDeviceGoals, storeLocalGoals } from './sync/goals';
 import {
   deleteBookFromCloud,
   findDuplicateGroups,
@@ -69,6 +72,7 @@ export function App() {
   const [progressByBook, setProgressByBook] = useState<Record<string, ProgressRecord>>({});
   const [annotationsByBook, setAnnotationsByBook] = useState<Record<string, AnnotationRecord[]>>({});
   const [sessions, setSessions] = useState<ReadingSession[]>([]);
+  const [goals, setGoals] = useState<ReadingGoals>(() => loadLocalGoals());
   const [offlineIds, setOfflineIds] = useState<Set<string>>(new Set());
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
 
@@ -131,6 +135,12 @@ export function App() {
       if (seq !== syncSeqRef.current) return;
       setDevices(snap.devices);
       await loadFromIndexedDB();
+      void fetchGoals(fs, snap.devices).then((remote) => {
+        if (seq !== syncSeqRef.current) return;
+        const next = newestGoals([loadLocalGoals(), remote]);
+        storeLocalGoals(next);
+        setGoals(next);
+      });
       void syncCoversFromCloud(fs, Object.values(snap.catalog.books || {}), (bookId, blob) => {
         if (seq !== syncSeqRef.current) return;
         const url = URL.createObjectURL(blob);
@@ -226,8 +236,17 @@ export function App() {
 
   const handleRecordSession = async (session: ReadingSession) => {
     const withDev = { ...session, device_id: config.deviceId };
-    setSessions((prev) => [...prev, withDev]);
-    await pushDeviceSession(fs, config.deviceId, withDev);
+    setSessions((prev) => upsertSession(prev, withDev));
+    // Upload first: it stores the session before returning, which matters while the tab is closing.
+    const pushed = pushDeviceSession(fs, config.deviceId, withDev);
+    await db.sessions.put({ id: `${withDev.device_id}|${withDev.book_id}|${withDev.start_time}`, session: withDev });
+    await pushed;
+  };
+
+  const handleSaveGoals = async (next: ReadingGoals) => {
+    setGoals(next);
+    storeLocalGoals(next);
+    await pushDeviceGoals(fs, config.deviceId, next);
   };
 
   const handleUploadFiles = async (files: FileList, relativeDir: string) => {
@@ -394,7 +413,14 @@ export function App() {
           <HighlightsView books={books} annotationsByBook={annotationsByBook} />
         )}
         {tab === 'stats' && (
-          <StatsView sessions={sessions} books={books} progressByBook={progressByBook} />
+          <StatsView
+            sessions={sessions}
+            books={books}
+            progressByBook={progressByBook}
+            coverUrls={coverUrls}
+            goals={goals}
+            onSaveGoals={handleSaveGoals}
+          />
         )}
         {tab === 'settings' && (
           <SettingsView

@@ -13,6 +13,7 @@ import {
 import { db, enqueueSyncOp } from './db';
 import { generateBookId, partialMd5Bytes, sha256Hex } from './hasher';
 import { MergedBookAnnotations, mergeAnnotations, mergeProgress, mergeSessions } from './merge';
+import { OutboxEntry, putInOutbox, readOutbox, removeFromOutbox, upsertSession } from './sessionOutbox';
 
 export interface SyncSnapshot {
   catalog: CatalogFile;
@@ -39,6 +40,7 @@ export async function loadOrInitCatalog(fs: RootPrefixedCloudFS, deviceId: strin
 
 export async function syncAllFromCloud(fs: RootPrefixedCloudFS, cfg: NimbusWebConfig): Promise<SyncSnapshot> {
   await flushPendingQueue(fs);
+  await flushSessionOutbox(fs);
   const catalog = await loadOrInitCatalog(fs, cfg.deviceId);
   const devEntries = await fs.listDir('_sync/devices');
   const devices = Array.from(new Set(devEntries.filter((e) => e.is_dir).map((e) => e.name)));
@@ -79,7 +81,14 @@ export async function syncAllFromCloud(fs: RootPrefixedCloudFS, cfg: NimbusWebCo
 
   const progress = mergeProgress(progShards);
   const annotations = mergeAnnotations(annShards);
-  const sessions = mergeSessions(sessShards);
+  // Sessions that could not be uploaded yet still belong in the local statistics.
+  const unsent: SessionsShard[] = readOutbox().map((e) => ({
+    version: 1,
+    device_id: e.deviceId,
+    month: '',
+    sessions: [e.session],
+  }));
+  const sessions = mergeSessions([...sessShards, ...unsent]);
 
   // Persist to IndexedDB
   await db.transaction('rw', [db.catalog, db.progress, db.annotations, db.sessions], async () => {
@@ -161,37 +170,49 @@ export async function pushDeviceAnnotations(
   }
 }
 
-export async function pushDeviceSession(
+/**
+ * Saves a session for upload. Calling it again for the same book and start_time updates that
+ * record. The local save happens before the first await, so it is safe to call on page unload.
+ */
+export function pushDeviceSession(
   fs: RootPrefixedCloudFS | null,
   deviceId: string,
   session: ReadingSession,
 ): Promise<void> {
-  const d = new Date(session.start_time * 1000);
-  const month = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-  const relPath = `_sync/devices/${deviceId}/sessions/${month}.json`;
+  putInOutbox(deviceId, session);
+  return fs ? flushSessionOutbox(fs) : Promise.resolve();
+}
 
-  let existing: SessionsShard = {
-    version: 1,
-    device_id: deviceId,
-    month,
-    sessions: [],
-  };
-  if (fs) {
+// Month shards are read, changed and written back, so uploads must not overlap.
+let sessionFlush: Promise<void> = Promise.resolve();
+
+export function flushSessionOutbox(fs: RootPrefixedCloudFS): Promise<void> {
+  sessionFlush = sessionFlush.then(() => uploadOutbox(fs)).catch((e) => console.warn('Session upload failed', e));
+  return sessionFlush;
+}
+
+async function uploadOutbox(fs: RootPrefixedCloudFS): Promise<void> {
+  const shards = new Map<string, { deviceId: string; month: string; entries: OutboxEntry[] }>();
+  for (const entry of readOutbox()) {
+    const d = new Date(entry.session.start_time * 1000);
+    const month = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    const relPath = `_sync/devices/${entry.deviceId}/sessions/${month}.json`;
+    const shard = shards.get(relPath) || { deviceId: entry.deviceId, month, entries: [] };
+    shard.entries.push(entry);
+    shards.set(relPath, shard);
+  }
+
+  for (const [relPath, { deviceId, month, entries }] of shards) {
+    let shard: SessionsShard = { version: 1, device_id: deviceId, month, sessions: [] };
     try {
-      existing = await fs.downloadJson<SessionsShard>(relPath);
-    } catch {
-      // new month shard
+      shard = await fs.downloadJson<SessionsShard>(relPath);
+    } catch (err) {
+      // Any other failure keeps the sessions queued: uploading now would wipe the month.
+      if (!(err instanceof CloudNotFoundError)) throw err;
     }
-  }
-  existing.sessions.push(session);
-  if (!fs) {
-    await enqueueSyncOp(db, 'sessions', relPath, existing);
-    return;
-  }
-  try {
-    await fs.uploadJson(relPath, existing);
-  } catch {
-    await enqueueSyncOp(db, 'sessions', relPath, existing);
+    shard.sessions = entries.reduce((list, e) => upsertSession(list, e.session), shard.sessions || []);
+    await fs.uploadJson(relPath, shard);
+    removeFromOutbox(entries);
   }
 }
 
