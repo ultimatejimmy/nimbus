@@ -32,6 +32,66 @@ describe("nimbus_scanner", function()
         mkdir_p(tmp_root)
     end)
 
+    -- Three different books, all linked to one cloud entry, as seen on a real device.
+    local function linkedToOneEntry()
+        local paths, links = {}, {}
+        for _, name in ipairs({ "Martian", "Hallmarked", "Ready" }) do
+            local path = tmp_root .. "/" .. name .. ".epub"
+            write_bytes(path, "contents of " .. name)
+            mkdir_p(tmp_root .. "/" .. name .. ".sdr")
+            write_bytes(tmp_root .. "/" .. name .. ".sdr/metadata.epub.lua",
+                'return { doc_props = { title = "' .. name .. '", authors = "Someone" } }')
+            paths[#paths + 1] = path
+            links[path] = "cloud1"
+        end
+        Settings.save({ custom_books_dirs = { tmp_root } })
+        Settings.linkBooksBatch(links)
+        return paths
+    end
+
+    local function titlesOf(books)
+        local out = {}
+        for _, b in ipairs(books) do
+            if b.local_path:find(tmp_root, 1, true) then out[#out + 1] = b.title end
+        end
+        table.sort(out)
+        return table.concat(out, ",")
+    end
+
+    local borrowed = { books = { cloud1 = { id = "cloud1", title = "Another Book", authors = { "Other" },
+        metadata_source = "calibre" } } }
+
+    it("gives books their own titles back when the cloud entry they shared is gone", function()
+        linkedToOneEntry()
+        assert.are.equal("Another Book", titlesOf(Scanner.scanLocalBooks(borrowed)))
+        assert.are.equal("Hallmarked,Martian,Ready", titlesOf(Scanner.getCachedLocalBooks({ books = {} })))
+    end)
+
+    it("does not reuse a borrowed title in a later scan", function()
+        linkedToOneEntry()
+        Scanner.scanLocalBooks(borrowed)
+        assert.are.equal("Hallmarked,Martian,Ready", titlesOf(Scanner.scanLocalBooks({ books = {} })))
+    end)
+
+    it("reads every book again when the saved list is from an older version", function()
+        local paths = linkedToOneEntry()
+        Scanner.scanLocalBooks({ books = {} })
+        -- What an affected install has saved: one merged record, no version, no cloud link left.
+        local cache_path = Settings.getNimbusDir() .. "/local_books_cache.json"
+        local saved = Settings.readJsonCache(cache_path)
+        local stuck
+        for _, b in ipairs(saved.books) do
+            if b.local_path == paths[1] then stuck = b end
+        end
+        stuck.title = "Another Book"
+        stuck.all_local_paths = paths
+        Settings.writeJsonCache(cache_path, { saved_at = saved.saved_at, books = { stuck } })
+        Scanner._mem_cache = nil
+        assert.is_false(Scanner.hasCachedLocalBooks())
+        assert.are.equal("Hallmarked,Martian,Ready", titlesOf(Scanner.getCachedLocalBooks({ books = {} })))
+        assert.is_true(Scanner.hasCachedLocalBooks())
+    end)
+
     it("identifies supported book formats case-insensitively", function()
         assert.is_true(Scanner.isBookFile("book.epub"))
         assert.is_true(Scanner.isBookFile("BOOK.EPUB"))
@@ -382,7 +442,7 @@ describe("nimbus_scanner", function()
             },
         }
         Settings.writeLuaTable(Settings.getNimbusDir() .. "/local_books_cache.lua", {
-            version = 1,
+            version = 2,
             books = {
                 {
                     id = book_path,
