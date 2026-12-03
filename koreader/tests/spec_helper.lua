@@ -1,6 +1,20 @@
 -- spec_helper.lua
 -- Environment mocks for nimbus.koplugin unit tests.
 
+-- KOReader adds ffi.loadlib at startup. Lend it to lua-ljsqlite3 alone, so the stats tests get real
+-- SQLite while other native libraries stay unloaded. It has to work first time: a second attempt
+-- fails on its declarations.
+local ffi = require("ffi")
+local sqlite_init = package.searchpath("lua-ljsqlite3/init", package.path)
+local app_dir = sqlite_init and sqlite_init:match("^(.-)/common/")
+if app_dir and not ffi.loadlib then
+    ffi.loadlib = function(name, version)
+        return ffi.load(app_dir .. "/libs/lib" .. name .. ".so." .. version)
+    end
+    pcall(require, "lua-ljsqlite3/init")
+    ffi.loadlib = nil
+end
+
 package.loaded["gettext"] = function(str) return str end
 
 package.loaded["logger"] = {

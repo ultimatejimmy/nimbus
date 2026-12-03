@@ -1,7 +1,9 @@
 --[[--
 nimbus_stats.lua
 Reads KOReader's settings/statistics.sqlite3 and aggregates page_stat_data into
-monthly Nimbus reading sessions (sessions/YYYY-MM.json), plus optional safe import.
+monthly Nimbus reading sessions (sessions/YYYY-MM.json), plus optional safe import. Each session
+carries its page rows as { page, start_time, duration, total_pages }, so other devices can add them
+to their own statistics.
 --]]
 
 local ok_ds, DataStorage = pcall(require, "datastorage")
@@ -11,9 +13,72 @@ local Stats = {}
 
 local SESSION_GAP_SEC = 300 -- 5 minutes gap starts a new reading session
 
+-- Bump when the uploaded session format changes, so months already sent are sent again.
+Stats.SHARD_FORMAT = "rows1"
+
 local function getStatsDbPath()
     local base = (ok_ds and DataStorage and DataStorage.getDataDir and DataStorage:getDataDir()) or "."
     return base .. "/settings/statistics.sqlite3"
+end
+
+local function getImportedDbPath()
+    local base = (ok_ds and DataStorage and DataStorage.getDataDir and DataStorage:getDataDir()) or "."
+    return base .. "/settings/nimbus/stats_imported.sqlite3"
+end
+
+local function importedKey(md5, page, start_time)
+    return tostring(md5) .. "|" .. tostring(tonumber(page)) .. "|" .. tostring(tonumber(start_time))
+end
+
+--- Records page rows that came from other devices, so they are never uploaded as this device's own.
+-- Call this before adding them to statistics.sqlite3.
+-- @param rows table[] array of { md5, page, start_time }
+-- @return boolean whether every row was recorded
+function Stats.recordImported(rows)
+    if not ok_sq3 or not SQ3 then return false end
+    local ok_open, conn = pcall(SQ3.open, getImportedDbPath())
+    if not ok_open or not conn then return false end
+    local ok = pcall(function()
+        conn:exec([[
+            CREATE TABLE IF NOT EXISTS imported (
+                md5 TEXT NOT NULL, page INTEGER NOT NULL, start_time INTEGER NOT NULL,
+                UNIQUE (md5, start_time, page)
+            )
+        ]])
+        conn:exec("BEGIN")
+        local stmt = conn:prepare("INSERT OR IGNORE INTO imported (md5, page, start_time) VALUES (?, ?, ?)")
+        for _, r in ipairs(rows or {}) do
+            stmt:reset():bind(r.md5, tonumber(r.page), tonumber(r.start_time)):step()
+        end
+        stmt:close()
+        conn:exec("COMMIT")
+    end)
+    conn:close()
+    return ok
+end
+
+--- Returns the set of imported row keys from min_ts on, or nil if the record exists but is unreadable.
+local function loadImportedKeys(min_ts)
+    local path = getImportedDbPath()
+    local f = io.open(path, "rb")
+    if not f then return {} end
+    f:close()
+
+    local ok_open, conn = pcall(SQ3.open, path, "ro")
+    if not ok_open or not conn then return nil end
+    local keys = {}
+    local ok = pcall(function()
+        local stmt = conn:prepare("SELECT md5, page, start_time FROM imported WHERE start_time >= ?")
+        stmt:bind(min_ts or 0)
+        while true do
+            local row = stmt:step()
+            if not row then break end
+            keys[importedKey(row[1], row[2], row[3])] = true
+        end
+        stmt:close()
+    end)
+    conn:close()
+    return ok and keys or nil
 end
 
 --- Aggregates sorted page_stat_data rows into reading sessions.
@@ -36,6 +101,7 @@ function Stats.aggregateRows(rows, md5_to_book_id)
             pages_read = math.max(1, current.pages_read),
             start_percent = current.start_percent,
             end_percent = current.end_percent,
+            rows = current.rows,
         })
         current = nil
     end
@@ -49,8 +115,12 @@ function Stats.aggregateRows(rows, md5_to_book_id)
             local total = tonumber(r.total_pages) or 0
             local pct = (total > 0) and math.min(1, math.max(0, page / total)) or 0
 
+            local row = { page, ts, dur, total }
+
+            -- Rows are filed under one md5 per session, so another copy of the book starts its own.
             if current
                 and current.book_id == book_id
+                and current.partial_md5 == r.md5
                 and (ts - current.last_end_time) <= SESSION_GAP_SEC then
                 current.duration_sec = current.duration_sec + dur
                 current.last_end_time = ts + dur
@@ -59,6 +129,7 @@ function Stats.aggregateRows(rows, md5_to_book_id)
                     current.last_page = page
                 end
                 current.end_percent = pct
+                table.insert(current.rows, row)
             else
                 flushCurrent()
                 current = {
@@ -71,6 +142,7 @@ function Stats.aggregateRows(rows, md5_to_book_id)
                     last_page = page,
                     start_percent = pct,
                     end_percent = pct,
+                    rows = { row },
                 }
             end
         end
@@ -169,7 +241,8 @@ function Stats.mergeSessionLists(uploaded, exported)
     for _, s in ipairs(exported or {}) do
         table.insert(merged, s)
         local old = known[tostring(s.book_id) .. "|" .. tostring(s.start_time)]
-        if not old or tonumber(old.duration_sec) ~= tonumber(s.duration_sec) then
+        if not old or tonumber(old.duration_sec) ~= tonumber(s.duration_sec)
+            or #(old.rows or {}) ~= #(s.rows or {}) then
             changed = true
         end
     end
@@ -192,7 +265,8 @@ function Stats.mergeSessionLists(uploaded, exported)
     return merged, changed
 end
 
---- Exports monthly sessions from KOReader's statistics.sqlite3.
+--- Exports monthly sessions from KOReader's statistics.sqlite3, leaving out imported rows.
+-- Returns nil if the imported record can't be read, since uploading then could count reading twice.
 function Stats.exportMonthlySessions(md5_to_book_id, target_month)
     if not ok_sq3 or not SQ3 then return {} end
     local db_path = getStatsDbPath()
@@ -204,6 +278,11 @@ function Stats.exportMonthlySessions(md5_to_book_id, target_month)
     if not ok_open or not conn then return {} end
 
     local min_ts = Stats.getMonthStartTs(target_month)
+    local imported = loadImportedKeys(min_ts and (min_ts - SESSION_GAP_SEC))
+    if not imported then
+        conn:close()
+        return nil
+    end
     local rows = {}
     local sql = min_ts and [[
         SELECT b.md5, p.start_time, p.duration, p.page, p.total_pages
@@ -225,13 +304,15 @@ function Stats.exportMonthlySessions(md5_to_book_id, target_month)
         while true do
             local row = stmt:step()
             if not row then break end
-            table.insert(rows, {
-                md5 = row[1],
-                start_time = tonumber(row[2]),
-                duration = tonumber(row[3]),
-                page = tonumber(row[4]),
-                total_pages = tonumber(row[5]),
-            })
+            if not imported[importedKey(row[1], row[4], row[2])] then
+                table.insert(rows, {
+                    md5 = row[1],
+                    start_time = tonumber(row[2]),
+                    duration = tonumber(row[3]),
+                    page = tonumber(row[4]),
+                    total_pages = tonumber(row[5]),
+                })
+            end
         end
         stmt:close()
     end

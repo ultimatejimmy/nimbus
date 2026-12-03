@@ -1019,7 +1019,8 @@ end
 function Sync.uploadStatsHistory(device_id, md5_to_id, current_month)
     local function signature(month)
         local history = Stats.getHistoryBooks(md5_to_id, month)
-        return Hash.sha256String(device_id .. "|" .. table.concat(history, ",")), #history
+        local key = device_id .. "|" .. Stats.SHARD_FORMAT .. "|" .. table.concat(history, ",")
+        return Hash.sha256String(key), #history
     end
     local meta = Sync.loadCachedCatalogMeta()
     local from_month = "0000-00"
@@ -1043,8 +1044,11 @@ function Sync.uploadStatsHistory(device_id, md5_to_id, current_month)
     -- Without the listing an earlier upload could be overwritten, so wait for a better connection.
     if not existing then return false end
 
+    local by_month = Stats.exportMonthlySessions(md5_to_id)
+    if not by_month then return false end
+
     local complete = true
-    for month, sessions in pairs(Stats.exportMonthlySessions(md5_to_id)) do
+    for month, sessions in pairs(by_month) do
         if month >= from_month and month < current_month then
             local changed = true
             if existing[month .. ".json"] then
@@ -1103,7 +1107,7 @@ function Sync.syncStats(cb, preloaded_catalog)
                 table.insert(pairs_list, md5 .. "=" .. id)
             end
             table.sort(pairs_list)
-            fp = fp .. ":" .. Hash.sha256String(table.concat(pairs_list, ","))
+            fp = fp .. ":" .. Hash.sha256String(table.concat(pairs_list, ",")) .. ":" .. Stats.SHARD_FORMAT
         end
         local cached_meta = Sync.loadCachedCatalogMeta()
         if fp and cached_meta.last_stats_sig == fp then
@@ -1112,6 +1116,10 @@ function Sync.syncStats(cb, preloaded_catalog)
             return
         end
         local exported = Stats.exportMonthlySessions(md5_to_id, month)
+        if not exported then
+            if cb then cb(false, "Could not read the imported stats record") end
+            return
+        end
         local sessions = exported[month] or {}
         local ok_up, err = uploadSessionMonth(cfg.device_id, month, sessions)
         if ok_up and fp then
