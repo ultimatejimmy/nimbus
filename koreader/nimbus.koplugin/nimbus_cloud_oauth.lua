@@ -249,7 +249,9 @@ function OAuth.refreshToken(provider, refresh_token, opts, callback)
     end
 
     Logger.warn("OAuth token refresh failed for " .. tostring(provider) .. " (HTTP " .. tostring(code) .. ")")
-    if callback then callback(false, "Token refresh failed (HTTP " .. tostring(code) .. ")") end
+    local msg = "Token refresh failed (HTTP " .. tostring(code) .. ")"
+    if type(code) ~= "number" then msg = Http.unreachableMessage(pdef.name) end
+    if callback then callback(false, msg) end
 end
 
 function OAuth.getValidAccessToken(provider, opts, callback)

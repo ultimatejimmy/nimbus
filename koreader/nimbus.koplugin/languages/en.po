@@ -1055,3 +1055,6 @@ msgstr "Also inside: %d other item(s), such as reading data, hidden files or fil
 msgid "Could not delete folder '%s'."
 msgstr "Could not delete folder '%s'."
 
+
+msgid "Couldn't reach %s. Check your connection."
+msgstr "Couldn't reach %s. Check your connection."

@@ -1368,3 +1368,7 @@ msgstr "Bevat ook: %d ander(e) item(s), zoals leesgegevens, verborgen bestanden 
 msgid "Could not delete folder '%s'."
 msgstr "Map '%s' kon niet worden verwijderd."
 
+
+# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
+msgid "Couldn't reach %s. Check your connection."
+msgstr "Kan %s niet bereiken. Controleer je verbinding."

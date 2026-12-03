@@ -1368,3 +1368,7 @@ msgstr "ほかに %d 件の項目（読書データ、隠しファイル、Nimbu
 msgid "Could not delete folder '%s'."
 msgstr "フォルダー「%s」を削除できませんでした。"
 
+
+# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
+msgid "Couldn't reach %s. Check your connection."
+msgstr "%s に接続できませんでした。接続を確認してください。"

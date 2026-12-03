@@ -1368,3 +1368,7 @@ msgstr "Unutra su i druge stavke (%d), kao što su podaci o čitanju, skriveni f
 msgid "Could not delete folder '%s'."
 msgstr "Nije moguće obrisati fasciklu „%s“."
 
+
+# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
+msgid "Couldn't reach %s. Check your connection."
+msgstr "Није могуће приступити услузи %s. Проверите везу."

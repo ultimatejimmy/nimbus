@@ -1368,3 +1368,7 @@ msgstr "Obsahuje aj ďalšie položky (%d), napríklad údaje o čítaní, skryt
 msgid "Could not delete folder '%s'."
 msgstr "Priečinok „%s“ sa nepodarilo odstrániť."
 
+
+# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
+msgid "Couldn't reach %s. Check your connection."
+msgstr "Nepodarilo sa spojiť so službou %s. Skontrolujte pripojenie."

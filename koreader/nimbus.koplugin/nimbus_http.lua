@@ -7,6 +7,7 @@ local ok_https, https = pcall(require, "ssl.https")
 local ok_http, http = pcall(require, "socket.http")
 local ok_ltn, ltn12 = pcall(require, "ltn12")
 local ok_su, socketutil = pcall(require, "socketutil")
+local ok_socket, socket = pcall(require, "socket")
 local ok_json, json = pcall(require, "json")
 if not ok_json or not json then
     ok_json, json = pcall(require, "dkjson")
@@ -22,6 +23,8 @@ if not ok_log or not Logger then
 end
 
 local Constants = require("nimbus_constants")
+local ok_loc, Localization = pcall(require, "localization_nimbus")
+local _ = (ok_loc and Localization and Localization.getHelper) and Localization:getHelper() or require("gettext")
 
 local Http = {}
 
@@ -31,6 +34,10 @@ local _session_depth = 0
 -- 1,310,720 is a multiple of both 256 KiB (Google Drive) and 320 KiB (OneDrive).
 Http.CHUNK_SIZE = 1310720
 Http.CHUNK_RETRIES = 2
+
+-- A name lookup can fail for a moment, e.g. while Wi-Fi reconnects.
+Http.DNS_RETRIES = 2
+Http.DNS_RETRY_DELAY = 1
 
 -- Coroutines pumped on the UI thread by Sync (Android). Only these may be yielded: a yield
 -- anywhere else would suspend someone else's coroutine and never resume it.
@@ -180,6 +187,63 @@ function Http.makeFileProgressSink(file_handle, total_expected, on_progress, is_
     end
 end
 
+--- True when the host name could not be looked up, so nothing was sent.
+local function isLookupFailure(err)
+    local text = tostring(err):lower()
+    return (text:find("name resolution", 1, true)
+        or text:find("name or service not known", 1, true)
+        or text:find("host or service not provided", 1, true)
+        or text:find("no address associated", 1, true)) ~= nil
+end
+
+--- Message for a request that got no HTTP response at all.
+function Http.unreachableMessage(service)
+    return string.format(_("Couldn't reach %s. Check your connection."), service)
+end
+
+local function clientFor(url)
+    if url:match("^https://") then return ok_https and https or nil end
+    return ok_http and http or nil
+end
+
+--- Follows a redirect without the Authorization header. LuaSocket would forward it, and
+-- OneDrive's download host answers 401 to it: the redirect URL carries its own permission.
+local function requestDroppingAuth(client, params)
+    local held = {}
+    local r, code, resp_headers, status = client.request({
+        url = params.url,
+        method = params.method,
+        headers = params.headers,
+        source = params.source,
+        sink = ltn12.sink.table(held),
+        redirect = false,
+    })
+    if not r then return r, code, resp_headers, status end
+
+    local location = resp_headers and resp_headers.location
+    if location and (code == 301 or code == 302 or code == 303 or code == 307 or code == 308) then
+        if location:sub(1, 1) == "/" then
+            location = params.url:match("^(https?://[^/]+)") .. location
+        end
+        local headers = {}
+        for k, v in pairs(params.headers) do
+            if k:lower() ~= "authorization" then headers[k] = v end
+        end
+        local target = clientFor(location)
+        if not target then return nil, "unsupported redirect" end
+        return target.request({ url = location, method = params.method, headers = headers, sink = params.sink })
+    end
+
+    -- No redirect: hand the response to the caller's sink.
+    for _i, piece in ipairs(held) do
+        if not params.sink(piece) then break end
+    end
+    params.sink(nil)
+    return r, code, resp_headers, status
+end
+
+--- @param req table url, method, headers, body or source, sink, block_timeout, total_timeout,
+-- and drop_auth_on_redirect for services that redirect to a pre-authorised URL
 function Http.request(req)
     if not ok_ltn or not ltn12 then
         Logger.err("HTTP request failed: ltn12 not available")
@@ -237,13 +301,24 @@ function Http.request(req)
         end)
     end
 
-    local ok_call, r, code, resp_headers, status = pcall(client.request, {
-        url = url,
-        method = req.method or "GET",
-        headers = headers,
-        source = source,
-        sink = sink,
-    })
+    local ok_call, r, code, resp_headers, status
+    for attempt = 0, Http.DNS_RETRIES do
+        local params = {
+            url = url,
+            method = req.method or "GET",
+            headers = headers,
+            source = source,
+            sink = sink,
+        }
+        if req.drop_auth_on_redirect then
+            ok_call, r, code, resp_headers, status = pcall(requestDroppingAuth, client, params)
+        else
+            ok_call, r, code, resp_headers, status = pcall(client.request, params)
+        end
+        if not ok_call or r or not isLookupFailure(code) or attempt == Http.DNS_RETRIES then break end
+        Logger.warn(string.format("HTTP %s %s: %s, retrying", method, Logger.sanitizeUrl(url), tostring(code)))
+        if ok_socket and socket.sleep then socket.sleep(Http.DNS_RETRY_DELAY) end
+    end
 
     if ok_su and socketutil then
         pcall(function()

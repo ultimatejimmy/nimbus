@@ -1368,3 +1368,7 @@ msgstr "Zawiera też inne elementy (%d), np. dane czytania, ukryte pliki lub pli
 msgid "Could not delete folder '%s'."
 msgstr "Nie można usunąć folderu „%s”."
 
+
+# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
+msgid "Couldn't reach %s. Check your connection."
+msgstr "Nie można połączyć się z %s. Sprawdź połączenie."

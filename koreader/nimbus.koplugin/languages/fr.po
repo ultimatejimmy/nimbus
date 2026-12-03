@@ -1368,3 +1368,7 @@ msgstr "Contient aussi : %d autre(s) élément(s), comme des données de lecture
 msgid "Could not delete folder '%s'."
 msgstr "Impossible de supprimer le dossier « %s »."
 
+
+# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
+msgid "Couldn't reach %s. Check your connection."
+msgstr "Impossible de joindre %s. Vérifiez votre connexion."

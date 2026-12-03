@@ -1368,3 +1368,7 @@ msgstr "Juga berisi: %d item lain, seperti data bacaan, file tersembunyi, atau f
 msgid "Could not delete folder '%s'."
 msgstr "Tidak dapat menghapus folder '%s'."
 
+
+# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
+msgid "Couldn't reach %s. Check your connection."
+msgstr "Tidak dapat menjangkau %s. Periksa koneksi Anda."

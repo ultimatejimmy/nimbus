@@ -1368,3 +1368,7 @@ msgstr "Также внутри: других элементов — %d, нап�
 msgid "Could not delete folder '%s'."
 msgstr "Не удалось удалить папку «%s»."
 
+
+# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
+msgid "Couldn't reach %s. Check your connection."
+msgstr "Не удалось связаться с %s. Проверьте подключение."

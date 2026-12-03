@@ -1368,3 +1368,7 @@ msgstr "此外还有 %d 个其他项目，例如阅读数据、隐藏文件或 N
 msgid "Could not delete folder '%s'."
 msgstr "无法删除文件夹“%s”。"
 
+
+# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
+msgid "Couldn't reach %s. Check your connection."
+msgstr "无法连接到 %s。请检查网络连接。"

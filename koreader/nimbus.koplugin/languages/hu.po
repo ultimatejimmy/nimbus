@@ -1368,3 +1368,7 @@ msgstr "Ezenkívül tartalmaz: %d egyéb elemet, például olvasási adatokat, r
 msgid "Could not delete folder '%s'."
 msgstr "A(z) '%s' mappa nem törölhető."
 
+
+# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
+msgid "Couldn't reach %s. Check your connection."
+msgstr "Nem sikerült elérni: %s. Ellenőrizd a kapcsolatot."

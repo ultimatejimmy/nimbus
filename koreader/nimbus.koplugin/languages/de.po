@@ -1368,3 +1368,7 @@ msgstr "Außerdem enthalten: %d weitere(s) Element(e), z. B. Lesedaten, versteck
 msgid "Could not delete folder '%s'."
 msgstr "Ordner '%s' konnte nicht gelöscht werden."
 
+
+# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
+msgid "Couldn't reach %s. Check your connection."
+msgstr "%s ist nicht erreichbar. Prüfe deine Verbindung."

@@ -1368,3 +1368,7 @@ msgstr "Contiene anche: %d altro/i elemento/i, come dati di lettura, file nascos
 msgid "Could not delete folder '%s'."
 msgstr "Impossibile eliminare la cartella '%s'."
 
+
+# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
+msgid "Couldn't reach %s. Check your connection."
+msgstr "Impossibile raggiungere %s. Controlla la connessione."

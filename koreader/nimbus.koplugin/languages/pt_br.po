@@ -1368,3 +1368,7 @@ msgstr "Também contém: %d outro(s) item(ns), como dados de leitura, arquivos o
 msgid "Could not delete folder '%s'."
 msgstr "Não foi possível excluir a pasta '%s'."
 
+
+# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
+msgid "Couldn't reach %s. Check your connection."
+msgstr "Não foi possível acessar %s. Verifique sua conexão."
