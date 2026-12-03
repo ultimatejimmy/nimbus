@@ -32,6 +32,66 @@ describe("nimbus_scanner", function()
         mkdir_p(tmp_root)
     end)
 
+    -- Three different books, all linked to one cloud entry, as seen on a real device.
+    local function linkedToOneEntry()
+        local paths, links = {}, {}
+        for _, name in ipairs({ "Martian", "Hallmarked", "Ready" }) do
+            local path = tmp_root .. "/" .. name .. ".epub"
+            write_bytes(path, "contents of " .. name)
+            mkdir_p(tmp_root .. "/" .. name .. ".sdr")
+            write_bytes(tmp_root .. "/" .. name .. ".sdr/metadata.epub.lua",
+                'return { doc_props = { title = "' .. name .. '", authors = "Someone" } }')
+            paths[#paths + 1] = path
+            links[path] = "cloud1"
+        end
+        Settings.save({ custom_books_dirs = { tmp_root } })
+        Settings.linkBooksBatch(links)
+        return paths
+    end
+
+    local function titlesOf(books)
+        local out = {}
+        for _, b in ipairs(books) do
+            if b.local_path:find(tmp_root, 1, true) then out[#out + 1] = b.title end
+        end
+        table.sort(out)
+        return table.concat(out, ",")
+    end
+
+    local borrowed = { books = { cloud1 = { id = "cloud1", title = "Another Book", authors = { "Other" },
+        metadata_source = "calibre" } } }
+
+    it("gives books their own titles back when the cloud entry they shared is gone", function()
+        linkedToOneEntry()
+        assert.are.equal("Another Book", titlesOf(Scanner.scanLocalBooks(borrowed)))
+        assert.are.equal("Hallmarked,Martian,Ready", titlesOf(Scanner.getCachedLocalBooks({ books = {} })))
+    end)
+
+    it("does not reuse a borrowed title in a later scan", function()
+        linkedToOneEntry()
+        Scanner.scanLocalBooks(borrowed)
+        assert.are.equal("Hallmarked,Martian,Ready", titlesOf(Scanner.scanLocalBooks({ books = {} })))
+    end)
+
+    it("reads every book again when the saved list is from an older version", function()
+        local paths = linkedToOneEntry()
+        Scanner.scanLocalBooks({ books = {} })
+        -- What an affected install has saved: one merged record, no version, no cloud link left.
+        local cache_path = Settings.getNimbusDir() .. "/local_books_cache.json"
+        local saved = Settings.readJsonCache(cache_path)
+        local stuck
+        for _, b in ipairs(saved.books) do
+            if b.local_path == paths[1] then stuck = b end
+        end
+        stuck.title = "Another Book"
+        stuck.all_local_paths = paths
+        Settings.writeJsonCache(cache_path, { saved_at = saved.saved_at, books = { stuck } })
+        Scanner._mem_cache = nil
+        assert.is_false(Scanner.hasCachedLocalBooks())
+        assert.are.equal("Hallmarked,Martian,Ready", titlesOf(Scanner.getCachedLocalBooks({ books = {} })))
+        assert.is_true(Scanner.hasCachedLocalBooks())
+    end)
+
     it("identifies supported book formats case-insensitively", function()
         assert.is_true(Scanner.isBookFile("book.epub"))
         assert.is_true(Scanner.isBookFile("BOOK.EPUB"))
@@ -85,6 +145,58 @@ describe("nimbus_scanner", function()
         assert.are.equal(2, #out)
         assert.are.equal(tmp_root .. "/book1.epub", out[1])
         assert.are.equal(tmp_root .. "/sub/book2.pdf", out[2])
+    end)
+
+    it("skips a folder it is not allowed to open", function()
+        mkdir_p(tmp_root .. "/locked")
+        write_bytes(tmp_root .. "/book.epub", "epub-bytes")
+
+        local real_dir = lfs.dir
+        lfs.dir = function(path)
+            if path == tmp_root .. "/locked" then error("cannot open " .. path .. ": Permission denied") end
+            return real_dir(path)
+        end
+        local out = {}
+        local ok, err = pcall(Scanner.scanDirectory, tmp_root, {}, out)
+        lfs.dir = real_dir
+
+        assert.is_true(ok, tostring(err))
+        assert.are.equal(1, #out)
+    end)
+
+    it("does not let the home or download folder widen the chosen book folder", function()
+        local storage = tmp_root .. "/storage"
+        mkdir_p(storage .. "/Books")
+        mkdir_p(storage .. "/Other")
+        local previous = _G.G_reader_settings
+        local home_dir
+        _G.G_reader_settings = { readSetting = function(_, key) if key == "home_dir" then return home_dir end end }
+        local function roots(cfg)
+            Settings.save(cfg)
+            return table.concat(Scanner.getEffectiveBooksDirs(), "|")
+        end
+
+        local ok, err = pcall(function()
+            home_dir = storage
+            assert.are.equal(storage .. "/Books",
+                roots({ custom_books_dirs = { storage .. "/Books" }, download_dir = storage }))
+
+            -- A folder beside the chosen one is still scanned.
+            home_dir = storage .. "/Other"
+            assert.are.equal(storage .. "/Books|" .. storage .. "/Other",
+                roots({ custom_books_dirs = { storage .. "/Books" }, download_dir = storage .. "/Books" }))
+
+            -- With no chosen folder, the home folder takes its place.
+            home_dir = storage .. "/Books"
+            assert.are.equal(storage .. "/Books", roots({ download_dir = storage }))
+            home_dir = storage
+            assert.are.equal(storage, roots({ download_dir = storage }))
+
+            -- A chosen folder that is gone does not hide the others.
+            assert.are.equal(storage, roots({ custom_books_dirs = { storage .. "/Gone" }, download_dir = storage }))
+        end)
+        _G.G_reader_settings = previous
+        assert.is_true(ok, tostring(err))
     end)
 
     it("scans local books and matches against cloud catalog", function()
@@ -330,7 +442,7 @@ describe("nimbus_scanner", function()
             },
         }
         Settings.writeLuaTable(Settings.getNimbusDir() .. "/local_books_cache.lua", {
-            version = 1,
+            version = 2,
             books = {
                 {
                     id = book_path,

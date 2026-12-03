@@ -38,6 +38,24 @@ function Scanner.isBookFile(filename)
     return ext ~= nil and Constants.SUPPORTED_FORMATS[ext:lower()] == true
 end
 
+-- Android's whole internal storage, under the names it goes by.
+local WHOLE_STORAGE_DIRS = {
+    ["/sdcard"] = true,
+    ["/mnt/sdcard"] = true,
+    ["/storage/emulated/0"] = true,
+    ["/storage/self/primary"] = true,
+}
+
+local function normalizeRoot(path)
+    return (tostring(path):gsub("\\", "/"):gsub("/+$", ""))
+end
+
+local function isDirectory(path)
+    return path ~= "" and lfs and lfs.attributes and lfs.attributes(path, "mode") == "directory"
+end
+
+--- The folders to scan for books. The chosen book folder (else KOReader's home folder)
+-- comes first; another folder never widens it to its parents or to the whole storage.
 function Scanner.getEffectiveBooksDirs()
     local cfg = Settings.load()
     local raw = {}
@@ -59,26 +77,45 @@ function Scanner.getEffectiveBooksDirs()
         end
     end
 
+    local chosen_count = #raw
+
     if _G.G_reader_settings and type(_G.G_reader_settings.readSetting) == "function" then
         local home_dir = _G.G_reader_settings:readSetting("home_dir")
         if type(home_dir) == "string" and home_dir ~= "" then
             table.insert(raw, home_dir)
         end
     end
+    -- Without a chosen folder, KOReader's home folder takes its place.
+    if chosen_count == 0 then chosen_count = #raw end
 
     if cfg.download_dir and cfg.download_dir ~= "" then
         table.insert(raw, cfg.download_dir)
     end
 
-    local valid, seen = {}, {}
-    for _, p in ipairs(raw) do
-        local norm = tostring(p):gsub("\\", "/"):gsub("/+$", "")
-        if norm ~= "" and not seen[norm] and lfs and lfs.attributes and lfs.attributes(norm, "mode") == "directory" then
+    local valid, seen, chosen = {}, {}, {}
+    local function widensChosen(dir)
+        if #chosen == 0 then return false end
+        if WHOLE_STORAGE_DIRS[dir] then return true end
+        for _, c in ipairs(chosen) do
+            if c:sub(1, #dir + 1) == dir .. "/" then return true end
+        end
+        return false
+    end
+    for i, p in ipairs(raw) do
+        local norm = normalizeRoot(p)
+        local is_chosen = i <= chosen_count
+        if not seen[norm] and isDirectory(norm) and (is_chosen or not widensChosen(norm)) then
             seen[norm] = true
             table.insert(valid, norm)
+            if is_chosen then table.insert(chosen, norm) end
         end
     end
     return valid
+end
+
+local function isLiveEntry(catalog, id)
+    local entry = id and catalog and catalog.books and catalog.books[id]
+    return entry ~= nil and not entry.deleted
 end
 
 local function getLocalBooksCachePaths()
@@ -91,21 +128,34 @@ local function loadLocalBooksCacheDisk()
     return Settings.readJsonCache(json_p, lua_p)
 end
 
+-- Raise this to have every device read its books again once. 2: earlier lists could
+-- keep a removed cloud entry's title, and its merged copies, for good.
+local CACHE_VERSION = 2
+-- True while the list in memory comes from an older version and has not been rescanned.
+local _outdated = false
+
+local function isCurrentCache(disk)
+    return type(disk) == "table" and type(disk.books) == "table" and disk.version == CACHE_VERSION
+end
+
 local function saveLocalBooksCacheDisk(books)
     local json_p = getLocalBooksCachePaths()
     return Settings.writeJsonCache(json_p, {
+        -- Changes to an old list must not make it look rescanned.
+        version = (not _outdated) and CACHE_VERSION or nil,
         saved_at = os.time(),
         books = books,
     })
 end
 
 function Scanner.hasCachedLocalBooks()
-    if Scanner._mem_cache and #Scanner._mem_cache > 0 then
+    if Scanner._mem_cache and #Scanner._mem_cache > 0 and not _outdated then
         return true
     end
     local disk = loadLocalBooksCacheDisk()
-    if type(disk) == "table" and type(disk.books) == "table" and #disk.books > 0 then
+    if isCurrentCache(disk) and #disk.books > 0 then
         Scanner._mem_cache = disk.books
+        _outdated = false
         return true
     end
     return false
@@ -161,7 +211,10 @@ function Scanner.scanDirectory(dir_path, seen, out)
     if not lfs or not lfs.dir or not dir_path then return end
     if lfs.attributes(dir_path, "mode") ~= "directory" then return end
     local ok_sync, SyncMod = pcall(require, "nimbus_sync")
-    for item in lfs.dir(dir_path) do
+    -- Some folders can't be opened (Android/data); skip them instead of failing the scan.
+    local opened, iter, state = pcall(lfs.dir, dir_path)
+    if not opened then return end
+    for item in iter, state do
         if item ~= "." and item ~= ".." and not item:match("^%.") then
             local full = dir_path .. "/" .. item
             local mode = lfs.attributes(full, "mode")
@@ -303,10 +356,10 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
     local links = Settings.loadBookLinks()
     local pending_links = {}
     local prev_by_path = {}
-    local prev_list = Scanner._mem_cache
+    local prev_list = (not _outdated) and Scanner._mem_cache or nil
     if not prev_list then
         local disk = loadLocalBooksCacheDisk()
-        if type(disk) == "table" and type(disk.books) == "table" then
+        if isCurrentCache(disk) then
             prev_list = disk.books
         end
     end
@@ -331,8 +384,13 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
 
         local cached_prev = prev_by_path[filepath]
         local is_open_doc = (open_doc_info and open_doc_info.filepath == filepath)
+        -- A title taken from a cloud entry is only good while that entry exists.
+        local borrowed_title = has_catalog and cached_prev ~= nil
+            and (cached_prev.stale or (cached_prev.metadata_source == "calibre"
+                and not isLiveEntry(catalog, cached_prev.cloud_id)))
         local can_reuse = (not is_open_doc)
             and cached_prev ~= nil
+            and not borrowed_title
             and (tonumber(cached_prev.size_bytes) or -1) == f_size
             and (tonumber(cached_prev.mtime) or -1) == f_mtime
             and (tonumber(cached_prev.sidecar_mtime) or -1) == sdr_mtime
@@ -498,12 +556,14 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
     end)
 
     Scanner._mem_cache = books
+    _outdated = false
     saveLocalBooksCacheDisk(books)
     return books
 end
 
 function Scanner.invalidateCache()
     Scanner._mem_cache = nil
+    _outdated = false
     local json_p, lua_p = getLocalBooksCachePaths()
     os.remove(json_p)
     os.remove(lua_p)
@@ -560,8 +620,10 @@ local function loadMemCache()
         local disk = loadLocalBooksCacheDisk()
         if type(disk) == "table" and type(disk.books) == "table" then
             Scanner._mem_cache = disk.books
+            _outdated = not isCurrentCache(disk)
         else
             Scanner._mem_cache = {}
+            _outdated = false
         end
     end
     return Scanner._mem_cache
@@ -841,12 +903,13 @@ end
 
 --- Fast cached local books lookup (<5ms): avoids filesystem walk & hashes on Home Screen open.
 function Scanner.getCachedLocalBooks(catalog, open_doc_info)
-    local cached = Scanner._mem_cache
+    local cached = (not _outdated) and Scanner._mem_cache or nil
     if not cached then
         local disk = loadLocalBooksCacheDisk()
-        if type(disk) == "table" and type(disk.books) == "table" and #disk.books > 0 then
+        if isCurrentCache(disk) and #disk.books > 0 then
             cached = disk.books
             Scanner._mem_cache = cached
+            _outdated = false
         end
     end
     if not cached then
@@ -855,9 +918,16 @@ function Scanner.getCachedLocalBooks(catalog, open_doc_info)
 
     local has_catalog = (type(catalog) == "table" and type(catalog.books) == "table")
     local links = Settings.loadBookLinks()
+    local rescan = false
     for _, item in ipairs(cached) do
         local cid = links.by_path[item.local_path] or item.cloud_id
         if has_catalog then
+            -- The entry gave this record its title, or joined several files into it.
+            if item.cloud_id and not isLiveEntry(catalog, item.cloud_id)
+                    and (item.metadata_source == "calibre" or #(item.all_local_paths or {}) > 1) then
+                item.stale = true
+                rescan = true
+            end
             if cid and (not catalog.books[cid] or catalog.books[cid].deleted) then
                 cid = nil
             end
@@ -899,6 +969,9 @@ function Scanner.getCachedLocalBooks(catalog, open_doc_info)
             if sdr.percent then item.percent = sdr.percent end
             if sdr.status then item.status = sdr.status end
         end
+    end
+    if rescan then
+        return Scanner.scanLocalBooks(catalog, open_doc_info)
     end
     return cached
 end
