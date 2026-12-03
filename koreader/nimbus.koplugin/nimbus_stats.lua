@@ -79,18 +79,18 @@ function Stats.aggregateRows(rows, md5_to_book_id)
     return by_month
 end
 
-local function getMonthStartTs(target_month)
+-- Months are named in UTC, so they have to start at UTC midnight too. os.time() reads a date
+-- table as local time, which would drop the first hours of each month west of Greenwich.
+function Stats.getMonthStartTs(target_month)
     if type(target_month) ~= "string" then return nil end
     local y, m = target_month:match("^(%d%d%d%d)%-(%d%d)$")
     if not y or not m then return nil end
-    return os.time({
-        year = tonumber(y),
-        month = tonumber(m),
-        day = 1,
-        hour = 0,
-        min = 0,
-        sec = 0,
-    })
+    y, m = tonumber(y), tonumber(m)
+    -- Days since 1970-01-01, counting years from March so the leap day falls last.
+    if m <= 2 then y = y - 1 end
+    local era_days = 365 * y + math.floor(y / 4) - math.floor(y / 100) + math.floor(y / 400)
+    local month_days = math.floor((153 * ((m + 9) % 12) + 2) / 5)
+    return (era_days + month_days - 719468) * 86400
 end
 
 --- Returns a lightweight fingerprint string for the target month's stats, or nil if unavailable.
@@ -104,7 +104,7 @@ function Stats.getMonthFingerprint(target_month)
     local ok_open, conn = pcall(SQ3.open, db_path, "ro")
     if not ok_open or not conn then return nil end
 
-    local min_ts = getMonthStartTs(target_month)
+    local min_ts = Stats.getMonthStartTs(target_month)
     local sql = min_ts
         and "SELECT COUNT(*), COALESCE(MAX(start_time), 0), COALESCE(SUM(duration), 0) FROM page_stat_data WHERE start_time >= ?"
         or "SELECT COUNT(*), COALESCE(MAX(start_time), 0), COALESCE(SUM(duration), 0) FROM page_stat_data"
@@ -122,6 +122,76 @@ function Stats.getMonthFingerprint(target_month)
     return fp
 end
 
+--- Lists the catalog books (by partial md5) with reading recorded before target_month, sorted.
+function Stats.getHistoryBooks(md5_to_book_id, target_month)
+    local found = {}
+    local before_ts = Stats.getMonthStartTs(target_month)
+    if not ok_sq3 or not SQ3 or not before_ts then return found end
+    local db_path = getStatsDbPath()
+    local f = io.open(db_path, "rb")
+    if not f then return found end
+    f:close()
+
+    local ok_open, conn = pcall(SQ3.open, db_path, "ro")
+    if not ok_open or not conn then return found end
+
+    local ok_q, stmt = pcall(conn.prepare, conn, [[
+        SELECT DISTINCT b.md5
+        FROM page_stat_data p
+        JOIN book b ON b.id = p.id_book
+        WHERE p.start_time < ?
+    ]])
+    if ok_q and stmt then
+        stmt:bind(before_ts)
+        while true do
+            local row = stmt:step()
+            if not row then break end
+            if row[1] and md5_to_book_id[row[1]] then
+                table.insert(found, row[1])
+            end
+        end
+        stmt:close()
+    end
+    conn:close()
+    table.sort(found)
+    return found
+end
+
+--- Merges an already uploaded month with a fresh export of it. Uploaded sessions the local database
+-- no longer holds (after a reset or restore, say) are kept; ones the export covers are replaced.
+-- @return table merged sessions, boolean whether they differ from the uploaded ones
+function Stats.mergeSessionLists(uploaded, exported)
+    local merged, changed = {}, false
+    local known = {}
+    for _, s in ipairs(uploaded or {}) do
+        known[tostring(s.book_id) .. "|" .. tostring(s.start_time)] = s
+    end
+    for _, s in ipairs(exported or {}) do
+        table.insert(merged, s)
+        local old = known[tostring(s.book_id) .. "|" .. tostring(s.start_time)]
+        if not old or tonumber(old.duration_sec) ~= tonumber(s.duration_sec) then
+            changed = true
+        end
+    end
+    for _, old in ipairs(uploaded or {}) do
+        local start = tonumber(old.start_time) or 0
+        local covered = false
+        for _, s in ipairs(exported or {}) do
+            if s.book_id == old.book_id and start >= s.start_time
+                and start <= s.start_time + s.duration_sec + SESSION_GAP_SEC then
+                covered = true
+                if start ~= s.start_time then changed = true end
+                break
+            end
+        end
+        if not covered then table.insert(merged, old) end
+    end
+    table.sort(merged, function(a, b)
+        return (tonumber(a.start_time) or 0) < (tonumber(b.start_time) or 0)
+    end)
+    return merged, changed
+end
+
 --- Exports monthly sessions from KOReader's statistics.sqlite3.
 function Stats.exportMonthlySessions(md5_to_book_id, target_month)
     if not ok_sq3 or not SQ3 then return {} end
@@ -133,7 +203,7 @@ function Stats.exportMonthlySessions(md5_to_book_id, target_month)
     local ok_open, conn = pcall(SQ3.open, db_path, "ro")
     if not ok_open or not conn then return {} end
 
-    local min_ts = getMonthStartTs(target_month)
+    local min_ts = Stats.getMonthStartTs(target_month)
     local rows = {}
     local sql = min_ts and [[
         SELECT b.md5, p.start_time, p.duration, p.page, p.total_pages

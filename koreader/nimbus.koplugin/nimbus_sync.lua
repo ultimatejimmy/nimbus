@@ -94,6 +94,8 @@ function Sync.saveCachedCatalog(catalog, merged_progress, meta_updates)
         shard_cache = (meta_updates and meta_updates.shard_cache) or prev.shard_cache or {},
         last_uploaded_progress_sig = (meta_updates and meta_updates.last_uploaded_progress_sig) or prev.last_uploaded_progress_sig,
         last_stats_sig = (meta_updates and meta_updates.last_stats_sig) or prev.last_stats_sig,
+        last_history_sig = (meta_updates and meta_updates.last_history_sig) or prev.last_history_sig,
+        last_history_month = (meta_updates and meta_updates.last_history_month) or prev.last_history_month,
     }
     local json_p = getCatalogCachePaths()
     return Settings.writeJsonCache(json_p, payload)
@@ -910,6 +912,106 @@ function Sync.deleteCloudBook(book_id, item, cb)
     end)
 end
 
+--- Maps the partial md5 KOReader files its statistics under to cloud book ids. A device file can be
+-- linked to a cloud book without being byte-identical to it, so linked files count as well.
+function Sync.statsBookMap(catalog)
+    local books = (catalog and catalog.books) or {}
+    local map = {}
+    for id, entry in pairs(books) do
+        if not entry.deleted and entry.hashes and entry.hashes.partial_md5 then
+            map[entry.hashes.partial_md5] = id
+        end
+    end
+    for path, id in pairs(Settings.loadBookLinks().by_path or {}) do
+        if books[id] and not books[id].deleted then
+            local md5 = Hash.partialMD5(path)
+            if md5 and not map[md5] then
+                map[md5] = id
+            end
+            Sync.yield()
+        end
+    end
+    return map
+end
+
+local function uploadSessionMonth(device_id, month, sessions)
+    local payload = {
+        version = Constants.SCHEMA_VERSION,
+        device_id = device_id,
+        month = month,
+        sessions = sessions,
+    }
+    local rel = "_sync/devices/" .. device_id .. "/sessions/" .. month .. ".json"
+    local ok, err = false, nil
+    Cloud.uploadString(rel, Http.jsonEncode(payload), "application/json", function(ok_up, up_err)
+        ok, err = ok_up, up_err
+    end)
+    return ok, err
+end
+
+--- Uploads the months before current_month, which the regular sync never sends. The first run
+-- sends everything. After that only months that have ended since are sent, to catch reading done
+-- after their last sync, unless another catalog book turns out to have older reading. Any failure
+-- leaves it unmarked so the next sync retries.
+function Sync.uploadStatsHistory(device_id, md5_to_id, current_month)
+    local function signature(month)
+        local history = Stats.getHistoryBooks(md5_to_id, month)
+        return Hash.sha256String(device_id .. "|" .. table.concat(history, ",")), #history
+    end
+    local meta = Sync.loadCachedCatalogMeta()
+    local from_month = "0000-00"
+    if meta.last_history_month and signature(meta.last_history_month) == meta.last_history_sig then
+        if meta.last_history_month == current_month then return true end
+        from_month = meta.last_history_month
+    end
+    local sig, book_count = signature(current_month)
+    if book_count == 0 then return true end
+
+    local dir = "_sync/devices/" .. device_id .. "/sessions"
+    local existing
+    Cloud.listDir(dir, function(ok_list, entries)
+        if ok_list and type(entries) == "table" then
+            existing = {}
+            for _, entry in ipairs(entries) do
+                existing[entry.name] = true
+            end
+        end
+    end)
+    -- Without the listing an earlier upload could be overwritten, so wait for a better connection.
+    if not existing then return false end
+
+    local complete = true
+    for month, sessions in pairs(Stats.exportMonthlySessions(md5_to_id)) do
+        if month >= from_month and month < current_month then
+            local changed = true
+            if existing[month .. ".json"] then
+                local shard
+                Cloud.downloadString(dir .. "/" .. month .. ".json", function(ok_dl, body)
+                    if ok_dl and body then shard = Http.jsonDecode(body) end
+                end)
+                if type(shard) == "table" then
+                    sessions, changed = Stats.mergeSessionLists(shard.sessions, sessions)
+                else
+                    changed, complete = false, false
+                end
+            end
+            if changed and not uploadSessionMonth(device_id, month, sessions) then
+                complete = false
+            end
+            Sync.yield()
+        end
+    end
+
+    if complete then
+        local latest = Sync.loadCachedCatalogMeta()
+        Sync.saveCachedCatalog(latest.catalog, latest.merged_progress, {
+            last_history_sig = sig,
+            last_history_month = current_month,
+        })
+    end
+    return complete
+end
+
 --- Syncs reading statistics for the active month (and optionally imports remote sessions).
 function Sync.syncStats(cb, preloaded_catalog)
     if not Cloud.isConfigured() then
@@ -923,35 +1025,39 @@ function Sync.syncStats(cb, preloaded_catalog)
     end
     local function doSync(catalog)
         local month = os.date("!%Y-%m")
+        local md5_to_id = Sync.statsBookMap(catalog)
+        local function uploadHistory()
+            local ok_hist, err = pcall(Sync.uploadStatsHistory, cfg.device_id, md5_to_id, month)
+            if not ok_hist then
+                Logger.warn("Stats history upload failed: " .. tostring(err))
+            end
+        end
         local fp = Stats.getMonthFingerprint and Stats.getMonthFingerprint(month) or nil
+        if fp then
+            -- A book matched since the last sync changes what gets uploaded, even with no new reading.
+            local pairs_list = {}
+            for md5, id in pairs(md5_to_id) do
+                table.insert(pairs_list, md5 .. "=" .. id)
+            end
+            table.sort(pairs_list)
+            fp = fp .. ":" .. Hash.sha256String(table.concat(pairs_list, ","))
+        end
         local cached_meta = Sync.loadCachedCatalogMeta()
         if fp and cached_meta.last_stats_sig == fp then
+            uploadHistory()
             if cb then cb(true, 0) end
             return
         end
-        local md5_to_id = {}
-        for id, entry in pairs(catalog.books or {}) do
-            if not entry.deleted and entry.hashes and entry.hashes.partial_md5 then
-                md5_to_id[entry.hashes.partial_md5] = id
-            end
-        end
         local exported = Stats.exportMonthlySessions(md5_to_id, month)
         local sessions = exported[month] or {}
-        local payload = {
-            version = Constants.SCHEMA_VERSION,
-            device_id = cfg.device_id,
-            month = month,
-            sessions = sessions,
-        }
-        local rel = "_sync/devices/" .. cfg.device_id .. "/sessions/" .. month .. ".json"
-        Cloud.uploadString(rel, Http.jsonEncode(payload), "application/json", function(ok_up, err)
-            if ok_up and fp then
-                Sync.saveCachedCatalog(cached_meta.catalog, cached_meta.merged_progress, {
-                    last_stats_sig = fp,
-                })
-            end
-            if cb then cb(ok_up, ok_up and #sessions or err) end
-        end)
+        local ok_up, err = uploadSessionMonth(cfg.device_id, month, sessions)
+        if ok_up and fp then
+            Sync.saveCachedCatalog(cached_meta.catalog, cached_meta.merged_progress, {
+                last_stats_sig = fp,
+            })
+        end
+        if ok_up then uploadHistory() end
+        if cb then cb(ok_up, ok_up and #sessions or err) end
     end
     if type(preloaded_catalog) == "table" then
         doSync(preloaded_catalog)
