@@ -1380,3 +1380,15 @@ msgstr "Nimbus'a aktar"
 
 msgid "Delete from Nimbus"
 msgstr "Nimbus'tan sil"
+
+# en-hash: 618f63199c9299fd16e1ac5815cd000e
+msgid "Match Cloud Folders"
+msgstr "Bulut Klasörlerini Eşle"
+
+# en-hash: 8599d8aaa79a9b12c67ef894cfce8c76
+msgid "Move books on this device into their cloud library folders"
+msgstr "Bu cihazdaki kitapları bulut kitaplığındaki klasörlerine taşı"
+
+# en-hash: daf26d2a2c2a8ca32a4cc55d014c25e8
+msgid "Moved %d book(s) into your cloud folders"
+msgstr "%d kitap bulut klasörlerinize taşındı"

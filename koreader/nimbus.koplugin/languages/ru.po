@@ -1380,3 +1380,15 @@ msgstr "Выгрузить в Nimbus"
 
 msgid "Delete from Nimbus"
 msgstr "Удалить из Nimbus"
+
+# en-hash: 618f63199c9299fd16e1ac5815cd000e
+msgid "Match Cloud Folders"
+msgstr "Папки как в облаке"
+
+# en-hash: 8599d8aaa79a9b12c67ef894cfce8c76
+msgid "Move books on this device into their cloud library folders"
+msgstr "Перемещать книги на устройстве в их папки из облачной библиотеки"
+
+# en-hash: daf26d2a2c2a8ca32a4cc55d014c25e8
+msgid "Moved %d book(s) into your cloud folders"
+msgstr "Перемещено книг в облачные папки: %d"

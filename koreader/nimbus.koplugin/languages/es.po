@@ -1380,3 +1380,15 @@ msgstr "Liberar (queda en Nimbus)"
 
 msgid "Delete from Nimbus"
 msgstr "Eliminar de Nimbus"
+
+# en-hash: 618f63199c9299fd16e1ac5815cd000e
+msgid "Match Cloud Folders"
+msgstr "Igualar carpetas de la nube"
+
+# en-hash: 8599d8aaa79a9b12c67ef894cfce8c76
+msgid "Move books on this device into their cloud library folders"
+msgstr "Mover los libros de este dispositivo a sus carpetas de la biblioteca en la nube"
+
+# en-hash: daf26d2a2c2a8ca32a4cc55d014c25e8
+msgid "Moved %d book(s) into your cloud folders"
+msgstr "%d libro(s) movido(s) a tus carpetas de la nube"

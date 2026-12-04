@@ -195,6 +195,7 @@ Settings.DEFAULTS = {
     custom_books_dirs = nil,
     use_as_home_screen = false,
     auto_download_new_books = true,
+    match_cloud_folders = true,
     kosync_enabled = false,
     kosync_server = "https://sync.koreader.rocks",
     kosync_username = "",
@@ -470,6 +471,12 @@ function Settings.loadBookLinks()
     return _book_links_cache
 end
 
+-- A sync or upload subprocess may have written links this process hasn't seen.
+local function freshBookLinks()
+    _book_links_cache = nil
+    return Settings.loadBookLinks()
+end
+
 function Settings.saveBookLinks(links)
     _book_links_cache = links
     return Settings.writeLuaTable(Settings.getNimbusDir() .. "/book_links.lua", links)
@@ -477,7 +484,7 @@ end
 
 function Settings.linkBooksBatch(path_to_id_map)
     if type(path_to_id_map) ~= "table" or next(path_to_id_map) == nil then return true end
-    local links = Settings.loadBookLinks()
+    local links = freshBookLinks()
     local changed = false
     for filepath, book_id in pairs(path_to_id_map) do
         if filepath and book_id and (links.by_path[filepath] ~= book_id or links.by_id[book_id] ~= filepath) then
@@ -492,7 +499,7 @@ end
 
 function Settings.linkBook(filepath, book_id)
     if not filepath or not book_id then return false end
-    local links = Settings.loadBookLinks()
+    local links = freshBookLinks()
     if links.by_path[filepath] == book_id and links.by_id[book_id] == filepath then
         return true
     end
@@ -512,7 +519,7 @@ end
 
 --- Carries book links along with moved ("cut") or copied files and folders.
 function Settings.relocateLinks(ops, mode)
-    local links = Settings.loadBookLinks()
+    local links = freshBookLinks()
     local changed = false
     for _, op in ipairs(ops or {}) do
         local added, removed = {}, {}
@@ -546,7 +553,7 @@ end
 -- @param gone table set of removed paths
 -- @param survivors table|nil map of book id -> remaining path
 function Settings.unlinkPaths(gone, survivors)
-    local links = Settings.loadBookLinks()
+    local links = freshBookLinks()
     local changed = false
     for path in pairs(gone or {}) do
         if links.by_path[path] then
@@ -567,7 +574,7 @@ function Settings.unlinkPaths(gone, survivors)
 end
 
 function Settings.unlinkBook(book_id, filepath)
-    local links = Settings.loadBookLinks()
+    local links = freshBookLinks()
     if book_id then
         links.by_id[book_id] = nil
         for p, id in pairs(links.by_path) do

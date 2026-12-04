@@ -612,10 +612,13 @@ function UILibrary.buildView(on_open_book, opts)
                 if finished or is_canceled then return end
                 finished = true
                 cleanupAndClose()
+                local folder_notice
                 if ok_bg and type(res) == "table" and res.ok then
                     catalog_data, merged_progress = R.Sync.loadCachedCatalog()
                     shelf_cache.mergeLocalProgressIntoMerged()
                     sync_error = nil
+                    local _moved, notice = require("nimbus_organizer").runAfterSync(catalog_data)
+                    folder_notice = notice
                     refreshLocalBooks(false)
                     require("nimbus_annotations").publishExisting(R.Scanner.getCachedLocalBooks(catalog_data))
                 else
@@ -627,6 +630,8 @@ function UILibrary.buildView(on_open_book, opts)
                     R.Widgets.showToast(post_toast_msg, 3)
                 elseif sync_error then
                     R.Widgets.showToast(_("Sync failed: ") .. tostring(sync_error), 3.5)
+                elseif folder_notice then
+                    R.Widgets.showToast(folder_notice, 4)
                 elseif stats_notice then
                     R.Widgets.showToast(stats_notice, 4)
                 end

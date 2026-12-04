@@ -749,6 +749,18 @@ function UISettings.showSettingsDialog(on_finish_cb)
                         reopen()
                     end
                 ))
+                table.insert(vg, Widgets.createCheckboxRow(
+                    _("Match Cloud Folders"),
+                    _("Move books on this device into their cloud library folders"),
+                    cfg.match_cloud_folders,
+                    inner_w,
+                    function()
+                        closeDlg()
+                        cfg.match_cloud_folders = not cfg.match_cloud_folders
+                        Settings.save(cfg)
+                        reopen()
+                    end
+                ))
                 table.insert(vg, Widgets.createSettingRow(_("Book Folder"),
                     rightChevron(book_dir_label, false), inner_w, function()
                         closeDlg()

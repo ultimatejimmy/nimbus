@@ -1067,3 +1067,12 @@ msgstr "Offload to Nimbus"
 
 msgid "Delete from Nimbus"
 msgstr "Delete from Nimbus"
+
+msgid "Match Cloud Folders"
+msgstr "Match Cloud Folders"
+
+msgid "Move books on this device into their cloud library folders"
+msgstr "Move books on this device into their cloud library folders"
+
+msgid "Moved %d book(s) into your cloud folders"
+msgstr "Moved %d book(s) into your cloud folders"

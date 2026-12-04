@@ -1601,7 +1601,12 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
         if completed then return end
         completed = true
         finishSlot()
+        Settings.clearBookLinksCache()
         if ok_res then
+            local _moved, notice = require("nimbus_organizer").runAfterSync((Sync.loadCachedCatalog()))
+            if notice then
+                pcall(function() require("nimbus_ui_widgets").showToast(notice, 4) end)
+            end
             -- In this process, not the sync's subprocess: it is the only writer of the highlight records.
             local ok_pub, err = pcall(function()
                 local Scanner = require("nimbus_scanner")
@@ -1996,6 +2001,8 @@ function Sync.runInBackground(worker_fn, on_complete, opts)
         if completed then return end
         completed = true
         finish_slot()
+        -- The job may have linked books in its own process.
+        Settings.clearBookLinksCache()
         if on_complete then on_complete(ok_res, res) end
     end
 

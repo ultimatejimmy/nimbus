@@ -469,6 +469,7 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
                     authors = authors,
                     isbn = isbn,
                 }, { defer_link = true })
+                    or Matcher.autoMatchFile(catalog, filepath, { title = title, authors = authors, isbn = isbn })
                 if cloud_id then
                     pending_links[filepath] = cloud_id
                 end
@@ -919,6 +920,7 @@ function Scanner.getCachedLocalBooks(catalog, open_doc_info)
     local has_catalog = (type(catalog) == "table" and type(catalog.books) == "table")
     local links = Settings.loadBookLinks()
     local rescan = false
+    local matched = {}
     for _, item in ipairs(cached) do
         local cid = links.by_path[item.local_path] or item.cloud_id
         if has_catalog then
@@ -938,6 +940,10 @@ function Scanner.getCachedLocalBooks(catalog, open_doc_info)
                         break
                     end
                 end
+            end
+            if not cid and item.local_path then
+                cid = Matcher.autoMatchFile(catalog, item.local_path, item)
+                if cid then matched[item.local_path] = cid end
             end
             item.cloud_id = cid
             item.is_in_cloud = (cid ~= nil)
@@ -969,6 +975,9 @@ function Scanner.getCachedLocalBooks(catalog, open_doc_info)
             if sdr.percent then item.percent = sdr.percent end
             if sdr.status then item.status = sdr.status end
         end
+    end
+    if next(matched) ~= nil then
+        Settings.linkBooksBatch(matched)
     end
     if rescan then
         return Scanner.scanLocalBooks(catalog, open_doc_info)
