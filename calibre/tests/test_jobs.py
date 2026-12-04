@@ -371,6 +371,21 @@ class TestCalibreJobs(unittest.TestCase):
         self.assertEqual(res["skipped"], 1)
         self.assertEqual(mock_upd.call_args.kwargs["folder_template"], "{series}/{series_index:0>2s|| - }{title}")
 
+    def test_update_check_asks_before_installing(self):
+        ui = _import_ui_with_qt_stub()
+        info = {"has_update": True, "current": "1.0.0", "latest": "2.0.0", "tag": "calibre-2.0.0", "download_url": "u"}
+        action = ui.NimbusAction()
+        action.gui = MagicMock()
+        yes = ui.QMessageBox.StandardButton.Yes
+
+        for reply, installs in ((yes, 1), (object(), 0)):
+            ui.QMessageBox.question.return_value = reply
+            with patch.object(ui, "check_for_update", return_value=info), patch.object(
+                ui, "download_and_install_update"
+            ) as install, patch.object(ui, "info_dialog"):
+                action.check_plugin_updates()
+            self.assertEqual(install.call_count, installs)
+
 
 if __name__ == "__main__":
     unittest.main()

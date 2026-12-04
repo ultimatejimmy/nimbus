@@ -8,10 +8,10 @@ import tempfile
 from typing import Any, Dict, List, Optional
 
 try:
-    from qt.core import QIcon, QMenu, QPixmap, QToolButton
+    from qt.core import QIcon, QMenu, QMessageBox, QPixmap, QToolButton
 except ImportError:  # pragma: no cover
     from PyQt5.QtGui import QIcon, QPixmap
-    from PyQt5.QtWidgets import QMenu, QToolButton
+    from PyQt5.QtWidgets import QMenu, QMessageBox, QToolButton
 
 try:
     from calibre.gui2 import Dispatcher, error_dialog, info_dialog
