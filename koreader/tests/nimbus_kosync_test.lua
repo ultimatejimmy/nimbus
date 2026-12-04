@@ -111,6 +111,10 @@ describe("nimbus_kosync, Sink auto-import, and catalog cache", function()
 
         assert.is_true(pushed_ok)
         assert.are.equal("PUT", captured[2].method)
+        -- kosync.eu answers 412 to anything but this exact value.
+        for _, req in ipairs(captured) do
+            assert.are.equal("application/vnd.koreader.v1+json", req.headers["Accept"])
+        end
         local body_tbl = Http.jsonDecode(captured[2].body)
         assert.are.equal(0.75, body_tbl.percentage)
         assert.are.equal("TestDevice", body_tbl.device_id)

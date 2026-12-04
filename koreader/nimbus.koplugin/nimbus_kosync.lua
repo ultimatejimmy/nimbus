@@ -39,7 +39,8 @@ end
 
 local function makeHeaders(username, userkey, has_body)
     local h = {
-        ["Accept"] = "application/vnd.koreader.v1+json, application/json",
+        -- Exactly what KOReader sends: kosync.eu rejects a list of types.
+        ["Accept"] = "application/vnd.koreader.v1+json",
         ["x-auth-user"] = tostring(username or ""),
         ["x-auth-key"] = tostring(userkey or ""),
     }
