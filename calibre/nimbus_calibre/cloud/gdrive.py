@@ -34,12 +34,16 @@ class GDriveDriver(BaseCloudDriver):
             mime_clause = " and mimeType != 'application/vnd.google-apps.folder'"
         q = f"name = '{self._escape_q(name)}' and '{self._escape_q(parent_id)}' in parents and trashed = false{mime_clause}"
         url = f"{DRIVE_API}/files?q={urllib.parse.quote(q)}&fields=files(id,name,mimeType,size,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=5"
+        # None means Drive says there is no such item. A failed lookup must raise instead,
+        # or the catalog reads as empty and the next save overwrites it.
         status, _, body = http_request(url, headers=self._headers())
-        if status == 200:
-            files = json.loads(body.decode("utf-8")).get("files") or []
-            if files:
-                return files[0]
-        return None
+        if status != 200:
+            raise CloudFSError(f"Google Drive lookup of '{name}' failed (HTTP {status})")
+        try:
+            files = json.loads(body.decode("utf-8"))["files"]
+        except (ValueError, KeyError, TypeError) as err:
+            raise CloudFSError(f"Google Drive lookup of '{name}' returned an invalid reply") from err
+        return files[0] if files else None
 
     def _resolve_dir_id(self, remote_dir: str, create: bool) -> Optional[str]:
         norm = normalize_path(remote_dir)

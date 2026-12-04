@@ -9,6 +9,7 @@ if str(CALIBRE_DIR) not in sys.path:
     sys.path.insert(0, str(CALIBRE_DIR))
 
 from nimbus_calibre.cloud import build_cloud_fs
+from nimbus_calibre.cloud.base import CloudFSError, CloudNotFoundError
 from nimbus_calibre.cloud.dropbox import DropboxDriver
 from nimbus_calibre.cloud.gdrive import GDriveDriver
 from nimbus_calibre.cloud.oauth import TokenManager
@@ -34,6 +35,36 @@ class TestCloudDrivers(unittest.TestCase):
             drv = GDriveDriver(self.tm)
             self.assertEqual(drv.test_connection(), "calibre@example.com")
             self.assertEqual(drv.download_json("Nimbus/_sync/catalog.json"), {"version": 1})
+
+    def test_gdrive_failed_lookup_is_not_a_missing_file(self):
+        writes = []
+
+        for status, body in ((500, b""), (429, b""), (401, b""), (200, b"<html>")):
+            def fake_http(url, method="GET", headers=None, data=None, timeout=60):
+                if method != "GET":
+                    writes.append(url)
+                    return 200, {}, b'{"id":"new"}'
+                return status, {}, body
+
+            with self.subTest(status=status), patch("nimbus_calibre.cloud.gdrive.http_request", side_effect=fake_http):
+                drv = GDriveDriver(self.tm)
+                for call in (
+                    lambda: drv.download_json("Nimbus/_sync/catalog.json"),
+                    lambda: drv.upload_json("Nimbus/_sync/catalog.json", {}),
+                    lambda: drv.list_dir("Nimbus/_sync"),
+                ):
+                    with self.assertRaises(CloudFSError) as caught:
+                        call()
+                    self.assertNotIsInstance(caught.exception, CloudNotFoundError)
+        self.assertEqual(writes, [])
+
+    def test_gdrive_missing_file_is_still_not_found(self):
+        def fake_http(url, method="GET", headers=None, data=None, timeout=60):
+            return 200, {}, b'{"files":[]}'
+
+        with patch("nimbus_calibre.cloud.gdrive.http_request", side_effect=fake_http):
+            with self.assertRaises(CloudNotFoundError):
+                GDriveDriver(self.tm).download_json("Nimbus/_sync/catalog.json")
 
     def test_onedrive_list_dir(self):
         def fake_http(url, method="GET", headers=None, data=None, timeout=60):
