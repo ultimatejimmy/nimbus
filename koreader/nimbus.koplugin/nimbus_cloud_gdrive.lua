@@ -43,6 +43,8 @@ local function withToken(creds, cb)
     OAuth.getValidAccessToken(slot, nil, cb)
 end
 
+-- Returns the item, nil if Drive says there is none, or nil and an error if the lookup failed.
+-- A failed lookup must never pass for a missing item: the catalog would read as empty.
 local function findItemInParent(token, parent_id, name, is_dir)
     local mime_clause = ""
     if is_dir == true then
@@ -60,11 +62,11 @@ local function findItemInParent(token, parent_id, name, is_dir)
     })
     if code == 200 then
         local data = Http.jsonDecode(body)
-        if data and data.files and data.files[1] then
+        if type(data) == "table" and type(data.files) == "table" then
             return data.files[1]
         end
     end
-    return nil, code, body
+    return nil, "Lookup of '" .. name .. "' failed (HTTP " .. tostring(code) .. ")"
 end
 
 local function ensureDirSync(token, remote_dir)
@@ -79,7 +81,8 @@ local function ensureDirSync(token, remote_dir)
         if _folder_cache[acc] then
             parent_id = _folder_cache[acc]
         else
-            local existing = findItemInParent(token, parent_id, part, true)
+            local existing, find_err = findItemInParent(token, parent_id, part, true)
+            if find_err then return nil, find_err end
             if existing and existing.id then
                 parent_id = existing.id
                 _folder_cache[acc] = parent_id
@@ -122,18 +125,18 @@ local function resolveFileSync(token, remote_path)
             if _folder_cache[acc] then
                 parent_id = _folder_cache[acc]
             else
-                local folder = findItemInParent(token, parent_id, part, true)
+                local folder, find_err = findItemInParent(token, parent_id, part, true)
                 if not folder or not folder.id then
-                    return nil, "not_found"
+                    return nil, find_err or "not_found"
                 end
                 parent_id = folder.id
                 _folder_cache[acc] = parent_id
             end
         end
     end
-    local item = findItemInParent(token, parent_id, name, nil)
+    local item, find_err = findItemInParent(token, parent_id, name, nil)
     if not item or not item.id then
-        return nil, "not_found"
+        return nil, find_err or "not_found"
     end
     return item, nil, parent_id
 end
@@ -210,7 +213,8 @@ function GDrive.uploadString(remote_path, content_str, content_type, creds, cb)
         local parent_id, err = ensureDirSync(token_or_err, dir)
         if not parent_id then return cb(false, err) end
 
-        local existing = findItemInParent(token_or_err, parent_id, name, false)
+        local existing, find_err = findItemInParent(token_or_err, parent_id, name, false)
+        if find_err then return cb(false, find_err) end
         local payload = tostring(content_str or "")
         local ctype = content_type or "application/octet-stream"
 
@@ -258,12 +262,14 @@ function GDrive.uploadFile(remote_path, local_path, creds, cb, opts)
         local parent_id, err = ensureDirSync(token_or_err, dir)
         if not parent_id then return cb(false, err) end
 
+        local existing, find_err = findItemInParent(token_or_err, parent_id, name, false)
+        if find_err then return cb(false, find_err) end
+
         local f = io.open(local_path, "rb")
         if not f then return cb(false, "Cannot open local file: " .. tostring(local_path)) end
         local size = f:seek("end") or 0
         f:seek("set", 0)
 
-        local existing = findItemInParent(token_or_err, parent_id, name, false)
         local init_url, init_method, meta_tbl
         if existing and existing.id then
             init_url = DRIVE_UPLOAD .. "/files/" .. existing.id .. "?uploadType=resumable"
@@ -403,7 +409,8 @@ function GDrive.listDir(remote_dir, creds, cb)
                     if _folder_cache[acc] then
                         cur = _folder_cache[acc]
                     else
-                        local f = findItemInParent(token_or_err, cur, part, true)
+                        local f, find_err = findItemInParent(token_or_err, cur, part, true)
+                        if find_err then return cb(false, find_err) end
                         if not f or not f.id then
                             return cb(true, {}) -- Non-existent directory returns empty list cleanly
                         end

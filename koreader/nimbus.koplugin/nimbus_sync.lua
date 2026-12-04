@@ -108,11 +108,14 @@ end
 function Sync.saveCachedCatalog(catalog, merged_progress, meta_updates)
     if type(catalog) ~= "table" then return false end
     local prev = Sync.loadCachedCatalogMeta()
+    -- false forgets the etag, nil keeps the previous one.
+    local catalog_etag = meta_updates and meta_updates.catalog_etag
+    if catalog_etag == nil then catalog_etag = prev.catalog_etag end
     local payload = {
         saved_at = os.time(),
         catalog = catalog,
         merged_progress = merged_progress or prev.merged_progress or {},
-        catalog_etag = (meta_updates and meta_updates.catalog_etag ~= nil) and meta_updates.catalog_etag or prev.catalog_etag,
+        catalog_etag = catalog_etag or nil,
         device_shard_etags = (meta_updates and meta_updates.device_shard_etags) or prev.device_shard_etags or {},
         shard_cache = (meta_updates and meta_updates.shard_cache) or prev.shard_cache or {},
         last_uploaded_progress_sig = (meta_updates and meta_updates.last_uploaded_progress_sig) or prev.last_uploaded_progress_sig,
@@ -474,6 +477,9 @@ function Sync.loadCatalog(cb, opts)
     opts = opts or {}
     local cached_meta = Sync.loadCachedCatalogMeta()
     local known_etag = (opts.use_cache_if_unchanged ~= false) and cached_meta.catalog_etag or nil
+    -- Always fetch over an empty cache: earlier versions could save one beside the real etag.
+    local cached_books = type(cached_meta.catalog) == "table" and cached_meta.catalog.books
+    if type(cached_books) ~= "table" or next(cached_books) == nil then known_etag = nil end
 
     local function onResult(ok, body_or_err, dl_meta)
         if not ok then
