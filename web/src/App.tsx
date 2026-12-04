@@ -219,8 +219,13 @@ export function App() {
     }
   };
 
+  // The reader keeps the handler it was opened with, so the latest map is reached through a ref.
+  const progressRef = useRef(progressByBook);
+  progressRef.current = progressByBook;
+
   const handleSaveProgress = async (prog: ProgressRecord) => {
-    const next = { ...progressByBook, [prog.book_id]: { ...prog, device_id: config.deviceId } };
+    const next = { ...progressRef.current, [prog.book_id]: { ...prog, device_id: config.deviceId } };
+    progressRef.current = next;
     setProgressByBook(next);
     await db.progress.put(next[prog.book_id]);
     await pushDeviceProgress(fs, config.deviceId, next);

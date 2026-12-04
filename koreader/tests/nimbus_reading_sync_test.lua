@@ -57,6 +57,7 @@ describe("reading position sync", function()
             link = { addCurrentLocationToStack = function() reader.back_to = reader.xpointer end },
             handleEvent = function(_, ev)
                 if ev.name == "GotoXPointer" then reader.xpointer = ev.arg end
+                if ev.name == "GotoPercent" then reader.xpointer = "/p" .. math.floor(ev.arg + 0.5) end
             end,
         }
         reader.plugin = plugin
@@ -209,6 +210,63 @@ describe("reading position sync", function()
         local reader = openReader(settings, "/p60")
         reader.plugin:onReaderReady()
         assert.are.equal("/p60", reader.xpointer)
+    end)
+
+    local function webHas(percent, age)
+        cloudHas(percent, nil, age)
+        local fetch = Sync.fetchAllDeviceShards
+        Sync.fetchAllDeviceShards = function(name, cb)
+            fetch(name, function(ok, shards)
+                shards[1].books.b1.cfi = "epubcfi(/6/4!/4/2:0)"
+                cb(ok, shards)
+            end)
+        end
+        local cfg = Settings.load()
+        cfg.kosync_enabled = false
+        Settings.save(cfg)
+    end
+
+    it("goes back to a newer web reader position", function()
+        local settings = readEarlier("/p60", 0.60, 2 * DAY)
+        webHas(0.20, DAY)
+        local reader = openReader(settings, "/p60")
+        reader.plugin:onReaderReady()
+        assert.are.equal("/p20", reader.xpointer)
+    end)
+
+    it("picks up the web reader's position when a book left open wakes", function()
+        local settings = readEarlier("/p20", 0.20, 2 * DAY)
+        local reader = openReader(settings, "/p20")
+        reader.plugin:onReaderReady()
+        webHas(0.60, DAY)
+        reader.plugin._last_sync_ts = 0
+        reader.plugin:onResume()
+        assert.are.equal("/p60", reader.xpointer)
+    end)
+
+    it("syncs again on reconnect when waking found no network", function()
+        local settings = readEarlier("/p20", 0.20, 2 * DAY)
+        local reader = openReader(settings, "/p20")
+        reader.plugin:onReaderReady()
+        webHas(0.60, DAY)
+        local online = Sync.loadCatalog
+        Sync.loadCatalog = function(cb) cb(false, "offline") end
+        reader.plugin._last_sync_ts = 0
+        reader.plugin:onResume()
+        assert.are.equal("/p20", reader.xpointer)
+        Sync.loadCatalog = online
+        reader.plugin:onNetworkConnected()
+        assert.are.equal("/p60", reader.xpointer)
+    end)
+
+    it("does not undo rereading when waking, for a position that is older", function()
+        local settings = readEarlier("/p20", 0.20, DAY)
+        local reader = openReader(settings, "/p20")
+        reader.plugin:onReaderReady()
+        webHas(0.60, 2 * DAY)
+        reader.plugin._last_sync_ts = 0
+        reader.plugin:onResume()
+        assert.are.equal("/p20", reader.xpointer)
     end)
 
     it("jumps to another device's position for a book never opened here", function()

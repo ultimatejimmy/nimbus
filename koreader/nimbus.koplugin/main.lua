@@ -522,7 +522,8 @@ function Nimbus:uploadCurrentBook(on_done)
     end)
 end
 
-function Nimbus:syncCurrentBook(interactive)
+-- woken: the book was already open, so only a position read since ours may move the reader.
+function Nimbus:syncCurrentBook(interactive, woken)
     local cloud_ok = Cloud.isConfigured()
     local kosync_ok = KOSync.isConfigured()
     if not cloud_ok and not kosync_ok then return end
@@ -556,7 +557,8 @@ function Nimbus:syncCurrentBook(interactive)
         local ahead = (tonumber(remote.percent) or 0) - (tonumber(local_prog.percent) or 0)
         if ahead > Constants.WHISPERSYNC_FORWARD_THRESHOLD then return true end
         -- Going back needs a real position: some records only carry a percentage and a file time.
-        return (remote.xpointer or remote.page) ~= nil
+        -- The web reader's EPUB position is a cfi, which we follow by its percentage.
+        return (remote.xpointer or remote.page or remote.cfi) ~= nil
             and (tonumber(remote.updated_at) or 0) > (tonumber(local_prog.updated_at) or 0)
     end
 
@@ -564,7 +566,10 @@ function Nimbus:syncCurrentBook(interactive)
         local remote_pct = tonumber(remote.percent) or 0
         local local_pct = tonumber(local_prog.percent) or 0
         Logger.info(string.format("Remote progress (%.1f%% vs %.1f%%) from %s", remote_pct * 100, local_pct * 100, tostring(remote.device_id)))
+        local before = self:getPositionKey()
         self:jumpToRemotePosition(remote)
+        -- A percentage can land on the page already open.
+        if self:getPositionKey() == before then return end
         Widgets.showToast(string.format(_("Jumped to %.1f%% from %s"), remote_pct * 100, tostring(remote.device_id)), 4)
     end
 
@@ -587,6 +592,8 @@ function Nimbus:syncCurrentBook(interactive)
         -- Of the positions worth jumping to, the most recently read wins.
         local function consider(remote)
             if not worthJumpingTo(remote, local_prog) then return end
+            -- Otherwise a device that is further along would undo rereading at every wake.
+            if woken and (tonumber(remote.updated_at) or 0) <= (tonumber(local_prog.updated_at) or 0) then return end
             if not best_remote or (tonumber(remote.updated_at) or 0) > (tonumber(best_remote.updated_at) or 0) then
                 best_remote = remote
             end
@@ -669,6 +676,10 @@ function Nimbus:syncCurrentBook(interactive)
             highlight_shards = highlight_shards,
         }
     end, function(ok_bg, res)
+        if not ok_bg or type(res) ~= "table" or res.sync_err then
+            -- Lets the sync that follows a reconnect run straight away.
+            self._last_sync_ts = 0
+        end
         if not ok_bg or type(res) ~= "table" then
             if not interactive and (res == "low_memory" or res == "suspended" or res == "canceled") then
                 Logger.info("Sync current book deferred: " .. tostring(res))
@@ -867,7 +878,21 @@ function Nimbus:onSuspend()
     end
 end
 
+-- A book left open must still pick up what was read elsewhere meanwhile.
+function Nimbus:syncAfterWake()
+    if self.ui and self.ui.document and Settings.load().auto_sync_open then
+        self:syncCurrentBook(false, true)
+    end
+end
+
+function Nimbus:onResume()
+    UIManager:scheduleIn(1, function()
+        self:syncAfterWake()
+    end)
+end
+
 function Nimbus:onNetworkConnected()
+    self:syncAfterWake()
     Logger.debug("onNetworkConnected: flushing offline queue")
     Sync.runInBackground(function()
         Sync.flushQueue()

@@ -110,16 +110,28 @@ export async function syncAllFromCloud(fs: RootPrefixedCloudFS, cfg: NimbusWebCo
   return { catalog, devices, progress, annotations, sessions };
 }
 
-export async function flushPendingQueue(fs: RootPrefixedCloudFS): Promise<number> {
+// Uploads replace whole files, so they must not overlap or an older one can finish last.
+let queueFlush: Promise<unknown> = Promise.resolve();
+
+export function flushPendingQueue(fs: RootPrefixedCloudFS): Promise<number> {
+  const run = queueFlush.then(() => uploadPendingQueue(fs));
+  queueFlush = run.catch(() => undefined);
+  return run;
+}
+
+async function uploadPendingQueue(fs: RootPrefixedCloudFS): Promise<number> {
   const ops = await db.pendingQueue.orderBy('id').toArray();
   let flushed = 0;
+  const failed = new Set<string>();
   for (const op of ops) {
+    // Skip an op that a newer save has replaced since the list was read.
+    if (failed.has(op.rel_path) || (op.id !== undefined && !(await db.pendingQueue.get(op.id)))) continue;
     try {
       await fs.uploadBytes(op.rel_path, new TextEncoder().encode(op.payload_json), 'application/json; charset=utf-8');
       if (op.id !== undefined) await db.pendingQueue.delete(op.id);
       flushed++;
     } catch {
-      break;
+      failed.add(op.rel_path);
     }
   }
   return flushed;
@@ -137,15 +149,9 @@ export async function pushDeviceProgress(
     updated_at: new Date().toISOString(),
     books: booksMap,
   };
-  if (!fs) {
-    await enqueueSyncOp(db, 'progress', relPath, shard);
-    return;
-  }
-  try {
-    await fs.uploadJson(relPath, shard);
-  } catch {
-    await enqueueSyncOp(db, 'progress', relPath, shard);
-  }
+  // Queued first, so a position still waiting its turn survives the tab closing.
+  await enqueueSyncOp(db, 'progress', relPath, shard);
+  if (fs) await flushPendingQueue(fs);
 }
 
 export async function pushDeviceAnnotations(

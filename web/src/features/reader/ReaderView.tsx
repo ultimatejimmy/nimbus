@@ -20,6 +20,8 @@ interface ReaderPrefs {
 const READER_PREFS_KEY = 'nimbus_reader_prefs_v1';
 
 const ACTIVITY_EVENTS = ['keydown', 'pointerdown', 'pointermove', 'touchstart', 'wheel', 'scroll'] as const;
+// Input that can move the position; until one arrives, the book has only been opened.
+const INPUT_EVENTS = ['keydown', 'pointerdown', 'touchstart', 'wheel'] as const;
 
 const DEFAULT_PREFS: ReaderPrefs = {
   theme: 'dark',
@@ -162,6 +164,11 @@ export const ReaderView: React.FC<Props> = ({
     if (session) onRecordSessionRef.current(session);
   };
   const noteActivity = () => recordSession(tracker.activity(Date.now()));
+  // Opening a book must not make its position look newer than another device's.
+  const usedRef = useRef(false);
+  const noteInput = () => {
+    usedRef.current = true;
+  };
   const highlights = useHighlights({
     bookId: book.id,
     annotations,
@@ -188,11 +195,13 @@ export const ReaderView: React.FC<Props> = ({
     window.addEventListener('pagehide', pause);
     window.addEventListener('pageshow', resume);
     ACTIVITY_EVENTS.forEach((name) => window.addEventListener(name, noteActivity, options));
+    INPUT_EVENTS.forEach((name) => window.addEventListener(name, noteInput, options));
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', pause);
       window.removeEventListener('pageshow', resume);
       ACTIVITY_EVENTS.forEach((name) => window.removeEventListener(name, noteActivity, options));
+      INPUT_EVENTS.forEach((name) => window.removeEventListener(name, noteInput, options));
       save();
     };
   }, []);
@@ -257,6 +266,7 @@ export const ReaderView: React.FC<Props> = ({
           doc.addEventListener('keydown', handleKeyDownRef.current);
           // Events inside the book's frame never reach the window listeners.
           ACTIVITY_EVENTS.forEach((name) => doc.addEventListener(name, noteActivity, { capture: true, passive: true }));
+          INPUT_EVENTS.forEach((name) => doc.addEventListener(name, noteInput, { capture: true, passive: true }));
         });
 
         highlightsRef.current.attach(view);
@@ -268,6 +278,7 @@ export const ReaderView: React.FC<Props> = ({
           notePageTurn(frac);
           setPercent(frac);
           if (detail.tocItem?.label) setChapter(detail.tocItem.label);
+          if (!usedRef.current) return;
           onSaveProgress({
             book_id: book.id,
             partial_md5: book.hashes.partial_md5,
@@ -319,6 +330,7 @@ export const ReaderView: React.FC<Props> = ({
   const savePdfProgress = (doc: any, pageNum: number) => {
     const frac = doc.numPages > 0 ? pageNum / doc.numPages : 0;
     setPercent(frac);
+    if (!usedRef.current) return;
     onSaveProgress({
       book_id: book.id,
       partial_md5: book.hashes.partial_md5,

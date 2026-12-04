@@ -59,10 +59,10 @@ export async function enqueueSyncOp(
   relPath: string,
   payload: unknown,
 ): Promise<number> {
-  return targetDb.pendingQueue.add({
-    kind,
-    rel_path: relPath,
-    payload_json: JSON.stringify(payload),
-    created_at: Date.now(),
+  const op = { kind, rel_path: relPath, payload_json: JSON.stringify(payload), created_at: Date.now() };
+  // Each op replaces a whole file, so an older one for the same file must not be sent later.
+  return targetDb.transaction('rw', targetDb.pendingQueue, async () => {
+    await targetDb.pendingQueue.filter((o) => o.rel_path === relPath).delete();
+    return targetDb.pendingQueue.add(op);
   });
 }
