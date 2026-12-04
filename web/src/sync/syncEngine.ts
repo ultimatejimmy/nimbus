@@ -98,7 +98,8 @@ export async function syncAllFromCloud(fs: RootPrefixedCloudFS, cfg: NimbusWebCo
     await db.progress.bulkPut(Object.values(progress));
     await db.annotations.clear();
     await db.annotations.bulkPut(
-      Object.entries(annotations).map(([book_id, val]) => ({ book_id, items: val.active })),
+      // Deletions are kept: this device's upload is built from these rows and must still carry them.
+      Object.entries(annotations).map(([book_id, val]) => ({ book_id, items: val.all })),
     );
     await db.sessions.clear();
     await db.sessions.bulkPut(

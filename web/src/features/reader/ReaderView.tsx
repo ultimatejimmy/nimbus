@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Highlighter, List, Moon, Sun, Type } from 'lucide-react';
 import { AnnotationRecord, BookCatalogEntry, ProgressRecord, ReadingSession } from '../../cloud/types';
-import { annotationId } from '../../sync/hasher';
 import { ReadingSessionTracker } from './readingSession';
+import { HighlightPopover } from './HighlightPopover';
+import { PdfPage } from './PdfPage';
+import { useHighlights } from './useHighlights';
+import { colorCss, visibleHighlights } from './highlights';
 
 interface ReaderPrefs {
   theme: 'dark' | 'light' | 'sepia';
@@ -108,7 +111,7 @@ interface Props {
   initialProgress?: ProgressRecord;
   annotations: AnnotationRecord[];
   onSaveProgress: (prog: ProgressRecord) => void;
-  onAddAnnotation: (ann: AnnotationRecord) => void;
+  onSaveAnnotation: (ann: AnnotationRecord) => void;
   onRecordSession: (session: ReadingSession) => void;
   onClose: () => void;
 }
@@ -119,12 +122,11 @@ export const ReaderView: React.FC<Props> = ({
   initialProgress,
   annotations,
   onSaveProgress,
-  onAddAnnotation,
+  onSaveAnnotation,
   onRecordSession,
   onClose,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewRef = useRef<any>(null);
 
   const [prefs, setPrefs] = useState<ReaderPrefs>(() => loadReaderPrefs());
@@ -133,6 +135,8 @@ export const ReaderView: React.FC<Props> = ({
   const [chapter, setChapter] = useState<string>(initialProgress?.chapter || '');
   const [toc, setToc] = useState<{ label: string; href: string }[]>([]);
   const [showToc, setShowToc] = useState(false);
+  const [showHighlights, setShowHighlights] = useState(false);
+  const [pdfDoc, setPdfDoc] = useState<any>(null);
   const [pdfPage, setPdfPage] = useState<number>(initialProgress?.page || 1);
   const [pdfTotal, setPdfTotal] = useState<number>(initialProgress?.total_pages || 1);
   const [loading, setLoading] = useState<boolean>(true);
@@ -158,6 +162,15 @@ export const ReaderView: React.FC<Props> = ({
     if (session) onRecordSessionRef.current(session);
   };
   const noteActivity = () => recordSession(tracker.activity(Date.now()));
+  const highlights = useHighlights({
+    bookId: book.id,
+    annotations,
+    onSave: onSaveAnnotation,
+    viewRef,
+    pdfPage: book.format === 'pdf' ? pdfPage : null,
+    percent,
+    chapter,
+  });
   const notePageTurn = (frac: number) => recordSession(tracker.pageTurn(Date.now(), frac));
 
   // Save the reading session when the page is hidden or unloaded, and on leaving the reader
@@ -202,10 +215,11 @@ export const ReaderView: React.FC<Props> = ({
           const doc = await pdfjs.getDocument({ data }).promise;
           if (disposed) return;
           pdfDocRef.current = doc;
+          setPdfDoc(doc);
           setPdfTotal(doc.numPages);
           const startPage = Math.min(doc.numPages, Math.max(1, initialProgress?.page || 1));
           setPdfPage(startPage);
-          await renderPdfPage(doc, startPage);
+          savePdfProgress(doc, startPage);
         } catch (err: any) {
           if (!disposed) setErrorMsg(err?.message || 'Failed to open PDF.');
         } finally {
@@ -239,13 +253,17 @@ export const ReaderView: React.FC<Props> = ({
         view.addEventListener('load', (e: any) => {
           const doc = e.detail?.doc as Document | undefined;
           if (!doc) return;
+          highlightsRef.current.watchSelection(doc, e.detail.index);
           doc.addEventListener('keydown', handleKeyDownRef.current);
           // Events inside the book's frame never reach the window listeners.
           ACTIVITY_EVENTS.forEach((name) => doc.addEventListener(name, noteActivity, { capture: true, passive: true }));
         });
 
+        highlightsRef.current.attach(view);
+
         view.addEventListener('relocate', (e: any) => {
           const detail = e.detail || {};
+          highlightsRef.current.dismiss();
           const frac = Number(detail.fraction ?? 0);
           notePageTurn(frac);
           setPercent(frac);
@@ -298,17 +316,7 @@ export const ReaderView: React.FC<Props> = ({
     setPrefs((prev) => ({ ...prev, [key]: value }));
   };
 
-  const renderPdfPage = async (doc: any, pageNum: number) => {
-    if (!canvasRef.current) return;
-    const page = await doc.getPage(pageNum);
-    const viewport = page.getViewport({ scale: 1.5 });
-    const canvas = canvasRef.current;
-    canvas.height = viewport.height;
-    canvas.width = viewport.width;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      await page.render({ canvasContext: ctx, viewport }).promise;
-    }
+  const savePdfProgress = (doc: any, pageNum: number) => {
     const frac = doc.numPages > 0 ? pageNum / doc.numPages : 0;
     setPercent(frac);
     onSaveProgress({
@@ -322,12 +330,28 @@ export const ReaderView: React.FC<Props> = ({
     });
   };
 
+  const showPdfPage = (pageNum: number) => {
+    if (!pdfDocRef.current) return;
+    highlights.dismiss();
+    setPdfPage(pageNum);
+    savePdfProgress(pdfDocRef.current, pageNum);
+  };
+
+  const goToHighlight = (ann: AnnotationRecord) => {
+    setShowHighlights(false);
+    if (book.format === 'pdf') {
+      const page = ann.page || Math.max(1, Math.round((ann.percent || 0) * pdfTotal));
+      showPdfPage(Math.min(pdfTotal, page));
+    } else {
+      highlights.goTo(ann);
+    }
+  };
+
   const goPrev = () => {
     if (book.format === 'pdf' && pdfDocRef.current && pdfPage > 1) {
       const next = pdfPage - 1;
       notePageTurn(next / pdfTotal);
-      setPdfPage(next);
-      renderPdfPage(pdfDocRef.current, next);
+      showPdfPage(next);
     } else {
       viewRef.current?.prev();
     }
@@ -337,8 +361,7 @@ export const ReaderView: React.FC<Props> = ({
     if (book.format === 'pdf' && pdfDocRef.current && pdfPage < pdfTotal) {
       const next = pdfPage + 1;
       notePageTurn(next / pdfTotal);
-      setPdfPage(next);
-      renderPdfPage(pdfDocRef.current, next);
+      showPdfPage(next);
     } else {
       viewRef.current?.next();
     }
@@ -349,12 +372,17 @@ export const ReaderView: React.FC<Props> = ({
   goPrevRef.current = goPrev;
   goNextRef.current = goNext;
 
+  // Foliate's listeners are set up once, so they reach the current handlers through a ref.
+  const highlightsRef = useRef(highlights);
+  highlightsRef.current = highlights;
+
   const handleKeyDownRef = useRef<(e: KeyboardEvent) => void>(() => {});
   handleKeyDownRef.current = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const target = e.target as HTMLElement | null;
     const tag = target?.tagName?.toLowerCase();
     if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) return;
+    if (e.key === 'Escape') highlightsRef.current.dismiss();
 
     if (e.key === 'ArrowRight') {
       e.preventDefault();
@@ -375,26 +403,7 @@ export const ReaderView: React.FC<Props> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const quickHighlight = async () => {
-    const sel = window.getSelection()?.toString().trim();
-    const text = sel || prompt('Enter highlight or note text:');
-    if (!text) return;
-    const now = Math.floor(Date.now() / 1000);
-    const id = await annotationId(book.id, text, `${percent.toFixed(4)}`);
-    onAddAnnotation({
-      id,
-      book_id: book.id,
-      type: 'highlight',
-      chapter: chapter || null,
-      percent,
-      text,
-      note: null,
-      color: 'yellow',
-      created_at: now,
-      updated_at: now,
-      deleted: false,
-    });
-  };
+  const listed = visibleHighlights(annotations);
 
   const themeBg =
     prefs.theme === 'light'
@@ -432,7 +441,11 @@ export const ReaderView: React.FC<Props> = ({
               <List className="h-4 w-4" />
             </button>
           )}
-          <button onClick={quickHighlight} className="rounded-lg p-2 hover:bg-slate-500/15" title="Save Highlight">
+          <button
+            onClick={() => setShowHighlights((s) => !s)}
+            className={`rounded-lg p-2 hover:bg-slate-500/15 ${showHighlights ? 'bg-emerald-500/20 text-emerald-500' : ''}`}
+            title="Highlights"
+          >
             <Highlighter className="h-4 w-4" />
           </button>
           <button
@@ -642,20 +655,6 @@ export const ReaderView: React.FC<Props> = ({
                 </li>
               ))}
             </ul>
-            {annotations.length > 0 && (
-              <div className="mt-6">
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Highlights ({annotations.length})
-                </h4>
-                <ul className="space-y-2 text-xs text-slate-300">
-                  {annotations.map((a) => (
-                    <li key={a.id} className="border-l-2 border-amber-400 pl-2">
-                      {a.text}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
           </aside>
         )}
 
@@ -677,9 +676,16 @@ export const ReaderView: React.FC<Props> = ({
             </div>
           )}
           {book.format === 'pdf' ? (
-            <div className="flex justify-center p-4">
-              <canvas ref={canvasRef} style={{ filter: pdfFilter }} className="max-w-full shadow-lg" />
-            </div>
+            pdfDoc && (
+              <PdfPage
+                doc={pdfDoc}
+                page={pdfPage}
+                filter={pdfFilter}
+                annotations={annotations}
+                onSelect={highlights.selectPdf}
+                onOpen={highlights.openSaved}
+              />
+            )
           ) : (
             <div ref={containerRef} className="absolute inset-0" />
           )}
@@ -699,7 +705,32 @@ export const ReaderView: React.FC<Props> = ({
             <ChevronRight className="h-5 w-5" />
           </button>
         </div>
+
+        {showHighlights && (
+          <aside className="absolute bottom-0 right-0 top-0 z-30 w-80 max-w-full overflow-y-auto border-l border-slate-700/60 bg-slate-900 p-4 text-slate-100 shadow-2xl">
+            <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Highlights ({listed.length})
+            </h4>
+            {listed.length === 0 && <p className="text-xs text-slate-400">Select text in the book to highlight it.</p>}
+            <ul className="space-y-2">
+              {listed.map((a) => (
+                <li key={a.id}>
+                  <button
+                    onClick={() => goToHighlight(a)}
+                    style={{ borderColor: colorCss(a.color) }}
+                    className="w-full border-l-4 py-1 pl-2 text-left text-xs hover:bg-slate-800"
+                  >
+                    <span className="line-clamp-3">{a.text}</span>
+                    {a.note && <span className="mt-1 block italic text-slate-400">{a.note}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
       </div>
+
+      {highlights.popover && <HighlightPopover key={highlights.popover.id} {...highlights.popover} />}
     </div>
   );
 };

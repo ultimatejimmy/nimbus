@@ -15,6 +15,7 @@ import { HighlightsView } from './features/highlights/HighlightsView';
 import { LibraryView } from './features/library/LibraryView';
 import { useLibraryFolders } from './features/library/useLibraryFolders';
 import { ReaderView } from './features/reader/ReaderView';
+import { upsertAnnotation } from './features/reader/highlights';
 import { SettingsView } from './features/settings/SettingsView';
 import { StatsView } from './features/stats/StatsView';
 import { db } from './sync/db';
@@ -225,13 +226,20 @@ export function App() {
     await pushDeviceProgress(fs, config.deviceId, next);
   };
 
-  const handleAddAnnotation = async (ann: AnnotationRecord) => {
-    const cur = annotationsByBook[ann.book_id] || [];
-    const nextList = [...cur.filter((a) => a.id !== ann.id), ann];
-    const nextMap = { ...annotationsByBook, [ann.book_id]: nextList };
+  const annotationsRef = useRef(annotationsByBook);
+  annotationsRef.current = annotationsByBook;
+  // Uploads replace the whole file, so they run one at a time, in order.
+  const annotationUploadRef = useRef<Promise<void>>(Promise.resolve());
+
+  const handleSaveAnnotation = async (ann: AnnotationRecord) => {
+    const nextList = upsertAnnotation(annotationsRef.current[ann.book_id] || [], ann);
+    const nextMap = { ...annotationsRef.current, [ann.book_id]: nextList };
+    annotationsRef.current = nextMap;
     setAnnotationsByBook(nextMap);
     await db.annotations.put({ book_id: ann.book_id, items: nextList });
-    await pushDeviceAnnotations(fs, config.deviceId, nextMap);
+    annotationUploadRef.current = annotationUploadRef.current
+      .then(() => pushDeviceAnnotations(fs, config.deviceId, nextMap))
+      .catch((e) => console.warn('Highlight upload failed', e));
   };
 
   const handleRecordSession = async (session: ReadingSession) => {
@@ -458,7 +466,7 @@ export function App() {
           initialProgress={progressByBook[activeBook.book.id]}
           annotations={annotationsByBook[activeBook.book.id] || []}
           onSaveProgress={handleSaveProgress}
-          onAddAnnotation={handleAddAnnotation}
+          onSaveAnnotation={handleSaveAnnotation}
           onRecordSession={handleRecordSession}
           onClose={() => setActiveBook(null)}
         />
