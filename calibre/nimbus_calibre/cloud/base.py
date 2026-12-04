@@ -31,12 +31,20 @@ def http_request(
     headers: Optional[Dict[str, str]] = None,
     data: Optional[bytes] = None,
     timeout: int = 60,
+    drop_auth_on_redirect: bool = False,
 ) -> Tuple[int, Dict[str, str], bytes]:
-    """Perform an HTTP request and return (status_code, headers_lower, body_bytes)."""
+    """Perform an HTTP request and return (status_code, headers_lower, body_bytes).
+
+    drop_auth_on_redirect is for services that redirect to a pre-authorised URL.
+    """
     req_headers = {"User-Agent": "Nimbus-Calibre/0.1.0"}
     if headers:
         req_headers.update(headers)
+    auth = req_headers.pop("Authorization", None) if drop_auth_on_redirect else None
     req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
+    if auth:
+        # urllib sends this with the first request only, never to a redirect target.
+        req.add_unredirected_header("Authorization", auth)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             resp_headers = {k.lower(): v for k, v in resp.headers.items()}

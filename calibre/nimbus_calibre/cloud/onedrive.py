@@ -98,6 +98,8 @@ class OneDriveDriver(BaseCloudDriver):
             f"{GRAPH_API}/root:/{urllib.parse.quote(norm)}:/content",
             headers=self._headers(),
             timeout=300,
+            # OneDrive redirects to a download host that answers 401 to our sign-in.
+            drop_auth_on_redirect=True,
         )
         if status == 404:
             raise CloudNotFoundError(remote_path)
