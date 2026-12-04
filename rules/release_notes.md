@@ -10,6 +10,13 @@ trigger: always_on
 - use bullet points, bolding and italics where appropriate
 - don't get too technical with the release notes. Keep it end-user friendly.
 
+## Beta version numbers
+
+- The first beta for a date is `YY.M.D-beta`, for example `26.12.4-beta`.
+- Another beta on the same date adds a number after `beta`: `26.12.4-beta2`, then `26.12.4-beta3`. Never add a fourth part to the date, such as `26.12.4.1-beta`.
+- If there is already a production release that day, date the beta the next day. With `26.12.3.3` released on 3 December, the beta is `26.12.4-beta`.
+- Check `git tag` before choosing. Some older tags don't follow these rules, so don't copy them.
+
 ## Which part of Nimbus
 
 - KOReader plugin releases are tagged with the version (`26.12.2.2`) and Calibre plugin releases with `calibre-` in front (`calibre-26.12.1.2`). Only cover changes to the part being released.
