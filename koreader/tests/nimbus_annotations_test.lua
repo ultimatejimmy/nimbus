@@ -308,6 +308,42 @@ describe("highlight sync", function()
         assert.are.equal(1, #uploaded("A"))
     end)
 
+    it("places a passage that search can't match across formatting", function()
+        local a = reader("A")
+        -- Positions are offsets into one string; search only matches inside a single run.
+        local runs = { "She said it was ", "absolutely never", " going to happen." }
+        local all = table.concat(runs)
+        local function at(i) return "/found" .. i end
+        local function offset(xp) return tonumber(xp:match("^/found(%d+)")) end
+        local doc = a.ui.document
+        doc.findAllText = function(_, text)
+            local start = 0
+            for _, run in ipairs(runs) do
+                local i = run:find(text, 1, true)
+                if i then return { { start = at(start + i - 1), ["end"] = at(start + i - 1 + #text) } } end
+                start = start + #run
+            end
+            return {}
+        end
+        doc.getTextFromXPointers = function(_, x, y) return all:sub(offset(x) + 1, offset(y)) end
+        doc.getPrevVisibleChar = function(_, xp) return offset(xp) > 0 and at(offset(xp) - 1) or nil end
+        doc.getNextVisibleChar = function(_, xp) return offset(xp) < #all and at(offset(xp) + 1) or nil end
+        doc.getPageFromXPointer = function() return 1 end
+
+        webHighlight("was absolutely never going", 0.4)
+        assert.are.equal(1, sync(a).added)
+        assert.are.equal("was absolutely never going",
+            doc.getTextFromXPointers(doc, a.items[1].pos0, a.items[1].pos1):match("^%s*(.-)%s*$"))
+    end)
+
+    it("tries again for highlights an earlier matcher gave up on", function()
+        local a = reader("A")
+        found["a web app passage"] = { 40 }
+        webHighlight("a web app passage", 0.4)
+        a.sidecar.nimbus_annotations = { book_id = BOOK, items = {}, unplaced = { ann_web = 1000 } }
+        assert.are.equal(1, sync(a).added)
+    end)
+
     it("retries a failed upload on the next sync", function()
         local a = reader("A")
         highlight(a, 1, "first words")

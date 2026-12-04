@@ -18,6 +18,7 @@ local Logger = require("nimbus_logger")
 local Annotations = {}
 
 local SYNCED_KEY = "nimbus_annotations"
+local MATCHER_VERSION = 2
 
 function Annotations.statePath()
     return Settings.getNimbusDir() .. "/annotations_state.lua"
@@ -189,26 +190,91 @@ local function collect(ui, book_id, own, synced)
     return changed
 end
 
+-- Without whitespace, non-breaking spaces and soft hyphens, which readers disagree about.
 local function squash(text)
-    return (tostring(text or ""):gsub("\194\173", ""):gsub("%s+", ""))
+    return (tostring(text or ""):gsub("\194\173", ""):gsub("\194\160", ""):gsub("%s+", ""))
 end
 
-local MIN_SEARCH_LENGTH = 8
+-- Shorter passages must appear exactly once; shorter than the minimum are never searched for.
+local MIN_SEARCH_LENGTH = 3
+local SHORT_LENGTH = 8
 local MAX_MATCHES = 50
+local MAX_ANCHORS = 5
+local MAX_ANCHOR_MATCHES = 200
 local MAX_SEARCHES_PER_SYNC = 20
+
+-- Moves `pos` one character at a time until the text it bounds is as long as `length`, giving up
+-- as soon as that text stops agreeing with what is expected.
+local function grow(doc, pos, step, read, length, agrees)
+    local text = read(pos)
+    local limit = length * 2 + 50
+    while #text < length and limit > 0 do
+        local moved = step(doc, pos)
+        if not moved or moved == pos then return end
+        pos, text, limit = moved, read(moved), limit - 1
+        if not agrees(text) then return end
+    end
+    if agrees(text) then return pos end
+end
+
+-- KOReader's search stops at italics, drop caps and paragraph breaks. So find one word of the
+-- passage and widen each hit a character at a time until it covers the whole passage.
+local function matchAround(doc, text, wanted)
+    if not (doc.getPrevVisibleChar and doc.getNextVisibleChar) then return {} end
+    local words, before = {}, 0
+    for word in text:gsub("\194\160", " "):gmatch("%S+") do
+        local length = #squash(word)
+        if length >= 4 then
+            table.insert(words, { word = word, before = before, length = length })
+        end
+        before = before + #squash(word)
+    end
+    table.sort(words, function(x, y)
+        if x.length ~= y.length then return x.length > y.length end
+        return x.before < y.before
+    end)
+
+    for n = 1, math.min(MAX_ANCHORS, #words) do
+        local anchor = words[n]
+        local hits = doc:findAllText(anchor.word, false, 0, MAX_ANCHOR_MATCHES, false)
+        local found = {}
+        if type(hits) == "table" and #hits < MAX_ANCHOR_MATCHES then
+            -- The passage up to and including this word.
+            local head = wanted:sub(1, anchor.before + anchor.length)
+            for _, hit in ipairs(hits) do
+                local finish = hit["end"]
+                local pos0 = grow(doc, hit.start, doc.getPrevVisibleChar,
+                    function(p) return squash(doc:getTextFromXPointers(p, finish)) end, #head,
+                    function(t) return head:sub(-#t) == t end)
+                local pos1 = pos0 and grow(doc, finish, doc.getNextVisibleChar,
+                    function(p) return squash(doc:getTextFromXPointers(pos0, p)) end, #wanted,
+                    function(t) return wanted:sub(1, #t) == t end)
+                if pos1 then table.insert(found, { start = pos0, ["end"] = pos1 }) end
+            end
+        end
+        -- A word split by formatting is not found, so try the next one.
+        if #found > 0 then return found end
+    end
+    return {}
+end
 
 -- Finds a highlight's words in an EPUB when its position is missing (web app) or doesn't fit this
 -- copy. Returns nothing unless one match is clearly the right one.
 local function locate(ui, rec)
     local doc = ui.document
     local text = str(rec.text)
-    if not text or #squash(text) < MIN_SEARCH_LENGTH or not doc.findAllText then return end
+    if not text or not doc.findAllText then return end
+    local wanted = squash(text)
+    if #wanted < MIN_SEARCH_LENGTH then return end
     local matches = doc:findAllText(text, false, 0, MAX_MATCHES, false)
-    if type(matches) ~= "table" or #matches == 0 or #matches >= MAX_MATCHES then return end
+    if type(matches) ~= "table" or #matches == 0 then
+        matches = matchAround(doc, text, wanted)
+    end
+    if #matches == 0 or #matches >= MAX_MATCHES then return end
     local best = matches[1]
     if #matches > 1 then
         local percent, total = tonumber(rec.percent), doc:getPageCount()
-        if not percent or not total or total <= 0 then return end
+        if #wanted < SHORT_LENGTH or not percent or not total or total <= 0 then return end
         local best_distance, next_distance = math.huge, math.huge
         for _, match in ipairs(matches) do
             local distance = math.abs(doc:getPageFromXPointer(match.start) / total - percent)
@@ -221,7 +287,7 @@ local function locate(ui, rec)
         if best_distance > 0.1 or next_distance - best_distance < 0.02 then return end
     end
     local pos0, pos1 = best.start, best["end"]
-    if pos0 and pos1 and squash(doc:getTextFromXPointers(pos0, pos1)) == squash(text) then
+    if pos0 and pos1 and squash(doc:getTextFromXPointers(pos0, pos1)) == wanted then
         return pos0, pos1
     end
 end
@@ -316,7 +382,10 @@ end
 local function apply(ui, merged, saved, result)
     local synced = saved.items
     -- Records that couldn't be placed, so the book isn't searched for them on every open.
-    saved.unplaced = saved.unplaced or {}
+    -- A change to how they are matched starts the list again.
+    if saved.matcher ~= MATCHER_VERSION then
+        saved.matcher, saved.unplaced = MATCHER_VERSION, {}
+    end
     local searches = 0
     for _, rec in ipairs(merged) do
         local index, item = findItem(ui, rec.id)
