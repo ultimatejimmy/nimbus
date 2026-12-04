@@ -122,6 +122,24 @@ describe("nimbus_settings backup.koplugin auto-import", function()
         os.remove("tests/tmp/settings.reader.lua")
     end)
 
+    it("imports Sink's account from its own file, ahead of an older copy in the reader settings", function()
+        os.remove("tests/tmp/settings/kosync.lua")
+        Settings.writeLuaTable("tests/tmp/settings.reader.lua", {
+            sink_sync = { server_url = "https://old.example", username = "old_reader", userkey = "old_key" },
+        })
+        Settings.writeLuaTable("tests/tmp/sink_settings.lua", {
+            sink_sync = { server_url = "https://sink.example/", username = "paired_reader", userkey = "new_key" },
+        })
+
+        local cfg = Settings.load()
+        os.remove("tests/tmp/settings.reader.lua")
+        os.remove("tests/tmp/sink_settings.lua")
+        assert.are.equal("sink", cfg.kosync_source)
+        assert.are.equal("https://sink.example", cfg.kosync_server)
+        assert.are.equal("paired_reader", cfg.kosync_username)
+        assert.are.equal("new_key", cfg.kosync_userkey)
+    end)
+
     it("disconnects backup slot without modifying backup.koplugin or re-selecting on reload", function()
         local Sync = require("nimbus_sync")
         Settings.writeLuaTable("tests/tmp/settings/backup.lua", {

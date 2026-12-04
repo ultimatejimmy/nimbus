@@ -290,8 +290,10 @@ local SYNC_PLUGIN_ADAPTERS = {
         id = "sink",
         label = "Sink",
         detect = function(data_dir)
-            local sink_cfg
-            if _G.G_reader_settings and _G.G_reader_settings.readSetting then
+            -- Sink's own file comes first: an older copy can linger in the reader settings.
+            local own = Settings.readLuaTable(data_dir .. "/sink_settings.lua")
+            local sink_cfg = type(own) == "table" and type(own.sink_sync) == "table" and own.sink_sync or nil
+            if not sink_cfg and _G.G_reader_settings and _G.G_reader_settings.readSetting then
                 local from_mem = _G.G_reader_settings:readSetting("sink_sync")
                 if type(from_mem) == "table" then sink_cfg = from_mem end
             end
