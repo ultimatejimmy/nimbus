@@ -405,9 +405,31 @@ function Nimbus:getExternalSync()
                 server = s.custom_server
                 if not server or server == "" then server = "https://sync.koreader.rocks" end
             end
-            return { name = name, server = tostring(server or ""):gsub("/+$", ""), username = s.username }
+            return { name = name, server = tostring(server or ""):gsub("/+$", ""), username = s.username, plugin = plugin }
         end
     end
+end
+
+-- What the other sync plugin uses to talk to its server about the open book.
+function Nimbus:getExternalAccount(external)
+    local plugin = external and external.plugin
+    local s = plugin and plugin.settings
+    if not s or not s.userkey or s.userkey == "" then return nil end
+    local account = { server = external.server, username = s.username, userkey = s.userkey }
+    pcall(function()
+        if external.name == "sink" then
+            account.document = plugin:_getDocumentMD5()
+            account.device, account.device_id = plugin:_getDeviceInfo()
+            account.book_key = select(3, plugin:_getBookMetadata())
+        else
+            account.document = plugin:getDocumentDigest()
+            account.device = s.kosync_hostname or require("device").model
+            account.device_id = plugin.device_id
+        end
+    end)
+    -- Without these the position could be filed under the wrong book or device.
+    if not account.document or not account.device_id then return nil end
+    return account
 end
 
 -- False when the bridge is off, or the other plugin already reads and writes the same account.
@@ -523,7 +545,8 @@ function Nimbus:uploadCurrentBook(on_done)
 end
 
 -- woken: the book was already open, so only a position read since ours may move the reader.
-function Nimbus:syncCurrentBook(interactive, woken)
+-- read_at: when this device last read, noted before another sync plugin could move the page.
+function Nimbus:syncCurrentBook(interactive, woken, read_at)
     local cloud_ok = Cloud.isConfigured()
     local kosync_ok = KOSync.isConfigured()
     if not cloud_ok and not kosync_ok then return end
@@ -542,6 +565,7 @@ function Nimbus:syncCurrentBook(interactive, woken)
 
     local external = self:getExternalSync()
     kosync_ok = self:useKOSyncBridge(cfg, external)
+    local external_account = self:getExternalAccount(external)
 
     local function samePosition(remote, local_prog)
         if remote.xpointer then
@@ -576,6 +600,7 @@ function Nimbus:syncCurrentBook(interactive, woken)
     local local_prog = self:getCurrentProgressState(pmd5_hint, pmd5_hint)
 
     local position_key = local_prog and self:getPositionKey()
+    read_at = read_at or (local_prog and tonumber(local_prog.updated_at)) or 0
 
     Sync.runInBackground(function()
         local pmd5 = pmd5_hint or Hash.partialMD5(filepath)
@@ -588,6 +613,7 @@ function Nimbus:syncCurrentBook(interactive, woken)
         local not_in_cloud = false
         local kosync_pushed = false
         local highlight_book_id, highlight_shards = nil, nil
+        local web_position = nil
 
         -- Of the positions worth jumping to, the most recently read wins.
         local function consider(remote)
@@ -628,6 +654,9 @@ function Nimbus:syncCurrentBook(interactive, woken)
                         if ok_p then
                             merged = Merge.mergeProgress(shards)
                             consider(merged[book_id])
+                            if external_account then
+                                web_position = Merge.webPosition(shards, book_id, cfg.device_id)
+                            end
                         end
                     end)
                     if merged then
@@ -667,7 +696,21 @@ function Nimbus:syncCurrentBook(interactive, woken)
             end
         end
 
+        -- The other plugin never sees the web reader, so a position read there after both this
+        -- device and that plugin's server is followed here and then handed to the server.
+        if web_position and local_prog then
+            if web_position.updated_at <= read_at or samePosition(web_position, local_prog) then
+                web_position = nil
+            else
+                KOSync.pullProgress(filepath, props, function(ok_e, e_remote)
+                    local older = ok_e and e_remote.updated_at < web_position.updated_at
+                    if not older and e_remote ~= "empty" then web_position = nil end
+                end, external_account)
+            end
+        end
+
         return {
+            web_position = web_position,
             best_remote = best_remote,
             sync_err = sync_err,
             not_in_cloud = not_in_cloud,
@@ -719,6 +762,16 @@ function Nimbus:syncCurrentBook(interactive, woken)
         end
         if self.ui and self.ui.document and res.best_remote and not external then
             applyRemoteCandidate(res.best_remote, local_prog)
+        elseif external and res.web_position and self:getDocProps() == filepath then
+            applyRemoteCandidate(res.web_position, local_prog)
+            local state = self:getCurrentProgressState(local_prog.book_id, local_prog.partial_md5)
+            Sync.runInBackground(function()
+                KOSync.pushProgress(filepath, props, state, nil, external_account)
+            end, nil, {
+                priority = interactive and "foreground" or "idle_bg",
+                task = "push_web_position",
+                dedupe_key = "nimbus:push_web_position",
+            })
         end
         if interactive then
             Widgets.showToast(_("Reading sync complete."), 2)
@@ -753,8 +806,9 @@ function Nimbus:onReaderReady()
     end
     if cfg.auto_sync_open then
         Logger.debug("onReaderReady: scheduling auto-sync")
+        local read_at = self.ui and self.ui.document and self:stampPosition()
         UIManager:scheduleIn(1, function()
-            self:syncCurrentBook(false)
+            self:syncCurrentBook(false, false, read_at)
         end)
     end
 end
@@ -879,15 +933,16 @@ function Nimbus:onSuspend()
 end
 
 -- A book left open must still pick up what was read elsewhere meanwhile.
-function Nimbus:syncAfterWake()
+function Nimbus:syncAfterWake(read_at)
     if self.ui and self.ui.document and Settings.load().auto_sync_open then
-        self:syncCurrentBook(false, true)
+        self:syncCurrentBook(false, true, read_at)
     end
 end
 
 function Nimbus:onResume()
+    local read_at = self.ui and self.ui.document and self:stampPosition()
     UIManager:scheduleIn(1, function()
-        self:syncAfterWake()
+        self:syncAfterWake(read_at)
     end)
 end
 

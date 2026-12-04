@@ -72,12 +72,34 @@ function KOSync.testConnection(server, username, userkey, cb)
     return cb(false, err_msg)
 end
 
-function KOSync.pullProgress(filepath, doc_props, cb)
+-- The account to talk to: another sync plugin's when given, otherwise the one in Nimbus settings.
+-- @param account table|nil { server, username, userkey, document, device, device_id, book_key }
+local function resolveAccount(filepath, account)
     local cfg = Settings.load()
-    if not KOSync.isConfigured(cfg) then
-        return cb(false, "not_configured")
+    if not account then
+        if not KOSync.isConfigured(cfg) then return nil end
+        account = {
+            server = cfg.kosync_server, username = cfg.kosync_username, userkey = cfg.kosync_userkey,
+            device = cfg.device_id, device_id = cfg.device_id,
+        }
     end
     local doc_key, alts = KOSync.getDocumentKey(filepath, cfg.kosync_checksum_method)
+    if account.document then
+        local all = { doc_key }
+        for _, alt in ipairs(alts or {}) do table.insert(all, alt) end
+        doc_key, alts = account.document, {}
+        for _, hash in ipairs(all) do
+            if hash ~= doc_key then table.insert(alts, hash) end
+        end
+    end
+    return account, doc_key, alts
+end
+
+function KOSync.pullProgress(filepath, doc_props, cb, other_account)
+    local account, doc_key, alts = resolveAccount(filepath, other_account)
+    if not account then
+        return cb(false, "not_configured")
+    end
     if not doc_key then
         return cb(false, "no_document_key")
     end
@@ -94,8 +116,11 @@ function KOSync.pullProgress(filepath, doc_props, cb)
     if #alts > 0 then
         table.insert(params, "alt_hashes=" .. Http.urlEncode(table.concat(alts, ",")))
     end
+    if account.book_key and account.book_key ~= "" then
+        table.insert(params, "book_key=" .. Http.urlEncode(account.book_key))
+    end
 
-    local base = cfg.kosync_server:gsub("/+$", "")
+    local base = account.server:gsub("/+$", "")
     local url = base .. "/syncs/progress/" .. Http.urlEncodePath(doc_key)
     if #params > 0 then
         url = url .. "?" .. table.concat(params, "&")
@@ -104,7 +129,7 @@ function KOSync.pullProgress(filepath, doc_props, cb)
     local _, code, _, status, body = Http.request{
         url = url,
         method = "GET",
-        headers = makeHeaders(cfg.kosync_username, cfg.kosync_userkey, false),
+        headers = makeHeaders(account.username, account.userkey, false),
         block_timeout = 5,
         total_timeout = 10,
     }
@@ -126,13 +151,12 @@ function KOSync.pullProgress(filepath, doc_props, cb)
     })
 end
 
-function KOSync.pushProgress(filepath, doc_props, prog_state, cb)
-    local cfg = Settings.load()
-    if not KOSync.isConfigured(cfg) or not prog_state then
+function KOSync.pushProgress(filepath, doc_props, prog_state, cb, other_account)
+    local account, doc_key, alts = resolveAccount(filepath, other_account)
+    if not account or not prog_state then
         if cb then cb(false, "not_configured") end
         return
     end
-    local doc_key, alts = KOSync.getDocumentKey(filepath, cfg.kosync_checksum_method)
     if not doc_key then
         if cb then cb(false, "no_document_key") end
         return
@@ -144,18 +168,19 @@ function KOSync.pushProgress(filepath, doc_props, prog_state, cb)
         document = doc_key,
         progress = prog_state.xpointer or tostring(prog_state.page or "0"),
         percentage = tonumber(prog_state.percent) or 0,
-        device = cfg.device_id,
-        device_id = cfg.device_id,
+        device = account.device,
+        device_id = account.device_id,
+        book_key = account.book_key,
         title = doc_props.title,
         authors = authors_str,
         alt_hashes = (#alts > 0) and alts or nil,
     }
 
-    local base = cfg.kosync_server:gsub("/+$", "")
+    local base = account.server:gsub("/+$", "")
     local _, code, _, status = Http.request{
         url = base .. "/syncs/progress",
         method = "PUT",
-        headers = makeHeaders(cfg.kosync_username, cfg.kosync_userkey, true),
+        headers = makeHeaders(account.username, account.userkey, true),
         body = Http.jsonEncode(payload),
         block_timeout = 5,
         total_timeout = 10,

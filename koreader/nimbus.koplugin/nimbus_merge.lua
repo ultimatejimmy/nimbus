@@ -43,6 +43,27 @@ function Merge.mergeProgress(device_shards)
     return merged
 end
 
+--- The web reader's own position for a book, if no other e-reader has read it since.
+-- Web shards also carry copies of other devices' records, which keep their device_id.
+function Merge.webPosition(device_shards, book_id, own_device_id)
+    local web, newest = nil, 0
+    for _, shard in ipairs(device_shards or {}) do
+        local rec = type(shard.books) == "table" and shard.books[book_id]
+        local dev_id = tostring(shard.device_id or "")
+        if type(rec) == "table" and dev_id ~= own_device_id then
+            local ts = tonumber(rec.updated_at) or 0
+            newest = math.max(newest, ts)
+            if dev_id:match("^Web%-") and (rec.device_id == nil or rec.device_id == dev_id)
+                and (not web or ts > web.updated_at) then
+                web = {}
+                for k, v in pairs(rec) do web[k] = v end
+                web.device_id, web.updated_at = dev_id, ts
+            end
+        end
+    end
+    if web and web.updated_at >= newest then return web end
+end
+
 local function isBetterAnnotation(candidate, current, candidate_dev, current_dev)
     if not current then return true end
     local c_ts = tonumber(candidate.updated_at) or 0

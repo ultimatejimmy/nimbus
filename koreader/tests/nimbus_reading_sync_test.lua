@@ -217,6 +217,7 @@ describe("reading position sync", function()
         local fetch = Sync.fetchAllDeviceShards
         Sync.fetchAllDeviceShards = function(name, cb)
             fetch(name, function(ok, shards)
+                shards[1].device_id = "Web-Browser_1"
                 shards[1].books.b1.cfi = "epubcfi(/6/4!/4/2:0)"
                 cb(ok, shards)
             end)
@@ -334,6 +335,86 @@ describe("reading position sync", function()
         serverHas("/p60", 0.60, DAY)
         local reader = withPlugin("sink", settings, "https://kosync.example", false)
         assert.are.equal("/p60", reader.xpointer)
+    end)
+
+    -- A reader whose Sink or KOSync syncs by itself, with a web reader shard in the cloud.
+    local function besideExternal(name, web_age, server_age, read_age)
+        local settings = readEarlier("/p60", 0.60, read_age)
+        webHas(0.20, web_age)
+        if server_age then serverHas("/p60", 0.60, server_age) end
+        local reader = openReader(settings, "/p60")
+        reader.plugin.ui[name] = {
+            settings = { auto_sync = true, username = "u", userkey = "k",
+                server_url = "https://sink.example", custom_server = "https://sink.example" },
+            device_id = "plugin-device",
+            getDocumentDigest = function() return "digest" end,
+            _getDocumentMD5 = function() return "digest" end,
+            _getDeviceInfo = function() return "Model", "plugin-device" end,
+            _getBookMetadata = function() return "Sample", "", "sample" end,
+        }
+        return reader, settings
+    end
+
+    for _, name in ipairs({ "sink", "kosync" }) do
+        it("follows the web reader beside " .. name .. " and tells its server", function()
+            local reader = besideExternal(name, DAY, 2 * DAY, 3 * DAY)
+            reader.plugin:onReaderReady()
+            assert.are.equal("/p20", reader.xpointer)
+            assert.are.equal(1, #pushes)
+            assert.are.equal("/p20", pushes[1].progress)
+            assert.are.equal("digest", pushes[1].document)
+            assert.are.equal("plugin-device", pushes[1].device_id)
+        end)
+    end
+
+    it("follows the web reader when the other plugin's server has nothing yet", function()
+        local reader = besideExternal("kosync", DAY, nil, 3 * DAY)
+        reader.plugin:onReaderReady()
+        assert.are.equal("/p20", reader.xpointer)
+        assert.are.equal(1, #pushes)
+    end)
+
+    it("leaves a web position that is older than the other plugin's server", function()
+        local reader = besideExternal("sink", 2 * DAY, DAY, 3 * DAY)
+        reader.plugin:onReaderReady()
+        assert.are.equal("/p60", reader.xpointer)
+        assert.are.equal(0, #pushes)
+    end)
+
+    it("leaves a web position that is older than this device's reading", function()
+        local reader = besideExternal("sink", 2 * DAY, 3 * DAY, DAY)
+        reader.plugin:onReaderReady()
+        assert.are.equal("/p60", reader.xpointer)
+        assert.are.equal(0, #pushes)
+    end)
+
+    it("does nothing when the other plugin's server cannot be read", function()
+        local reader = besideExternal("kosync", DAY, 2 * DAY, 3 * DAY)
+        pull_code = 500
+        reader.plugin:onReaderReady()
+        assert.are.equal("/p60", reader.xpointer)
+        assert.are.equal(0, #pushes)
+    end)
+
+    it("still follows the web reader if the other plugin moved the page first", function()
+        local reader = besideExternal("kosync", DAY, 2 * DAY, 3 * DAY)
+        local UIManager = reader.plugin
+        local sync = reader.plugin.syncCurrentBook
+        UIManager.syncCurrentBook = function(self, ...)
+            reader.xpointer = "/p70" -- the other plugin's jump
+            return sync(self, ...)
+        end
+        reader.plugin:onReaderReady()
+        assert.are.equal("/p20", reader.xpointer)
+    end)
+
+    it("only counts the web reader's own reading as a web position", function()
+        local Merge = require("nimbus_merge")
+        local copied = { device_id = "Web-1", books = { b1 = { device_id = "Kobo", updated_at = 5, percent = 0.5 } } }
+        assert.is_nil(Merge.webPosition({ copied }, "b1", "ThisReader"))
+        local web = { device_id = "Web-2", books = { b1 = { device_id = "Web-2", updated_at = 4, percent = 0.4 } } }
+        assert.is_nil(Merge.webPosition({ copied, web }, "b1", "ThisReader"), "another reader is newer")
+        assert.are.equal(0.4, Merge.webPosition({ web }, "b1", "ThisReader").percent)
     end)
 
     it("sends the page number for a paged document", function()
