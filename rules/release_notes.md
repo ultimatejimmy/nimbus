@@ -44,7 +44,7 @@ Install, for the Calibre plugin:
 ```
 ### Install
 
-Get it here: https://github.com/ultimatejimmy/nimbus/releases (look for the calibre releases), here are installation instructions: https://github.com/ultimatejimmy/nimbus/wiki/Calibre-Plugin#installation
+Get it here: https://github.com/ultimatejimmy/nimbus/releases?q=calibre+prerelease%3Afalse&expanded=true, here are installation instructions: https://github.com/ultimatejimmy/nimbus/wiki/Calibre-Plugin#installation
 
 If you already have this plugin and are updating, load the new NimbusCalibre.zip the same way and restart Calibre.
 ```

@@ -7,7 +7,7 @@ import tempfile
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
-GITHUB_RELEASES_API = "https://api.github.com/repos/ultimatejimmy/nimbus/releases?per_page=15"
+GITHUB_RELEASES_API = "https://api.github.com/repos/ultimatejimmy/nimbus/releases?per_page=100"
 ASSET_NAME = "NimbusCalibre.zip"
 
 
