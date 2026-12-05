@@ -26,6 +26,8 @@ DEFAULTS: Dict[str, Any] = {
     "default_account_id": "",
     "integrate_connect_share": True,
     "integrate_context_menu": True,
+    "auto_check_updates": True,
+    "notified_update_version": "",
     "col_percent": "",
     "col_status": "",
     "col_last_read": "",

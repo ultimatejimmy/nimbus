@@ -297,6 +297,40 @@ class TestCalibreJobs(unittest.TestCase):
             config.prefs.clear()
             config.prefs.update(orig_prefs)
 
+    def test_update_notification_prompts_once_per_version(self):
+        ui = _import_ui_with_qt_stub()
+        from nimbus_calibre import config
+
+        orig_prefs = copy.deepcopy(dict(config.prefs))
+        try:
+            config.prefs.clear()
+            config.prefs.update(copy.deepcopy(config.DEFAULTS))
+            action = ui.NimbusAction()
+            action._rebuild_menus = MagicMock()
+            action._offer_update = MagicMock()
+
+            action._on_background_update_check({"has_update": False, "latest": "26.12.6"})
+            action._offer_update.assert_not_called()
+            self.assertIsNone(action._available_update)
+
+            info = {"has_update": True, "latest": "26.12.7"}
+            action._on_background_update_check(info)
+            action._on_background_update_check(info)
+            action._offer_update.assert_called_once_with(info)
+            self.assertEqual(action._available_update, info)
+
+            newer = {"has_update": True, "latest": "26.12.8"}
+            action._on_background_update_check(newer)
+            self.assertEqual(action._offer_update.call_count, 2)
+
+            config.prefs["auto_check_updates"] = False
+            with patch.object(ui.threading, "Thread") as thread:
+                action._start_background_update_check()
+            thread.assert_not_called()
+        finally:
+            config.prefs.clear()
+            config.prefs.update(orig_prefs)
+
     def test_push_books_worker_shares_refreshed_token_across_shared_login_folders(self):
         ui = _import_ui_with_qt_stub()
         tmpdir = tempfile.mkdtemp(prefix="nimbus_test_shared_")
@@ -376,6 +410,7 @@ class TestCalibreJobs(unittest.TestCase):
         info = {"has_update": True, "current": "1.0.0", "latest": "2.0.0", "tag": "calibre-2.0.0", "download_url": "u"}
         action = ui.NimbusAction()
         action.gui = MagicMock()
+        action._rebuild_menus = MagicMock()
         yes = ui.QMessageBox.StandardButton.Yes
 
         for reply, installs in ((yes, 1), (object(), 0)):

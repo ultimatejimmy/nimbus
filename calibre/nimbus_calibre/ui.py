@@ -5,6 +5,7 @@ import datetime
 import os
 import shutil
 import tempfile
+import threading
 from typing import Any, Dict, List, Optional
 
 try:
@@ -214,6 +215,7 @@ class NimbusAction(InterfaceAction):
     )
     popup_type = QToolButton.ToolButtonPopupMode.MenuButtonPopup if hasattr(QToolButton, "ToolButtonPopupMode") else QToolButton.MenuButtonPopup
     action_type = "current"
+    _available_update: Optional[Dict[str, Any]] = None
 
     def genesis(self):
         self._icon = QIcon()
@@ -233,6 +235,35 @@ class NimbusAction(InterfaceAction):
 
     def initialization_complete(self):
         self._rebuild_menus()
+        self._start_background_update_check()
+
+    def _start_background_update_check(self):
+        if not prefs.get("auto_check_updates", True):
+            return
+        from . import NimbusCalibrePlugin
+
+        # Dispatcher must be created on the GUI thread; calling it from the worker hops back here.
+        deliver = Dispatcher(self._on_background_update_check, parent=self.gui)
+
+        def _check():
+            try:
+                info = check_for_update(NimbusCalibrePlugin.version)
+            except Exception:
+                return  # Offline or rate limited: stay quiet, the menu item still works.
+            deliver(info)
+
+        threading.Thread(target=_check, name="NimbusUpdateCheck", daemon=True).start()
+
+    def _on_background_update_check(self, info):
+        if not info.get("has_update"):
+            return
+        self._available_update = info
+        self._rebuild_menus()
+        # Prompt once per version; after that the menu entry is the reminder.
+        if prefs.get("notified_update_version") == info["latest"]:
+            return
+        prefs["notified_update_version"] = info["latest"]
+        self._offer_update(info)
 
     def _on_primary_action(self):
         default_acc = get_default_account()
@@ -298,7 +329,14 @@ class NimbusAction(InterfaceAction):
         if include_manage:
             menu.addSeparator()
             menu.addAction("Manage Nimbus Cloud accounts…", self.open_config)
-            menu.addAction("Check for Plugin Updates…", self.check_plugin_updates)
+            update = self._available_update
+            if update:
+                menu.addAction(
+                    f"Install Plugin Update {update['latest']}…",
+                    lambda checked=False, info=update: self._offer_update(info),
+                )
+            else:
+                menu.addAction("Check for Plugin Updates…", self.check_plugin_updates)
 
     def _sync_connect_share_menu(self):
         iactions = getattr(self.gui, "iactions", None) or {}
@@ -672,6 +710,9 @@ class NimbusAction(InterfaceAction):
             )
             return
 
+        self._offer_update(info)
+
+    def _offer_update(self, info):
         msg = (
             f"A new version of Nimbus Cloud is available!\n\n"
             f"Current: {info['current']}\n"
@@ -689,6 +730,8 @@ class NimbusAction(InterfaceAction):
             error_dialog(self.gui, "Nimbus Cloud Update", f"Failed to install update:\n{e}", show=True)
             return
 
+        self._available_update = None
+        self._rebuild_menus()
         info_dialog(
             self.gui,
             "Nimbus Cloud Update",
