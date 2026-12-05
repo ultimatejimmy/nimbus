@@ -174,6 +174,7 @@ local test_files = {
     "tests/nimbus_reading_sync_test.lua",
     "tests/nimbus_bookshelf_test.lua",
     "tests/nimbus_annotations_test.lua",
+    "tests/nimbus_bookinfo_test.lua",
     "tests/nimbus_catalog_load_test.lua",
 }
 

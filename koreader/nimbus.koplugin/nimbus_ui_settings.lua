@@ -751,16 +751,32 @@ function UISettings.showSettingsDialog(on_finish_cb)
                 ))
                 table.insert(vg, Widgets.createCheckboxRow(
                     _("Match Cloud Folders"),
-                    _("Move books on this device into their cloud library folders"),
+                    _("Offer to move books into their cloud library folders"),
                     cfg.match_cloud_folders,
                     inner_w,
                     function()
                         closeDlg()
                         cfg.match_cloud_folders = not cfg.match_cloud_folders
+                        -- Switching it on again offers the books turned down before.
+                        if cfg.match_cloud_folders then require("nimbus_organizer").forgetDeclined() end
                         Settings.save(cfg)
                         reopen()
                     end
                 ))
+                if cfg.match_cloud_folders then
+                    table.insert(vg, Widgets.createCheckboxRow(
+                        _("Move Without Asking"),
+                        _("Move books after a sync without asking first"),
+                        cfg.match_cloud_folders_auto,
+                        inner_w,
+                        function()
+                            closeDlg()
+                            cfg.match_cloud_folders_auto = not cfg.match_cloud_folders_auto
+                            Settings.save(cfg)
+                            reopen()
+                        end
+                    ))
+                end
                 table.insert(vg, Widgets.createSettingRow(_("Book Folder"),
                     rightChevron(book_dir_label, false), inner_w, function()
                         closeDlg()
@@ -955,6 +971,18 @@ function UISettings.showSettingsDialog(on_finish_cb)
                     function()
                         closeDlg()
                         cfg.sync_highlights = not cfg.sync_highlights
+                        Settings.save(cfg)
+                        reopen()
+                    end
+                ))
+                table.insert(vg, Widgets.createCheckboxRow(
+                    _("Sync Ratings & Covers"),
+                    _("Share ratings, reviews, covers and book edits"),
+                    cfg.sync_book_info,
+                    inner_w,
+                    function()
+                        closeDlg()
+                        cfg.sync_book_info = not cfg.sync_book_info
                         Settings.save(cfg)
                         reopen()
                     end

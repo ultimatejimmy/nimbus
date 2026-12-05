@@ -1071,8 +1071,65 @@ msgstr "Delete from Nimbus"
 msgid "Match Cloud Folders"
 msgstr "Match Cloud Folders"
 
-msgid "Move books on this device into their cloud library folders"
-msgstr "Move books on this device into their cloud library folders"
-
 msgid "Moved %d book(s) into your cloud folders"
 msgstr "Moved %d book(s) into your cloud folders"
+
+msgid "Offer to move books into their cloud library folders"
+msgstr "Offer to move books into their cloud library folders"
+
+msgid "Move Without Asking"
+msgstr "Move Without Asking"
+
+msgid "Move books after a sync without asking first"
+msgstr "Move books after a sync without asking first"
+
+msgid "Sync Ratings & Covers"
+msgstr "Sync Ratings & Covers"
+
+msgid "Share ratings, reviews, covers and book edits"
+msgstr "Share ratings, reviews, covers and book edits"
+
+msgid "Books to move into their cloud library folders: %d"
+msgstr "Books to move into their cloud library folders: %d"
+
+msgid "More folders: %d"
+msgstr "More folders: %d"
+
+msgid "Top level"
+msgstr "Top level"
+
+msgid "Reading progress and highlights move with them."
+msgstr "Reading progress and highlights move with them."
+
+msgid "Move books?"
+msgstr "Move books?"
+
+msgid "Not now"
+msgstr "Not now"
+
+msgid "Always move"
+msgstr "Always move"
+
+msgid "Move"
+msgstr "Move"
+
+msgid "Folders left empty by the move are removed."
+msgstr "Folders left empty by the move are removed."
+
+msgid "These folders only have hidden files or leftover reading data in them:"
+msgstr "These folders only have hidden files or leftover reading data in them:"
+
+msgid "Removing them can't be undone."
+msgstr "Removing them can't be undone."
+
+msgid "Remove leftover folders?"
+msgstr "Remove leftover folders?"
+
+msgid "Keep"
+msgstr "Keep"
+
+msgid "Remove"
+msgstr "Remove"
+
+msgid "Show all"
+msgstr "Show all"

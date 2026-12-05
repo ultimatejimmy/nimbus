@@ -185,4 +185,32 @@ function Merge.mergeSessions(session_shards)
     return list
 end
 
+--- Merges bookinfo shards: array of { device_id, books = { [book_id] = { [field] = record } } }
+-- The newest record of each field wins, whichever device wrote it.
+-- @return table { [book_id] = { [field] = record_with_device_id } }
+function Merge.mergeBookInfo(device_shards)
+    local merged = {}
+    for _, shard in ipairs(device_shards or {}) do
+        local dev_id = tostring(shard.device_id or "")
+        for book_id, fields in pairs(type(shard.books) == "table" and shard.books or {}) do
+            for field, rec in pairs(type(fields) == "table" and fields or {}) do
+                if type(rec) == "table" and tonumber(rec.updated_at) then
+                    merged[book_id] = merged[book_id] or {}
+                    local cur = merged[book_id][field]
+                    local ts = tonumber(rec.updated_at)
+                    if not cur or ts > cur.updated_at or (ts == cur.updated_at and dev_id > cur.device_id) then
+                        merged[book_id][field] = {
+                            updated_at = ts,
+                            value = rec.value,
+                            removed = rec.removed == true or nil,
+                            device_id = dev_id,
+                        }
+                    end
+                end
+            end
+        end
+    end
+    return merged
+end
+
 return Merge

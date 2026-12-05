@@ -874,6 +874,8 @@ local function isProtectedDir(dir)
     return false
 end
 
+Scanner.isProtectedDir = isProtectedDir
+
 --- Deletes a folder with everything in it, then forgets the books that were there.
 --- @return boolean true when the folder is gone
 function Scanner.deleteFolderTree(dir)

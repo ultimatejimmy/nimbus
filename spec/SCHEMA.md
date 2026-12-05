@@ -28,6 +28,8 @@ Under the user-configured root directory (default: `/Nimbus`):
             ├── device.json                   # Device identity, platform, last_sync_at
             ├── progress.json                 # Map: book_id -> latest position & status
             ├── annotations.json              # Map: book_id -> array of highlights/notes/tombstones
+            ├── bookinfo.json                 # Map: book_id -> rating/review/details/cover records
+            ├── covers/                       # Custom cover images named <book_id>.<ext>
             └── sessions/
                 └── YYYY-MM.json              # Monthly reading sessions shard
 ```
@@ -112,3 +114,12 @@ Given all session records across all devices and months:
 - Deduplicate by composite key `(device_id, book_id, start_time)`.
   - If an identical key appears more than once, keep the record with the largest `duration_sec` (then `pages_read`).
 - Sort merged sessions by `start_time` ascending, then `book_id` ascending, then `device_id` ascending.
+
+### D. Ratings, Reviews, Covers & Details (`bookinfo.json`)
+Written by the KOReader plugin: `{ version, device_id, updated_at, books: { <book_id>: { <field>: record } } }`.
+- Fields are `rating` (1-5), `note` (review text), `details` (the custom `title`, `authors`, `series`, `series_index`, `language`, `keywords`, `description`) and `cover` (`{ ext, sha256 }`).
+- A record is `{ updated_at, value }`, or `{ updated_at, removed: true }`.
+- Each field of each book merges on its own: the newest `updated_at` wins, ties go to the greater `device_id`.
+- A cover's image is at `_sync/devices/<device_slug>/covers/<book_id>.<ext>` of the device whose record wins.
+
+Sidecar files themselves are never uploaded.

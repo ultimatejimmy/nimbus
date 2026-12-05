@@ -1,6 +1,6 @@
 --[[--
 nimbus_organizer.lua
-Moves books on this device into the folders they have in the cloud library, and reads the
+Offers to move books on this device into the folders they have in the cloud library, and reads the
 metadata.calibre files Calibre leaves on a device, which say which book each file is.
 --]]
 
@@ -91,6 +91,11 @@ local function statePath()
     return Settings.getNimbusDir() .. "/organized.lua"
 end
 
+-- Cloud folders the user answered "Not now" to: { [book_id] = relative_dir }
+local function declinedPath()
+    return Settings.getNimbusDir() .. "/organize_declined.lua"
+end
+
 local function openDocument()
     local reader = package.loaded["apps/reader/readerui"]
     local document = reader and reader.instance and reader.instance.document
@@ -113,13 +118,137 @@ local function move(from, to)
     return Clipboard.transfer("cut", from, to, false)
 end
 
---- Moves each linked book into its cloud folder, keeping its file name. A book is placed once per
--- cloud folder, so moving it by hand afterwards sticks until its cloud folder changes. Must run in
--- the main process: reading history and collections are held in memory there.
--- @return number of books moved
-function Organizer.run(catalog)
-    if not Settings.load().match_cloud_folders then return 0 end
-    if type(catalog) ~= "table" or type(catalog.books) ~= "table" then return 0 end
+local function parentOf(path)
+    return tostring(path):match("^(.*)/[^/]+$")
+end
+
+--- The folder itself, or the nearest one above it that still exists.
+function Organizer.existingDir(dir)
+    while dir and dir ~= "" and lfs.attributes(dir, "mode") ~= "directory" do
+        dir = parentOf(dir)
+    end
+    return dir
+end
+
+local function isShortcut(dir)
+    local files = package.loaded["apps/filemanager/filemanager"]
+    local shortcuts = files and files.instance and files.instance.folder_shortcuts
+    return shortcuts and shortcuts.folder_shortcuts and shortcuts.folder_shortcuts[dir] ~= nil
+end
+
+local function modeOf(path)
+    return (lfs.symlinkattributes or lfs.attributes)(path, "mode")
+end
+
+local function entriesOf(dir)
+    local names = {}
+    for name in lfs.dir(dir) do
+        if name ~= "." and name ~= ".." then table.insert(names, name) end
+    end
+    table.sort(names)
+    return names
+end
+
+-- KOReader's own move takes the reading data it knows about. Anything else in the book's sidecar
+-- folder goes along too, unless another format of the book still shares that folder.
+local function moveSidecarRest(from, to)
+    local stem = from:gsub("%.[^%./]+$", "")
+    local old, new = stem .. ".sdr", to:gsub("%.[^%./]+$", "") .. ".sdr"
+    if modeOf(old) ~= "directory" then return end
+    local Scanner = require("nimbus_scanner")
+    local dir = parentOf(from)
+    for _, name in ipairs(entriesOf(dir)) do
+        local path = dir .. "/" .. name
+        if path:gsub("%.[^%./]+$", "") == stem and Scanner.isBookFile(name) and modeOf(path) == "file" then
+            return
+        end
+    end
+    lfs.mkdir(new)
+    for _, name in ipairs(entriesOf(old)) do
+        -- Never over a file already at the destination.
+        if not modeOf(new .. "/" .. name) then os.rename(old .. "/" .. name, new .. "/" .. name) end
+    end
+    lfs.rmdir(old)
+end
+
+-- What keeps a folder when all that is left in it is out of sight: hidden files and sidecar
+-- folders. Returns their names, or nil when there is anything else. `going` are subfolders that
+-- are being removed as well.
+local function leftoversIn(dir, going)
+    local names = {}
+    for _, name in ipairs(entriesOf(dir)) do
+        local path = dir .. "/" .. name
+        local mode = modeOf(path)
+        if mode == "file" and name:sub(1, 1) == "." then
+            table.insert(names, name)
+        elseif mode == "directory" and name:match("%.sdr$") then
+            table.insert(names, name)
+        elseif not (mode == "directory" and going[path]) then
+            return nil
+        end
+    end
+    return names
+end
+
+-- Removes the folders these moves left empty, and then their parents. rmdir only succeeds on a
+-- folder with nothing at all in it, so hidden files and the user's own subfolders keep it.
+-- @return table folders only leftovers keep: { { dir, root, names } }
+local function removeEmptied(moved)
+    local Scanner = require("nimbus_scanner")
+    local roots = {}
+    for _, root in ipairs(Scanner.getEffectiveBooksDirs()) do roots[(tostring(root):gsub("/+$", ""))] = true end
+    local going, leftovers = {}, {}
+    for _, m in ipairs(moved) do
+        local root = m.root
+        local dir = parentOf(m.from)
+        while dir and root and dir:sub(1, #root + 1) == root .. "/" and not roots[dir]
+                and not Scanner.isProtectedDir(dir) and not isShortcut(dir) do
+            if modeOf(dir) == "directory" then
+                if lfs.rmdir(dir) then
+                    Logger.info("Removed the empty folder " .. dir)
+                elseif not going[dir] then
+                    local names = leftoversIn(dir, going)
+                    if not names then break end
+                    going[dir] = true
+                    table.insert(leftovers, { dir = dir, root = root, names = names })
+                end
+            end
+            dir = parentOf(dir)
+        end
+    end
+    return leftovers
+end
+
+local function purge(path)
+    if modeOf(path) == "directory" then
+        for _, name in ipairs(entriesOf(path)) do purge(path .. "/" .. name) end
+        lfs.rmdir(path)
+    else
+        os.remove(path)
+    end
+end
+
+--- Removes folders the user agreed to, with the hidden files and sidecar folders in them.
+-- One that has since gained anything else is left alone.
+function Organizer.removeLeftovers(leftovers)
+    local ordered = {}
+    for _, item in ipairs(leftovers) do table.insert(ordered, item) end
+    table.sort(ordered, function(x, y) return #x.dir > #y.dir end)
+    for _, item in ipairs(ordered) do
+        local names = modeOf(item.dir) == "directory" and leftoversIn(item.dir, {})
+        if names then
+            for _, name in ipairs(names) do purge(item.dir .. "/" .. name) end
+            if lfs.rmdir(item.dir) then Logger.info("Removed the leftover folder " .. item.dir) end
+        end
+    end
+end
+
+--- Finds the linked books that are not in their cloud folder. A book is handled once per cloud
+-- folder, so moving it by hand or answering "Not now" sticks until its cloud folder changes.
+-- @return table moves: { { id, rel, from, to, root } }
+function Organizer.plan(catalog)
+    if not Settings.load().match_cloud_folders then return {} end
+    if type(catalog) ~= "table" or type(catalog.books) ~= "table" then return {} end
     local Scanner = require("nimbus_scanner")
     local books = Scanner.getCachedLocalBooks(catalog)
 
@@ -131,9 +260,10 @@ function Organizer.run(catalog)
     end
 
     local state = Settings.readLuaTable(statePath()) or {}
+    local declined = Settings.readLuaTable(declinedPath()) or {}
     local roots = Scanner.getEffectiveBooksDirs()
     local open_file = openDocument()
-    local ops, changed = {}, false
+    local moves, changed = {}, false
 
     for _, book in ipairs(books) do
         local id, from = book.cloud_id, book.local_path
@@ -147,39 +277,228 @@ function Organizer.run(catalog)
                 local to = root .. (rel ~= "" and ("/" .. rel) or "") .. "/" .. from:match("([^/]+)$")
                 if to == from then
                     state[id], changed = rel, true
-                elseif not lfs.attributes(to, "mode") then
-                    if move(from, to) then
-                        moveCalibreRecord(from, to)
-                        table.insert(ops, { from = from, to = to })
-                        state[id], changed = rel, true
-                    else
-                        Logger.warn("Could not move book into its cloud folder: " .. from)
-                    end
+                elseif declined[id] ~= rel and not lfs.attributes(to, "mode") then
+                    table.insert(moves, { id = id, rel = rel, from = from, to = to, root = root })
                 end
             end
         end
     end
 
-    if #ops > 0 then
-        Scanner.applyPaste(ops, "cut")
-        -- KOReader's file list would otherwise keep showing the old places.
-        local files = package.loaded["apps/filemanager/filemanager"]
-        if files and files.instance and files.instance.onRefresh then pcall(files.instance.onRefresh, files.instance) end
-    end
     if changed then Settings.writeLuaTable(statePath(), state) end
-    return #ops
+    return moves
 end
 
---- Runs after a sync and says how many books moved. Never lets an error reach the sync.
-function Organizer.runAfterSync(catalog)
-    local ok, moved = pcall(Organizer.run, catalog)
-    if not ok then
-        Logger.warn("Matching cloud folders failed: " .. tostring(moved))
-        return 0, nil
+-- KOReader's file list would otherwise keep showing the old places.
+local function refreshFileList()
+    local files = package.loaded["apps/filemanager/filemanager"]
+    local chooser = files and files.instance and files.instance.file_chooser
+    if chooser and chooser.path and lfs.attributes(chooser.path, "mode") ~= "directory" then
+        pcall(chooser.changeToPath, chooser, Organizer.existingDir(chooser.path))
+    elseif files and files.instance and files.instance.onRefresh then
+        pcall(files.instance.onRefresh, files.instance)
     end
-    if moved == 0 then return 0, nil end
-    Logger.info("Moved " .. moved .. " book(s) into their cloud folders")
-    return moved, string.format(_("Moved %d book(s) into your cloud folders"), moved)
+end
+
+--- Moves the planned books, keeping their file names, and removes folders that leaves empty.
+-- Reading data goes with the books. Must run in the main process: reading history and collections are held in memory there.
+-- @return number of books moved, table folders that only leftovers keep (see offerCleanup)
+function Organizer.apply(moves)
+    local Scanner = require("nimbus_scanner")
+    local state = Settings.readLuaTable(statePath()) or {}
+    local open_file = openDocument()
+    local ops, moved, leftovers = {}, {}, {}
+
+    for _, m in ipairs(moves or {}) do
+        -- Files may have changed while the question was on screen.
+        if m.from ~= open_file and lfs.attributes(m.from, "mode") == "file" and not lfs.attributes(m.to, "mode") then
+            if move(m.from, m.to) then
+                moveSidecarRest(m.from, m.to)
+                moveCalibreRecord(m.from, m.to)
+                table.insert(ops, { from = m.from, to = m.to })
+                table.insert(moved, m)
+                state[m.id] = m.rel
+            else
+                Logger.warn("Could not move book into its cloud folder: " .. m.from)
+            end
+        end
+    end
+
+    if #ops > 0 then
+        Settings.writeLuaTable(statePath(), state)
+        Scanner.applyPaste(ops, "cut")
+        leftovers = removeEmptied(moved)
+        refreshFileList()
+        Logger.info("Moved " .. #ops .. " book(s) into their cloud folders")
+    end
+    return #ops, leftovers
+end
+
+--- Remembers a "Not now", so these books are not offered again for the same cloud folder.
+function Organizer.decline(moves)
+    local declined = Settings.readLuaTable(declinedPath()) or {}
+    for _, m in ipairs(moves or {}) do declined[m.id] = m.rel end
+    Settings.writeLuaTable(declinedPath(), declined)
+end
+
+--- Offers declined books again.
+function Organizer.forgetDeclined()
+    os.remove(declinedPath())
+end
+
+local MAX_FOLDER_LINES = 6
+
+--- The question shown before moving: how many books, and into which folders.
+function Organizer.describe(moves)
+    local counts, folders = {}, {}
+    for _, m in ipairs(moves) do
+        if not counts[m.rel] then table.insert(folders, m.rel) end
+        counts[m.rel] = (counts[m.rel] or 0) + 1
+    end
+    table.sort(folders)
+    local lines = {
+        string.format(_("Books to move into their cloud library folders: %d"), #moves),
+        "",
+    }
+    for i, rel in ipairs(folders) do
+        if i > MAX_FOLDER_LINES then
+            table.insert(lines, string.format(_("More folders: %d"), #folders - MAX_FOLDER_LINES))
+            break
+        end
+        table.insert(lines, string.format("%s: %d", rel ~= "" and rel or _("Top level"), counts[rel]))
+    end
+    table.insert(lines, "")
+    table.insert(lines, _("Reading progress and highlights move with them."))
+    table.insert(lines, _("Folders left empty by the move are removed."))
+    return table.concat(lines, "\n")
+end
+
+local MAX_NAMES = 3
+
+--- The question about folders only leftovers keep. `full` lists every folder and name.
+-- @return string text, boolean whether anything was left out
+function Organizer.describeLeftovers(leftovers, full)
+    local lines = { _("These folders only have hidden files or leftover reading data in them:"), "" }
+    local shortened = false
+    for i, item in ipairs(leftovers) do
+        if not full and i > MAX_FOLDER_LINES then
+            table.insert(lines, string.format(_("More folders: %d"), #leftovers - MAX_FOLDER_LINES))
+            shortened = true
+            break
+        end
+        local names = {}
+        for n = 1, full and #item.names or math.min(#item.names, MAX_NAMES) do table.insert(names, item.names[n]) end
+        if #names < #item.names then
+            table.insert(names, "…")
+            shortened = true
+        end
+        local folder = item.dir:sub(#item.root + 2)
+        table.insert(lines, #names > 0 and (folder .. ": " .. table.concat(names, ", ")) or folder)
+    end
+    table.insert(lines, "")
+    table.insert(lines, _("Removing them can't be undone."))
+    return table.concat(lines, "\n"), shortened
+end
+
+--- Asks before deleting anything hidden, whether or not moves are automatic.
+function Organizer.offerCleanup(leftovers, on_removed)
+    if not leftovers or #leftovers == 0 or openDocument() then return end
+    local text, shortened = Organizer.describeLeftovers(leftovers)
+    local buttons = {
+        { text = _("Keep"), is_primary = true },
+        {
+            text = _("Remove"),
+            callback = function()
+                Organizer.removeLeftovers(leftovers)
+                refreshFileList()
+                if on_removed then on_removed() end
+            end,
+        },
+    }
+    if shortened then
+        table.insert(buttons, 2, {
+            text = _("Show all"),
+            -- The question stays open under the list.
+            keep_open = true,
+            callback = function()
+                require("ui/uimanager"):show(require("ui/widget/textviewer"):new{
+                    title = _("Remove leftover folders?"),
+                    text = (Organizer.describeLeftovers(leftovers, true)),
+                })
+            end,
+        })
+    end
+    require("nimbus_ui_widgets").showCardDialog{
+        title = _("Remove leftover folders?"),
+        body_text = text,
+        buttons = buttons,
+    }
+end
+
+local function movedNotice(moved)
+    if moved == 0 then return nil end
+    return string.format(_("Moved %d book(s) into your cloud folders"), moved)
+end
+
+local _asking = false
+
+local function moveAndReport(moves, on_done)
+    local moved, leftovers = Organizer.apply(moves)
+    if on_done then on_done(moved, movedNotice(moved)) end
+    -- Last, so the question is on top; on_done again redraws after a removal.
+    Organizer.offerCleanup(leftovers, on_done and function() on_done(0) end)
+end
+
+local function ask(moves, on_done)
+    -- One question at a time, and never over an open book: a later sync asks instead.
+    if _asking or openDocument() then return end
+    _asking = true
+    local function answered()
+        _asking = false
+    end
+    local function moveNow()
+        answered()
+        moveAndReport(moves, on_done)
+    end
+    require("nimbus_ui_widgets").showCardDialog{
+        title = _("Move books?"),
+        body_text = Organizer.describe(moves),
+        -- Closing the card is not an answer.
+        on_close = answered,
+        buttons = {
+            {
+                text = _("Not now"),
+                callback = function()
+                    answered()
+                    Organizer.decline(moves)
+                end,
+            },
+            {
+                text = _("Always move"),
+                callback = function()
+                    local cfg = Settings.load()
+                    cfg.match_cloud_folders_auto = true
+                    Settings.save(cfg)
+                    moveNow()
+                end,
+            },
+            { text = _("Move"), is_primary = true, callback = moveNow },
+        },
+    }
+end
+
+--- Runs after a sync: asks before moving anything, unless the user chose "Always move".
+-- on_done(moved, notice) follows a move. Never lets an error reach the sync.
+function Organizer.runAfterSync(catalog, on_done)
+    local ok, err = pcall(function()
+        local moves = Organizer.plan(catalog)
+        if #moves == 0 then return end
+        if not Settings.load().match_cloud_folders_auto then return ask(moves, on_done) end
+        moveAndReport(moves, on_done)
+    end)
+    if not ok then
+        _asking = false
+        Logger.warn("Matching cloud folders failed: " .. tostring(err))
+    end
 end
 
 return Organizer

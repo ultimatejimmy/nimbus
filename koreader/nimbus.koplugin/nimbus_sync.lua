@@ -127,6 +127,8 @@ function Sync.saveCachedCatalog(catalog, merged_progress, meta_updates)
         stats_import_notice = (meta_updates and meta_updates.stats_import_notice) or prev.stats_import_notice,
         last_uploaded_annotations_sig = (meta_updates and meta_updates.last_uploaded_annotations_sig)
             or prev.last_uploaded_annotations_sig,
+        last_uploaded_bookinfo_sig = (meta_updates and meta_updates.last_uploaded_bookinfo_sig)
+            or prev.last_uploaded_bookinfo_sig,
     }
     local json_p = getCatalogCachePaths()
     return Settings.writeJsonCache(json_p, payload)
@@ -688,6 +690,83 @@ function Sync.uploadDeviceAnnotations(cb)
                 })
             elseif not ok then
                 Logger.warn("Highlight upload failed: " .. tostring(err))
+            end
+            done(ok, err)
+        end)
+    end)
+end
+
+--- Uploads this device's ratings, reviews, covers and book details if they changed. A failure
+-- leaves the cloud file as it was, so a later sync sends everything again.
+function Sync.uploadDeviceBookInfo(cb)
+    local function done(ok, err)
+        if cb then cb(ok, err) end
+    end
+    local cfg = Settings.load()
+    if not cfg.sync_book_info then return done(true) end
+    local BookInfo = require("nimbus_bookinfo")
+    local books = BookInfo.ownBooks()
+    if next(books) == nil then return done(true) end
+
+    local parts = {}
+    for book_id, fields in pairs(books) do
+        for field, rec in pairs(fields) do
+            table.insert(parts, book_id .. ":" .. field .. ":" .. tostring(rec.updated_at))
+        end
+    end
+    table.sort(parts)
+    local sig = Hash.sha256String(cfg.device_id .. "|" .. table.concat(parts, "|"))
+    if sig and Sync.loadCachedCatalogMeta().last_uploaded_bookinfo_sig == sig then return done(true) end
+
+    local dir = "_sync/devices/" .. cfg.device_id
+    local rel = dir .. "/bookinfo.json"
+    Cloud.downloadString(rel, function(ok_dl, body)
+        -- Keep what is already in the cloud, in case the local state file was lost.
+        if not ok_dl and body ~= "not_found" then return done(false, body) end
+        local remote = ok_dl and Http.jsonDecode(body) or nil
+        if ok_dl and type(remote) ~= "table" then return done(false, "Invalid bookinfo.json") end
+        local remote_books = (remote and type(remote.books) == "table" and remote.books) or {}
+        local merged = Merge.mergeBookInfo({
+            { device_id = cfg.device_id, books = remote_books },
+            { device_id = cfg.device_id, books = books },
+        })
+
+        for book_id, fields in pairs(merged) do
+            for _, rec in pairs(fields) do rec.device_id = nil end
+            local cover = fields.cover
+            if cover and not cover.removed and type(cover.value) == "table" then
+                local before = type(remote_books[book_id]) == "table" and remote_books[book_id].cover
+                local sent = type(before) == "table" and type(before.value) == "table"
+                    and before.value.sha256 == cover.value.sha256 and before.value.ext == cover.value.ext
+                if not sent then
+                    local path = BookInfo.outgoingCover(book_id, tostring(cover.value.ext))
+                    if Hash.sha256File(path) ~= cover.value.sha256 then
+                        fields.cover = nil -- the copy is gone; don't point other devices at nothing
+                    else
+                        local ok_up, up_err = false, nil
+                        Cloud.uploadFile(dir .. "/covers/" .. book_id .. "." .. cover.value.ext, path, function(ok, err)
+                            ok_up, up_err = ok, err
+                        end)
+                        if not ok_up then return done(false, up_err) end
+                    end
+                end
+            end
+        end
+
+        local encoded = Http.jsonEncode({
+            version = Constants.SCHEMA_VERSION,
+            device_id = cfg.device_id,
+            updated_at = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+            books = merged,
+        })
+        Cloud.uploadString(rel, encoded, "application/json", function(ok, err)
+            if ok and sig then
+                local meta = Sync.loadCachedCatalogMeta()
+                Sync.saveCachedCatalog(meta.catalog, meta.merged_progress, {
+                    last_uploaded_bookinfo_sig = sig,
+                })
+            elseif not ok then
+                Logger.warn("Rating and cover upload failed: " .. tostring(err))
             end
             done(ok, err)
         end)
@@ -1609,14 +1688,17 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
         finishSlot()
         Settings.clearBookLinksCache()
         if ok_res then
-            local _moved, notice = require("nimbus_organizer").runAfterSync((Sync.loadCachedCatalog()))
-            if notice then
-                pcall(function() require("nimbus_ui_widgets").showToast(notice, 4) end)
-            end
+            require("nimbus_organizer").runAfterSync((Sync.loadCachedCatalog()), function(_moved, notice)
+                if notice then
+                    pcall(function() require("nimbus_ui_widgets").showToast(notice, 4) end)
+                end
+            end)
             -- In this process, not the sync's subprocess: it is the only writer of the highlight records.
             local ok_pub, err = pcall(function()
                 local Scanner = require("nimbus_scanner")
-                require("nimbus_annotations").publishExisting(Scanner.getCachedLocalBooks((Sync.loadCachedCatalog())))
+                local local_books = Scanner.getCachedLocalBooks((Sync.loadCachedCatalog()))
+                require("nimbus_annotations").publishExisting(local_books)
+                require("nimbus_bookinfo").publishExisting(local_books)
             end)
             if not ok_pub then Logger.warn("Could not collect existing highlights: " .. tostring(err)) end
         end

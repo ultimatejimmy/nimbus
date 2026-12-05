@@ -21,6 +21,7 @@ local Matcher = require("nimbus_matcher")
 local Merge = require("nimbus_merge")
 local Sync = require("nimbus_sync")
 local Annotations = require("nimbus_annotations")
+local BookInfo = require("nimbus_bookinfo")
 local KOSync = require("nimbus_kosync")
 local UILibrary = require("nimbus_ui_library")
 local Widgets = require("nimbus_ui_widgets")
@@ -602,6 +603,10 @@ function Nimbus:syncCurrentBook(interactive, woken, read_at)
     local position_key = local_prog and self:getPositionKey()
     read_at = read_at or (local_prog and tonumber(local_prog.updated_at)) or 0
 
+    local known_id = cfg.sync_book_info and cloud_ok
+        and Matcher.resolve(filepath, (Sync.loadCachedCatalog()), props) or nil
+    local synced_cover = known_id and BookInfo.syncedCover(self.ui, known_id) or nil
+
     Sync.runInBackground(function()
         local pmd5 = pmd5_hint or Hash.partialMD5(filepath)
         if local_prog then
@@ -613,6 +618,7 @@ function Nimbus:syncCurrentBook(interactive, woken, read_at)
         local not_in_cloud = false
         local kosync_pushed = false
         local highlight_book_id, highlight_shards = nil, nil
+        local info_book_id, info_shards = nil, nil
         local web_position = nil
 
         -- Of the positions worth jumping to, the most recently read wins.
@@ -647,6 +653,19 @@ function Nimbus:syncCurrentBook(interactive, woken, read_at)
                                     table.insert(highlight_shards, { device_id = shard.device_id, books = { [book_id] = list } })
                                 end
                             end
+                        end)
+                    end
+                    if cfg.sync_book_info then
+                        Sync.fetchAllDeviceShards("bookinfo.json", function(ok_i, shards)
+                            if not ok_i then return end
+                            info_book_id, info_shards = book_id, {}
+                            for _, shard in ipairs(shards) do
+                                local fields = type(shard.books) == "table" and shard.books[book_id]
+                                if fields then
+                                    table.insert(info_shards, { device_id = shard.device_id, books = { [book_id] = fields } })
+                                end
+                            end
+                            BookInfo.fetchCover(book_id, info_shards, book_id == known_id and synced_cover or nil)
                         end)
                     end
                     local merged = nil
@@ -717,6 +736,8 @@ function Nimbus:syncCurrentBook(interactive, woken, read_at)
             kosync_pushed = kosync_pushed,
             highlight_book_id = highlight_book_id,
             highlight_shards = highlight_shards,
+            info_book_id = info_book_id,
+            info_shards = info_shards,
         }
     end, function(ok_bg, res)
         if not ok_bg or type(res) ~= "table" or res.sync_err then
@@ -760,6 +781,16 @@ function Nimbus:syncCurrentBook(interactive, woken, read_at)
                 dedupe_key = "nimbus:upload_highlights",
             })
         end
+        if res.info_book_id and self:getDocProps() == filepath then
+            self:syncBookInfo(res.info_book_id, res.info_shards)
+            Sync.runInBackground(function()
+                Sync.uploadDeviceBookInfo()
+            end, nil, {
+                priority = interactive and "foreground" or "idle_bg",
+                task = "upload_bookinfo",
+                dedupe_key = "nimbus:upload_bookinfo",
+            })
+        end
         if self.ui and self.ui.document and res.best_remote and not external then
             applyRemoteCandidate(res.best_remote, local_prog)
         elseif external and res.web_position and self:getDocProps() == filepath then
@@ -792,16 +823,27 @@ function Nimbus:syncHighlights(book_id, shards)
     end
 end
 
+--- The same for rating, review, custom cover and book details.
+function Nimbus:syncBookInfo(book_id, shards)
+    local ok, err = pcall(BookInfo.sync, self.ui, book_id, shards)
+    if not ok then
+        Logger.warn("Rating and cover sync failed: " .. tostring(err))
+    end
+end
+
 function Nimbus:onReaderReady()
     local cfg = Settings.load()
     if self.ui and self.ui.document then
         self:stampPosition()
         self._synced_position = self:getPositionKey()
         -- Note what is already highlighted before anything can be deleted, even with no network.
-        if cfg.sync_highlights and Cloud.isConfigured() then
+        if (cfg.sync_highlights or cfg.sync_book_info) and Cloud.isConfigured() then
             local filepath, props = self:getDocProps()
             local book_id = filepath and Matcher.resolve(filepath, (Sync.loadCachedCatalog()), props)
-            if book_id then self:syncHighlights(book_id) end
+            if book_id then
+                if cfg.sync_highlights then self:syncHighlights(book_id) end
+                if cfg.sync_book_info then self:syncBookInfo(book_id) end
+            end
         end
     end
     if cfg.auto_sync_open then
@@ -849,9 +891,12 @@ function Nimbus:onCloseDocument()
     local kosync_ok = self:useKOSyncBridge(cfg, self:getExternalSync())
 
     -- Read the highlights now, while the document is still open.
-    if cloud_ok and cfg.sync_highlights then
+    if cloud_ok and (cfg.sync_highlights or cfg.sync_book_info) then
         local book_id = Matcher.resolve(filepath, (Sync.loadCachedCatalog()), props)
-        if book_id then self:syncHighlights(book_id) end
+        if book_id then
+            if cfg.sync_highlights then self:syncHighlights(book_id) end
+            if cfg.sync_book_info then self:syncBookInfo(book_id) end
+        end
     end
 
     UIManager:scheduleIn(0.2, function()
@@ -879,6 +924,7 @@ function Nimbus:onCloseDocument()
             end
             if cloud_ok then
                 Sync.uploadDeviceAnnotations()
+                Sync.uploadDeviceBookInfo()
             end
             if kosync_ok and moved then
                 KOSync.pushProgress(filepath, props, local_prog)
@@ -953,6 +999,7 @@ function Nimbus:onNetworkConnected()
         Sync.flushQueue()
         if Cloud.isConfigured() then
             Sync.uploadDeviceAnnotations()
+            Sync.uploadDeviceBookInfo()
         end
     end, nil, {
         priority = "idle_bg",

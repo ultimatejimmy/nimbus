@@ -612,15 +612,14 @@ function UILibrary.buildView(on_open_book, opts)
                 if finished or is_canceled then return end
                 finished = true
                 cleanupAndClose()
-                local folder_notice
                 if ok_bg and type(res) == "table" and res.ok then
                     catalog_data, merged_progress = R.Sync.loadCachedCatalog()
                     shelf_cache.mergeLocalProgressIntoMerged()
                     sync_error = nil
-                    local _moved, notice = require("nimbus_organizer").runAfterSync(catalog_data)
-                    folder_notice = notice
                     refreshLocalBooks(false)
-                    require("nimbus_annotations").publishExisting(R.Scanner.getCachedLocalBooks(catalog_data))
+                    local cloud_copies = R.Scanner.getCachedLocalBooks(catalog_data)
+                    require("nimbus_annotations").publishExisting(cloud_copies)
+                    require("nimbus_bookinfo").publishExisting(cloud_copies)
                 else
                     sync_error = tostring((type(res) == "table" and res.err) or res or "sync_error")
                 end
@@ -630,10 +629,16 @@ function UILibrary.buildView(on_open_book, opts)
                     R.Widgets.showToast(post_toast_msg, 3)
                 elseif sync_error then
                     R.Widgets.showToast(_("Sync failed: ") .. tostring(sync_error), 3.5)
-                elseif folder_notice then
-                    R.Widgets.showToast(folder_notice, 4)
                 elseif stats_notice then
                     R.Widgets.showToast(stats_notice, 4)
+                end
+                -- Last, so the question is on top of the shelf.
+                if ok_bg and type(res) == "table" and res.ok then
+                    require("nimbus_organizer").runAfterSync(catalog_data, function(_moved, notice)
+                        refreshLocalBooks(false)
+                        if isAlive() then renderShelf() end
+                        if notice then R.Widgets.showToast(notice, 4) end
+                    end)
                 end
             end, {
                 user_initiated = true,
@@ -700,6 +705,8 @@ function UILibrary.buildView(on_open_book, opts)
 
         if use_folders then
             if active_tab == "device" then
+                -- A folder move can remove the folder being shown.
+                current_folder = current_folder and require("nimbus_organizer").existingDir(current_folder)
                 shelf_cache.folder_info = R.Scanner.listFolderContents(current_folder, device_books, nil, merged_progress)
                 current_folder = shelf_cache.folder_info.current_dir
             else

@@ -1385,10 +1385,86 @@ msgstr "حذف من Nimbus"
 msgid "Match Cloud Folders"
 msgstr "مطابقة مجلدات السحابة"
 
-# en-hash: 8599d8aaa79a9b12c67ef894cfce8c76
-msgid "Move books on this device into their cloud library folders"
-msgstr "نقل الكتب على هذا الجهاز إلى مجلداتها في المكتبة السحابية"
-
 # en-hash: daf26d2a2c2a8ca32a4cc55d014c25e8
 msgid "Moved %d book(s) into your cloud folders"
 msgstr "تم نقل %d كتاب إلى مجلداتك السحابية"
+
+# en-hash: 8b4ab6ac3d4ebded4632111cb23f6383
+msgid "Offer to move books into their cloud library folders"
+msgstr "اقتراح نقل الكتب إلى مجلداتها في المكتبة السحابية"
+
+# en-hash: 199c5d9ddc84303edef9b48cd69961e5
+msgid "Move Without Asking"
+msgstr "النقل دون سؤال"
+
+# en-hash: 1396af16f62db63036e06f5ba4707e6b
+msgid "Move books after a sync without asking first"
+msgstr "نقل الكتب بعد المزامنة دون السؤال أولاً"
+
+# en-hash: 8233a9875b3afc611dd987cc0beed267
+msgid "Sync Ratings & Covers"
+msgstr "مزامنة التقييمات والأغلفة"
+
+# en-hash: b4083d0d4e2ea2dd232c3859e42bbb32
+msgid "Share ratings, reviews, covers and book edits"
+msgstr "مشاركة التقييمات والمراجعات والأغلفة المخصصة وتفاصيل الكتب بين الأجهزة"
+
+# en-hash: 9b5f06fe9ecfbdd846f6f1a0d8812557
+msgid "Books to move into their cloud library folders: %d"
+msgstr "كتب ستُنقل إلى مجلداتها في المكتبة السحابية: %d"
+
+# en-hash: 135a400eb9fcf8e4e14bf662186915da
+msgid "More folders: %d"
+msgstr "مجلدات أخرى: %d"
+
+# en-hash: 5ca7d5dd908ec79c8a1a1ff012004a45
+msgid "Top level"
+msgstr "المستوى الأعلى"
+
+# en-hash: a22289dcd6e43d01eb8dab797891481d
+msgid "Reading progress and highlights move with them."
+msgstr "سينتقل معها تقدم القراءة والتظليلات."
+
+# en-hash: 622eb4382eca60a7c5f6f88469c83cc8
+msgid "Move books?"
+msgstr "نقل الكتب؟"
+
+# en-hash: 3049dacdbd8857b7f0d88d05364916bd
+msgid "Not now"
+msgstr "ليس الآن"
+
+# en-hash: 3aaa90dcf4785061303c19138584623d
+msgid "Always move"
+msgstr "النقل دائماً"
+
+# en-hash: 6bc362dbf494c61ea117fe3c71ca48a5
+msgid "Move"
+msgstr "نقل"
+
+# en-hash: 68779da6166622ecbbbe137e132c1bd8
+msgid "Folders left empty by the move are removed."
+msgstr "تُحذف المجلدات التي يتركها النقل فارغة."
+
+# en-hash: 338d0c4f8a65d28618eb852b63d83491
+msgid "These folders only have hidden files or leftover reading data in them:"
+msgstr "هذه المجلدات لا تحتوي إلا على ملفات مخفية أو بيانات قراءة متبقية:"
+
+# en-hash: f06bf9a8153e2e4ea56519aeaca76622
+msgid "Removing them can't be undone."
+msgstr "لا يمكن التراجع عن إزالتها."
+
+# en-hash: 70c84fa8d6f3f48fc6ef48bc75d7e964
+msgid "Remove leftover folders?"
+msgstr "إزالة المجلدات المتبقية؟"
+
+# en-hash: 02bce93bff905887ad2233110bf9c49e
+msgid "Keep"
+msgstr "إبقاء"
+
+# en-hash: 1063e38cb53d94d386f21227fcd84717
+msgid "Remove"
+msgstr "إزالة"
+
+# en-hash: eb92025cb8c66f1850c13a9b602a1856
+msgid "Show all"
+msgstr "عرض الكل"
