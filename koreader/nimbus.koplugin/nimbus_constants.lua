@@ -5,7 +5,7 @@ Shared constants, OAuth app registrations, and defaults for nimbus.koplugin.
 
 local Constants = {}
 
-Constants.VERSION = "26.12.5-beta"
+Constants.VERSION = "26.12.7-beta"
 Constants.SCHEMA_VERSION = 1
 
 Constants.CLOUD_PROVIDERS = {
