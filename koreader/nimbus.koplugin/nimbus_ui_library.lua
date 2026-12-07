@@ -389,9 +389,7 @@ function UILibrary.buildView(on_open_book, opts)
     function shelf_cache.booksInFolder(folder)
         local out = {}
         if (R.Settings.load().library_active_tab or "device") == "device" then
-            for _, b in ipairs(device_books or {}) do
-                if #R.Scanner.localPathsOf(b, folder.path or "") > 0 then table.insert(out, b) end
-            end
+            return R.Scanner.booksInDir(device_books, folder.path)
         else
             local prefix = tostring(folder.path or ""):gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", "")
             for _, b in ipairs(shelf_cache.cloud_books or {}) do
@@ -1597,7 +1595,7 @@ function UILibrary.buildView(on_open_book, opts)
                 pasteInto = shelf_cache.pasteInto,
                 newFolder = shelf_cache.newFolder,
                 booksInFolder = shelf_cache.booksInFolder,
-                uploadBooks = function(list)
+                uploadBooks = function(list, already_in_cloud)
                     UILibrary.uploadBookBatch(list, opts.open_doc_info and opts.open_doc_info.open_doc, function(ok, _, toast_msg)
                         if ok then
                             catalog_data, merged_progress = R.Sync.loadCachedCatalog()
@@ -1605,7 +1603,7 @@ function UILibrary.buildView(on_open_book, opts)
                             if isAlive() then renderShelf() end
                         end
                         if toast_msg then R.Widgets.showToast(toast_msg, 3) end
-                    end)
+                    end, already_in_cloud)
                 end,
                 refreshLocalBooks = refreshLocalBooks,
                 renderShelf = function() renderShelf() end,
@@ -1626,7 +1624,7 @@ function UILibrary.buildView(on_open_book, opts)
                     refreshLocalBooks(force_rescan)
                     if isAlive() then renderShelf() end
                 end,
-                on_upload_batch = function(batch_list)
+                on_upload_batch = function(batch_list, already_in_cloud)
                     UILibrary.uploadBookBatch(batch_list, opts.open_doc_info and opts.open_doc_info.open_doc, function(ok, _, toast_msg)
                         if ok then
                             catalog_data, merged_progress = R.Sync.loadCachedCatalog()
@@ -1635,7 +1633,7 @@ function UILibrary.buildView(on_open_book, opts)
                             if isAlive() then renderShelf() end
                         end
                         if toast_msg then R.Widgets.showToast(toast_msg, 3) end
-                    end)
+                    end, already_in_cloud)
                 end,
                 on_offload_batch = function(off_list)
                     local paths = {}

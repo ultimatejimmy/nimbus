@@ -498,10 +498,13 @@ function FolderMenu.show(item, ctx)
     local books = ctx.booksInFolder(item)
     local configured = Cloud.isConfigured()
 
-    local unsynced, offloadable, missing, synced = {}, {}, {}, 0
+    local unsynced, offloadable, missing, in_cloud_books, synced = {}, {}, {}, {}, 0
     for _, b in ipairs(books) do
         local in_cloud = b.is_in_cloud or (b.folder ~= nil)
-        if in_cloud then synced = synced + 1 end
+        if in_cloud then
+            synced = synced + 1
+            table.insert(in_cloud_books, b)
+        end
         if b.local_path then
             if in_cloud then
                 table.insert(offloadable, b)
@@ -574,7 +577,7 @@ function FolderMenu.show(item, ctx)
                 local cloud_rows = {}
                 if configured and #unsynced > 0 then
                     table.insert(cloud_rows, row("upload.svg", _("Upload new books"), count(unsynced),
-                        function() ctx.uploadBooks(unsynced) end))
+                        function() ctx.uploadBooks(unsynced, in_cloud_books) end))
                 end
                 if configured and #offloadable > 0 then
                     table.insert(cloud_rows, row("cloud.svg", _("Offload All"), count(offloadable),

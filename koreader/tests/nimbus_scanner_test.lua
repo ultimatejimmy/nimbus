@@ -538,4 +538,17 @@ describe("nimbus_scanner", function()
 
         assert.are.equal("c1", Scanner.getCachedLocalBooks(full)[1].cloud_id)
     end)
+
+    it("points a folder's books at the copy inside that folder", function()
+        local shared = { title = "Red Rising", local_path = "/lib/Saga/rr.epub",
+            all_local_paths = { "/lib/Saga/rr.epub", "/lib/test/Saga/rr.epub" } }
+        local elsewhere = { title = "Dune", local_path = "/lib/dune.epub" }
+
+        local inside = Scanner.booksInDir({ shared, elsewhere }, "/lib/test")
+        assert.are.equal(1, #inside)
+        assert.are.equal("/lib/test/Saga/rr.epub", inside[1].local_path)
+        assert.are.equal("test/Saga", Scanner.getRelativeDir(inside[1].local_path, { "/lib" }))
+        assert.are.equal("/lib/Saga/rr.epub", shared.local_path)
+        assert.are.equal(0, #Scanner.booksInDir({ shared }, ""))
+    end)
 end)

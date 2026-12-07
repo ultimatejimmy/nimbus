@@ -520,9 +520,11 @@ function Nimbus:uploadCurrentBook(on_done)
     prog_dlg:show()
 
     UIManager:nextTick(function()
-        Sync.uploadBook(filepath, props, nil, function(ok, res)
+        Sync.uploadBook(filepath, props, nil, function(ok, res, already_there)
             prog_dlg:close()
-            if ok then
+            if ok and already_there then
+                Widgets.showToast(string.format(_("'%s' is already in the cloud."), tostring(res.title)), 3)
+            elseif ok then
                 Logger.info("Uploaded book to Nimbus Cloud: " .. tostring(res.title))
                 Widgets.showToast(string.format(_("Uploaded '%s' to Nimbus Cloud!"), tostring(res.title)), 3)
             elseif res ~= "canceled" then

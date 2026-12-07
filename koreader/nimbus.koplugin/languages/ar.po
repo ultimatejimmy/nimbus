@@ -13,6 +13,10 @@ msgstr "%d %s في هذا المجلد"
 msgid "%d Selected"
 msgstr "%d محدد"
 
+# en-hash: 192850198e76ee48c8b178f525202842
+msgid "%d book(s) were already in Nimbus Cloud and were not uploaded again. Their cloud folders have not changed."
+msgstr "%d من الكتب موجودة بالفعل في Nimbus Cloud ولم تُرفع مرة أخرى. لم تتغير مجلداتها السحابية."
+
 # en-hash: 2c466ae7a056d4f4726b1c146b45a046
 msgid "%d selected"
 msgstr "%d محددة"
@@ -40,6 +44,10 @@ msgstr "فشل ترخيص %s: %s"
 # en-hash: 603e471a4bbdaded67979a93938907f9
 msgid "%s authorization was denied."
 msgstr "تم رفض ترخيص %s."
+
+# en-hash: 0b878ae59833791f435e399293b90050
+msgid "'%s' is already in the cloud."
+msgstr "'%s' موجود بالفعل في السحابة."
 
 # en-hash: 4bc56877a98a3b5f59735f579cf735a6
 msgid "+ New"
@@ -76,6 +84,10 @@ msgstr "تمت مزامنة جميع كتب الجهاز مع Nimbus Cloud با�
 # en-hash: 76a8ddf1df5330151ef0e59706bf4cf0
 msgid "Already in Cloud"
 msgstr "موجود في السحابة بالفعل"
+
+# en-hash: 3b6903c97de129b9018cfb8aca80d983
+msgid "Already in the cloud"
+msgstr "موجودة بالفعل في السحابة"
 
 # en-hash: 336f879eec1bf390db4fa65586734c78
 msgid "And enter this code:"
@@ -1648,3 +1660,4 @@ msgstr "مكتبة كبيرة؟"
 # en-hash: 9d26563e34ff023ddafe7d1ac9cb92e9
 msgid "The web app on a computer or phone is much faster. Scan the code and sign in to the same cloud account."
 msgstr "تطبيق الويب على حاسوب أو هاتف أسرع بكثير. امسح الرمز وسجّل الدخول إلى الحساب السحابي نفسه."
+

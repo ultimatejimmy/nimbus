@@ -13,6 +13,10 @@ msgstr "%d %s в этой папке"
 msgid "%d Selected"
 msgstr "Выбрано: %d"
 
+# en-hash: 192850198e76ee48c8b178f525202842
+msgid "%d book(s) were already in Nimbus Cloud and were not uploaded again. Their cloud folders have not changed."
+msgstr "Уже есть в Nimbus Cloud: %d. Эти книги не загружались повторно, их папки в облаке не изменились."
+
 # en-hash: 2c466ae7a056d4f4726b1c146b45a046
 msgid "%d selected"
 msgstr "выбрано: %d"
@@ -40,6 +44,10 @@ msgstr "Ошибка авторизации %s: %s"
 # en-hash: 603e471a4bbdaded67979a93938907f9
 msgid "%s authorization was denied."
 msgstr "В авторизации %s было отказано."
+
+# en-hash: 0b878ae59833791f435e399293b90050
+msgid "'%s' is already in the cloud."
+msgstr "'%s' уже есть в облаке."
 
 # en-hash: 4bc56877a98a3b5f59735f579cf735a6
 msgid "+ New"
@@ -75,6 +83,10 @@ msgstr "Все книги с устройства уже синхронизир�
 
 # en-hash: 76a8ddf1df5330151ef0e59706bf4cf0
 msgid "Already in Cloud"
+msgstr "Уже в облаке"
+
+# en-hash: 3b6903c97de129b9018cfb8aca80d983
+msgid "Already in the cloud"
 msgstr "Уже в облаке"
 
 # en-hash: 336f879eec1bf390db4fa65586734c78
@@ -1648,3 +1660,4 @@ msgstr "Большая библиотека?"
 # en-hash: 9d26563e34ff023ddafe7d1ac9cb92e9
 msgid "The web app on a computer or phone is much faster. Scan the code and sign in to the same cloud account."
 msgstr "Веб-приложение на компьютере или телефоне гораздо быстрее. Отсканируйте код и войдите в тот же облачный аккаунт."
+

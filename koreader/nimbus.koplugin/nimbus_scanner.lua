@@ -616,6 +616,24 @@ function Scanner.localPathsOf(book, within_dir)
     return out
 end
 
+--- The books with a copy inside `dir`, each pointing at that copy. Identical files share one
+-- entry whose primary path may be elsewhere, and uploads take the folder from the path.
+function Scanner.booksInDir(books, dir)
+    local out = {}
+    for _, b in ipairs(books or {}) do
+        local path = Scanner.localPathsOf(b, dir or "")[1]
+        if path and path ~= b.local_path then
+            local copy = {}
+            for k, v in pairs(b) do copy[k] = v end
+            copy.local_path = path
+            copy.filename = path:match("([^/]+)$")
+            b = copy
+        end
+        if path then table.insert(out, b) end
+    end
+    return out
+end
+
 local function loadMemCache()
     if not Scanner._mem_cache then
         local disk = loadLocalBooksCacheDisk()

@@ -104,6 +104,17 @@ describe("nimbus_sync.uploadBook with reading progress (issue #7)", function()
             return st and st.progress and st.progress[res.id] and st.progress[res.id].status
         end)())
     end)
+
+    it("says when the cloud already has the book", function()
+        local catalog = { books = {} }
+        local opts = { catalog = catalog, defer_catalog_save = true, skip_metadata_file = true }
+        local props = { title = "Upload Test", authors = { "Tester" } }
+        local first, again
+        Sync.uploadBook(book, props, nil, function(_, _, skipped) first = skipped end, opts)
+        Sync.uploadBook(book, props, nil, function(_, _, skipped) again = skipped end, opts)
+        assert.is_true(first == nil)
+        assert.is_true(again == true)
+    end)
 end)
 
 describe("nimbus_http transfer callbacks (issue #6)", function()
