@@ -293,7 +293,7 @@ function SelectMixin.showBatchActionsDialog(selected_items, opts)
                     callback = function()
                         closeDlg()
                         if opts.on_exit_select then opts.on_exit_select() end
-                        opts.on_upload_batch(unsynced_items)
+                        opts.on_upload_batch(unsynced_items, cloud_items)
                     end,
                 })
             end

@@ -37,7 +37,31 @@ local function notifyUploadStatus(is_progress_only)
     NimbusProgress.notifyStatus(is_progress_only)
 end
 
-function UploadMixin.uploadBookBatch(books_list, _open_doc, on_complete)
+local MAX_LISTED = 5
+
+--- Dialog naming the books an upload left alone because the cloud already has them.
+local function showAlreadyInCloud(summary, titles)
+    local lines = {}
+    if summary then table.insert(lines, summary .. "\n") end
+    table.insert(lines, string.format(
+        _("%d book(s) were already in Nimbus Cloud and were not uploaded again. Their cloud folders have not changed."),
+        #titles))
+    table.insert(lines, "")
+    for i = 1, math.min(#titles, MAX_LISTED) do
+        table.insert(lines, "• " .. titles[i])
+    end
+    if #titles > MAX_LISTED then
+        table.insert(lines, string.format(_("…and %d more"), #titles - MAX_LISTED))
+    end
+    Widgets.showCardDialog{
+        title = _("Already in the cloud"),
+        body_text = table.concat(lines, "\n"),
+        buttons = { { text = _("OK"), is_primary = true } },
+    }
+end
+
+--- already_in_cloud: books left out of books_list because the cloud has them; they are named at the end.
+function UploadMixin.uploadBookBatch(books_list, _open_doc, on_complete, already_in_cloud)
     local existing_job = NimbusProgress.getActiveJob()
     if existing_job then
         if existing_job.reopen then existing_job.reopen() end
@@ -60,6 +84,11 @@ function UploadMixin.uploadBookBatch(books_list, _open_doc, on_complete)
     local finished = false
     local uploaded = 0
     local last_err = nil
+    local skipped_titles = {}
+    for _, b in ipairs(already_in_cloud or {}) do
+        table.insert(skipped_titles, tostring(b.title or b.filename or _("Book")))
+    end
+    local found_in_cloud = 0 -- books in books_list that turned out to be there already
     local batch_catalog = nil
     local dirty_catalog = false
     local since_last_save = 0
@@ -84,22 +113,27 @@ function UploadMixin.uploadBookBatch(books_list, _open_doc, on_complete)
         NimbusProgress.clearActiveJob(job)
 
         local toast_msg
+        local to_upload = total_books - found_in_cloud
         if is_canceled_flag then
             toast_msg = string.format(_("Upload canceled (%d uploaded)."), uploaded)
         elseif uploaded > 0 then
-            toast_msg = string.format(_("Uploaded %d of %d book(s) to Nimbus Cloud!"), uploaded, total_books)
-        else
+            toast_msg = string.format(_("Uploaded %d of %d book(s) to Nimbus Cloud!"), uploaded, to_upload)
+        elseif to_upload > 0 then
             local diag_id = Logger.diagnosticId("upload_batch")
             Logger.err(string.format("upload_job_failed diag=%s total=%d uploaded=%d bg=%s err=%s",
                 diag_id, total_books, uploaded, tostring(job.is_background), tostring(last_err or "unknown")))
             toast_msg = string.format(_("Upload failed (%s): %s"), diag_id, tostring(last_err or _("Unknown error")))
         end
 
+        local notify = not is_canceled_flag and #skipped_titles > 0
+        local summary = toast_msg
+        if notify then toast_msg = nil end -- the dialog carries it
         if on_complete then
-            on_complete(uploaded > 0, uploaded, toast_msg, job.is_background)
-        else
+            on_complete(uploaded > 0 or found_in_cloud > 0, uploaded, toast_msg, job.is_background)
+        elseif toast_msg then
             Widgets.showToast(toast_msg, 3)
         end
+        if notify then showAlreadyInCloud(summary, skipped_titles) end
     end
 
     local function finalizeBatch(is_canceled_flag)
@@ -318,6 +352,7 @@ function UploadMixin.uploadBookBatch(books_list, _open_doc, on_complete)
 
             local local_uploaded = 0
             local local_last_err = nil
+            local local_skipped = {}
             local local_since_save = 0
             local local_dirty = false
             local pending_links = {}
@@ -341,10 +376,11 @@ function UploadMixin.uploadBookBatch(books_list, _open_doc, on_complete)
                     partial_md5 = book.partial_md5,
                 }
 
-                local ok_up, res_or_err = false, nil
-                Sync.uploadBook(filepath, props, nil, function(ok, res)
+                local ok_up, res_or_err, was_there = false, nil, false
+                Sync.uploadBook(filepath, props, nil, function(ok, res, skipped)
                     ok_up = ok
                     res_or_err = res
+                    was_there = skipped == true
                 end, {
                     catalog = cat_or_err,
                     defer_catalog_save = true,
@@ -362,7 +398,10 @@ function UploadMixin.uploadBookBatch(books_list, _open_doc, on_complete)
                     end,
                 })
 
-                if ok_up and type(res_or_err) == "table" then
+                if ok_up and was_there then
+                    pending_links[filepath] = res_or_err.id
+                    table.insert(local_skipped, tostring(title))
+                elseif ok_up and type(res_or_err) == "table" then
                     cat_or_err.books[res_or_err.id] = res_or_err
                     pending_links[filepath] = res_or_err.id
                     local_uploaded = local_uploaded + 1
@@ -404,6 +443,7 @@ function UploadMixin.uploadBookBatch(books_list, _open_doc, on_complete)
             return {
                 ok = local_uploaded > 0,
                 uploaded = local_uploaded,
+                skipped = local_skipped,
                 err = local_last_err,
             }
         end, function(ok_bg, res)
@@ -414,6 +454,10 @@ function UploadMixin.uploadBookBatch(books_list, _open_doc, on_complete)
                 uploaded = tonumber(res.uploaded) or 0
                 job.uploaded = uploaded
                 last_err = res.err
+                for _, title in ipairs(res.skipped or {}) do
+                    found_in_cloud = found_in_cloud + 1
+                    table.insert(skipped_titles, title)
+                end
             else
                 last_err = tostring(res or _("Unknown error"))
             end

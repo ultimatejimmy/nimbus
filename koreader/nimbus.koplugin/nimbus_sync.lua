@@ -884,7 +884,7 @@ function Sync.uploadBook(filepath, doc_props, cover_path, cb, opts)
         if existing and not existing.deleted and not opts.force_reupload and existing.folder and existing.filename then
             Settings.linkBook(filepath, existing_id)
             Logger.info("uploadBook skipped duplicate (already in catalog): " .. tostring(title) .. " [" .. tostring(existing_id) .. "]")
-            return cb(true, existing)
+            return cb(true, existing, true) -- third value: nothing was uploaded
         end
         local book_id = existing_id or Hash.generateBookId()
         local folder = (existing and existing.folder and existing.folder ~= "") and existing.folder or string.format("Books/%s - %s [%s]",

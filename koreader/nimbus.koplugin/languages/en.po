@@ -11,6 +11,9 @@ msgstr "%d %s in this folder"
 msgid "%d Selected"
 msgstr "%d Selected"
 
+msgid "%d book(s) were already in Nimbus Cloud and were not uploaded again. Their cloud folders have not changed."
+msgstr "%d book(s) were already in Nimbus Cloud and were not uploaded again. Their cloud folders have not changed."
+
 msgid "%d selected"
 msgstr "%d selected"
 
@@ -31,6 +34,9 @@ msgstr "%s authorization failed: %s"
 
 msgid "%s authorization was denied."
 msgstr "%s authorization was denied."
+
+msgid "'%s' is already in the cloud."
+msgstr "'%s' is already in the cloud."
 
 msgid "+ New"
 msgstr "+ New"
@@ -58,6 +64,9 @@ msgstr "All device books are already synced to Nimbus Cloud."
 
 msgid "Already in Cloud"
 msgstr "Already in Cloud"
+
+msgid "Already in the cloud"
+msgstr "Already in the cloud"
 
 msgid "And enter this code:"
 msgstr "And enter this code:"
@@ -938,6 +947,9 @@ msgstr "· Syncing..."
 msgid "· Uploading (%d/%d)..."
 msgstr "· Uploading (%d/%d)..."
 
+msgid "…and %d more"
+msgstr "…and %d more"
+
 msgid "‹ Prev"
 msgstr "‹ Prev"
 
@@ -1133,3 +1145,4 @@ msgstr "Remove"
 
 msgid "Show all"
 msgstr "Show all"
+
