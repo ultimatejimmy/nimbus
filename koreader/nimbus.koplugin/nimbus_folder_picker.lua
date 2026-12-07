@@ -14,6 +14,7 @@ local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan = require("ui/widget/horizontalspan")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local LineWidget = require("ui/widget/linewidget")
+local TextBoxWidget = require("ui/widget/textboxwidget")
 local TextWidget = require("ui/widget/textwidget")
 local ImageWidget = require("ui/widget/imagewidget")
 local UIManager = require("ui/uimanager")
@@ -84,21 +85,32 @@ function FolderPicker.scanDirectory(path)
     return subdirs, book_count
 end
 
+--- Shows the folder browser.
+-- options: title, initial_path, on_select(path), on_cancel. For folders that are not on this
+-- device: scan(path) -> subdirs, book_count, err; parent(path); label(path); can_select(path);
+-- new_folder = false; select_text; note; loading_text.
 function FolderPicker.show(options)
     options = options or {}
     local title_text = options.title or _("Select Folder")
     local current_path = options.initial_path
     local current_page = 1
+    local remote = options.scan ~= nil
+    local scanDir = options.scan or FolderPicker.scanDirectory
+    local parentOf = options.parent or FolderPicker.getParentPath
+    local labelOf = options.label or function(p) return p end
 
-    if not current_path or current_path == "" then
+    if remote then
+        current_path = current_path or ""
+    elseif not current_path or current_path == "" then
         local ok_ds, DataStorage = pcall(require, "datastorage")
         current_path = (ok_ds and DataStorage and DataStorage.getDataDir and DataStorage:getDataDir()) or "/"
     end
-    current_path = tostring(current_path):gsub("[/\\]+$", "")
-    if current_path == "" then current_path = "/" end
-
     local lfs = getLfs()
-    if lfs and lfs.attributes and lfs.attributes(current_path, "mode") ~= "directory" then
+    if not remote then
+        current_path = tostring(current_path):gsub("[/\\]+$", "")
+        if current_path == "" then current_path = "/" end
+    end
+    if not remote and lfs and lfs.attributes and lfs.attributes(current_path, "mode") ~= "directory" then
         local p = FolderPicker.getParentPath(current_path)
         while p and lfs.attributes(p, "mode") ~= "directory" do
             p = FolderPicker.getParentPath(p)
@@ -130,6 +142,7 @@ function FolderPicker.show(options)
     end
 
     local function confirmPicker()
+        if options.can_select and not options.can_select(current_path) then return end
         closePicker()
         if options.on_select then options.on_select(current_path) end
     end
@@ -163,9 +176,35 @@ function FolderPicker.show(options)
         }
     end
 
+    -- Cloud folders are slow to list, so each one is asked for once and kept while browsing.
+    local listed = {}
+    local render
+
     refresh = function()
-        local subdirs, book_count = FolderPicker.scanDirectory(current_path)
-        local parent_path = FolderPicker.getParentPath(current_path)
+        if not remote or listed[current_path] then return render() end
+        Widgets.showToast(options.loading_text or _("Loading folders..."), 30)
+        -- Let the toast reach the screen before the listing blocks.
+        UIManager:scheduleIn(0.1, function()
+            local subdirs, book_count, scan_err = scanDir(current_path)
+            Widgets.closeToast()
+            if scan_err then
+                Widgets.showToast(tostring(scan_err), 4)
+            else
+                listed[current_path] = { subdirs = subdirs, book_count = book_count }
+            end
+            render({ subdirs = subdirs or {}, book_count = book_count or 0 })
+        end)
+    end
+
+    render = function(fresh)
+        local subdirs, book_count
+        if not remote then
+            subdirs, book_count = scanDir(current_path)
+        else
+            local got = fresh or listed[current_path]
+            subdirs, book_count = got.subdirs, got.book_count
+        end
+        local parent_path = parentOf(current_path)
 
         local rows_data = {}
         if parent_path then
@@ -212,7 +251,7 @@ function FolderPicker.show(options)
         table.insert(content_vg, VerticalSpan:new{ width = sc(8) })
 
         -- Current path + book count summary
-        local path_text = current_path
+        local path_text = labelOf(current_path)
         if #path_text > 44 then path_text = "..." .. path_text:sub(-41) end
         table.insert(content_vg, TextWidget:new{
             text = path_text,
@@ -227,6 +266,15 @@ function FolderPicker.show(options)
             fgcolor = Blitbuffer.COLOR_BLACK,
             max_width = inner_w,
         })
+        if options.note then
+            table.insert(content_vg, VerticalSpan:new{ width = sc(4) })
+            table.insert(content_vg, TextBoxWidget:new{
+                text = options.note,
+                face = Font:getFace(theme.getBodyFontName(), 13),
+                fgcolor = Blitbuffer.COLOR_BLACK,
+                width = inner_w,
+            })
+        end
         table.insert(content_vg, VerticalSpan:new{ width = sc(8) })
 
         -- Directory list
@@ -343,15 +391,17 @@ function FolderPicker.show(options)
         local btn_gap = sc(8)
         local cancel_str = _("Cancel")
         local new_str = _("+ New")
-        local select_str = _("Select Folder")
-        local labels = { cancel_str, new_str, select_str }
+        local select_str = options.select_text or _("Select Folder")
+        local with_new = options.new_folder ~= false
+        local labels = with_new and { cancel_str, new_str, select_str } or { cancel_str, select_str }
+        local n = #labels
         local nat_w, sum_nat = {}, 0
-        local avail_w = inner_w - (btn_gap * 2)
+        local avail_w = inner_w - (btn_gap * (n - 1))
         for idx, txt in ipairs(labels) do
             local tw = TextWidget:new{
                 text = txt,
                 face = Font:getFace(theme.getBodyFontName(), 15),
-                bold = (idx == 3),
+                bold = (idx == n),
             }
             local w = tw:getSize().w + sc(20)
             nat_w[idx] = w
@@ -359,39 +409,43 @@ function FolderPicker.show(options)
         end
         local widths = {}
         if sum_nat <= avail_w then
-            local extra = math.floor((avail_w - sum_nat) / 3)
-            local rem = avail_w - sum_nat - (extra * 3)
-            for idx = 1, 3 do
+            local extra = math.floor((avail_w - sum_nat) / n)
+            local rem = avail_w - sum_nat - (extra * n)
+            for idx = 1, n do
                 widths[idx] = nat_w[idx] + extra + (idx == 1 and rem or 0)
             end
         else
-            local eq = math.floor(avail_w / 3)
-            for idx = 1, 3 do widths[idx] = eq end
+            local eq = math.floor(avail_w / n)
+            for idx = 1, n do widths[idx] = eq end
         end
 
-        table.insert(content_vg, HorizontalGroup:new{
+        local buttons = HorizontalGroup:new{
             Widgets.createButton{
                 text = cancel_str,
                 padding_h = sc(6),
                 width = widths[1],
                 callback = cancelPicker,
             },
-            HorizontalSpan:new{ width = btn_gap },
-            Widgets.createButton{
+        }
+        if with_new then
+            table.insert(buttons, HorizontalSpan:new{ width = btn_gap })
+            table.insert(buttons, Widgets.createButton{
                 text = new_str,
                 padding_h = sc(6),
                 width = widths[2],
                 callback = promptNewFolder,
-            },
-            HorizontalSpan:new{ width = btn_gap },
-            Widgets.createButton{
-                text = select_str,
-                is_primary = true,
-                padding_h = sc(6),
-                width = widths[3],
-                callback = confirmPicker,
-            },
+            })
+        end
+        table.insert(buttons, HorizontalSpan:new{ width = btn_gap })
+        table.insert(buttons, Widgets.createButton{
+            text = select_str,
+            is_primary = true,
+            enabled = not options.can_select or options.can_select(current_path),
+            padding_h = sc(6),
+            width = widths[n],
+            callback = confirmPicker,
         })
+        table.insert(content_vg, buttons)
 
         local card = FrameContainer:new{
             padding = pad,

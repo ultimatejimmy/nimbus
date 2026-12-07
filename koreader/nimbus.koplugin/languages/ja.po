@@ -93,14 +93,6 @@ msgstr "認証コードの有効期限が切れています。もう一度お試
 msgid "Auto"
 msgstr "自動"
 
-# en-hash: d3dadf97fd30dadf5285df3900c8108b
-msgid "Auto-Download New Books"
-msgstr "新しい本を自動ダウンロード"
-
-# en-hash: 7b96aaf200aeaf7f5a163f37bcb81739
-msgid "Automatically download newly added cloud books to this device"
-msgstr "新しく追加されたクラウドの本をこの端末に自動的にダウンロードします"
-
 # en-hash: 0557fa923dcee4d0f86b1409f5c2167f
 msgid "Back"
 msgstr "戻る"
@@ -413,10 +405,6 @@ msgstr "ダウンロードに失敗しました (%s): %s"
 msgid "Downloaded"
 msgstr "ダウンロード済み"
 
-# en-hash: 6c88a6186537f17a8ac6f8762d16bc34
-msgid "Downloaded %d new book(s) from Nimbus Cloud."
-msgstr "Nimbus Cloud から %d 冊の新しい本をダウンロードしました。"
-
 # en-hash: c5f3d24892ba65c944f3592e82f3af11
 msgid "Downloaded %d of %d book(s)."
 msgstr "%d冊中%d冊の本をダウンロードしました。"
@@ -632,10 +620,6 @@ msgstr "読書進捗を統合中..."
 # en-hash: 6c73f3c18d099f906e1bebe11e3e9ff9
 msgid "Microsoft OneDrive"
 msgstr "Microsoft OneDrive"
-
-# en-hash: e0a027725859449b4131752f798814af
-msgid "Name of root folder on cloud storage:"
-msgstr "クラウドストレージ上のルートフォルダ名:"
 
 # en-hash: 2d688f4d101a8d1fcb5672e879ffed68
 msgid "Next ›"
@@ -876,14 +860,6 @@ msgstr "読書同期"
 # en-hash: af7f69c980573c303441c63bd3fcc4d5
 msgid "Reading sync complete."
 msgstr "読書の同期が完了しました。"
-
-# en-hash: 836c2187c50a1fc0c378b80c5f6d2db0
-msgid "Remote Folder"
-msgstr "リモートフォルダ"
-
-# en-hash: 14e0bd8a97d6c3e0e51c5a5f3a569670
-msgid "Remote Nimbus Folder"
-msgstr "リモート Nimbus フォルダ"
 
 # en-hash: 737891046a39e9d0a26cd9903a100207
 msgid "Remove local files for %d book(s) in '%s'? They remain safe in Nimbus Cloud."
@@ -1468,3 +1444,207 @@ msgstr "削除"
 # en-hash: eb92025cb8c66f1850c13a9b602a1856
 msgid "Show all"
 msgstr "すべて表示"
+
+# en-hash: 3f5d39486bdc26ee74b5f75a72bbe159
+msgid "Google Drive doesn't let Nimbus see books you added yourself. Upload them through Nimbus instead."
+msgstr "Google Drive では、自分で追加した本を Nimbus から参照できません。代わりに Nimbus からアップロードしてください。"
+
+# en-hash: 81460f4c84627965e6c83daca7f00037
+msgid "Calibre Library?"
+msgstr "Calibre ライブラリですか？"
+
+# en-hash: d50a0a1ade018633b7c3deb8ca3a16b1
+msgid "Nimbus Folder"
+msgstr "Nimbus フォルダー"
+
+# en-hash: a339e9d0a8d75abce9d8f40c38fe8777
+msgid "Use anyway"
+msgstr "このまま使用"
+
+# en-hash: b3cf439cb860fd9053546a415fa25fe1
+msgid "Checking folder..."
+msgstr "フォルダーを確認中..."
+
+# en-hash: 83d6a7ba54c507b2ccb7d14d0ca96f5b
+msgid "Import Books from Your Cloud"
+msgstr "クラウドから本をインポート"
+
+# en-hash: 092c6820019a5dc2ef0a562518fc211c
+msgid "This looks like a Calibre library. Nimbus would add its own files to it. To bring these books into Nimbus, import them instead."
+msgstr "Calibre ライブラリのようです。Nimbus はここに自分のファイルを追加してしまいます。これらの本を Nimbus に入れるには、代わりにインポートしてください。"
+
+# en-hash: a26e126e0a0893aa32f85eebfefc6f57
+msgid "Where Nimbus keeps its own books and data. To bring in books you already have, use Import Books from Your Cloud instead."
+msgstr "Nimbus が自分の本とデータを保存する場所です。すでにある本は「クラウドから本をインポート」で取り込んでください。"
+
+# en-hash: fbe27155a791c5f01254c3c3c5060540
+msgid "Import these books"
+msgstr "これらの本をインポート"
+
+# en-hash: 1a0e6ff89646449cd2a5f852e5e43a7c
+msgid "%d folder(s) so far"
+msgstr "これまでに %d フォルダー"
+
+# en-hash: a6122a65eaa676f700ae68d393054a37
+msgid "Start"
+msgstr "開始"
+
+# en-hash: 1e2f63a09beb865dca604af44d12ee00
+msgid "…and %d more"
+msgstr "…ほか %d 件"
+
+# en-hash: fb5c8ce6102e70cd774edfd2edd10fc7
+msgid "Go into the folder that holds your books, then choose Import from here."
+msgstr "本が入っているフォルダーを開いてから「ここからインポート」を選んでください。"
+
+# en-hash: 10cac8f0402bfea1b1007d875a9467ec
+msgid "Books Nimbus already has are skipped. Keep the device awake and connected until it finishes."
+msgstr "Nimbus にすでにある本は飛ばします。終わるまで端末をスリープさせず、接続したままにしてください。"
+
+# en-hash: 94c1e7b64c76ce7012f1a1659cc52a14
+msgid "%d book(s) were imported before and will be skipped."
+msgstr "インポート済みのため飛ばす本：%d 冊。"
+
+# en-hash: fb48f8cfe7e40d9dc39cd81aa88bee96
+msgid "Import the folder again to carry on."
+msgstr "続けるには、もう一度フォルダーをインポートしてください。"
+
+# en-hash: 6ba6b7c1720742f7b3616e3ebc7bd2a5
+msgid "Could not look through the folder: %s"
+msgstr "フォルダーを確認できませんでした：%s"
+
+# en-hash: c14bad0730b78a52b68a95b20348639b
+msgid "For a library this size, the web app is much faster."
+msgstr "この規模のライブラリなら、Web アプリのほうがずっと速いです。"
+
+# en-hash: 284e8cc8807b09336f9742478fb3506b
+msgid "Choose a folder"
+msgstr "フォルダーを選択"
+
+# en-hash: c0c5605265b666c73b3f68fa673cbb68
+msgid "Import stopped. %d book(s) imported."
+msgstr "インポートを中止しました。%d 冊をインポートしました。"
+
+# en-hash: aa54b94e88f44f49728fd1b8e6b1f0aa
+msgid "Only folders inside Nimbus's own Dropbox folder (under Apps) are shown."
+msgstr "Dropbox 内の Nimbus 専用フォルダー（Apps の下）の中だけが表示されます。"
+
+# en-hash: 78988b82ee0f1ab888c000791d68fcbe
+msgid "Your cloud storage will use about %s more."
+msgstr "クラウドストレージの使用量が約 %s 増えます。"
+
+# en-hash: 26398e509cfcb6dffc0f6f697dd320cb
+msgid "Import from here"
+msgstr "ここからインポート"
+
+# en-hash: 2fc2e582f134130b1a812c06ac39615f
+msgid "Choose a Folder to Import"
+msgstr "インポートするフォルダーを選択"
+
+# en-hash: a6fe5d974051ae6a1a84f1c4b8562900
+msgid "%d book(s) could not be imported:"
+msgstr "インポートできなかった本：%d 冊"
+
+# en-hash: eed63f5e6c0eed3660954f4db33c341d
+msgid "Loading folders..."
+msgstr "フォルダーを読み込み中..."
+
+# en-hash: 371eba382c5c3933fdae745b78a00e7a
+msgid "Looking through the folder..."
+msgstr "フォルダーを確認中..."
+
+# en-hash: d4f8087727396e798438b0c3aaef2233
+msgid "Import finished. %d book(s) imported."
+msgstr "インポートが完了しました。%d 冊をインポートしました。"
+
+# en-hash: 35de0ae9e763fa580aff671135d30f43
+msgid "%d book(s) to import, about %s."
+msgstr "インポートする本：%d 冊（約 %s）"
+
+# en-hash: 5a11c7c3a94bb379d0594068467d3402
+msgid "Importing %d of %d..."
+msgstr "%d / %d をインポート中..."
+
+# en-hash: e6a83b780cbd5ae66d0ea9f57a091d57
+msgid "Import %d"
+msgstr "%d 冊をインポート"
+
+# en-hash: 11a755d598c0c417f9a36758c3da7481
+msgid "Stop"
+msgstr "中止"
+
+# en-hash: 0f33cb91d2d379d97b717304eac6f70b
+msgid "%d book(s) were already in Nimbus and were skipped."
+msgstr "Nimbus にすでにあったため飛ばした本：%d 冊"
+
+# en-hash: cb9f59c4d336fcd84089064eddfd195e
+msgid "Books in a Calibre library get their titles, authors, series and covers from Calibre."
+msgstr "Calibre ライブラリの本は、タイトル・著者・シリーズ・表紙を Calibre から取得します。"
+
+# en-hash: 50fb75a98b8df689e11a1ffa415674af
+msgid "Top of your cloud storage"
+msgstr "クラウドストレージの最上位"
+
+# en-hash: be30518d7b4d6919ae5db123cb286d32
+msgid "Choose a folder that does not hold, and is not inside, your Nimbus folder."
+msgstr "Nimbus フォルダーを含まず、その中にもないフォルダーを選んでください。"
+
+# en-hash: 7111e98685dd96d38bef1eaf4c8898dc
+msgid "No new books to import."
+msgstr "インポートする新しい本はありません。"
+
+# en-hash: 1373f1eef6f0db671efac316d7c186d8
+msgid "%d book(s) were imported before."
+msgstr "インポート済みの本：%d 冊"
+
+# en-hash: 13d75f7f3914e0340a3f1b73e9e9c582
+msgid "No books in Cloud yet.\n\nUpload books from this device with ⋯ → Upload Books, or import books that are already in your cloud storage, such as a Calibre library."
+msgstr "クラウドにまだ本がありません。\n\n⋯ → 本をアップロード でこの端末から本をアップロードするか、Calibre ライブラリなど、すでにクラウドストレージにある本をインポートしてください。"
+
+# en-hash: a8dc333952949096e2a8650768798fa4
+msgid "Import books"
+msgstr "本をインポート"
+
+# en-hash: 43e22fa3bc47ba5a3c5d9ab3cfff2b10
+msgid "Already have books in this cloud storage, such as a Calibre library? Nimbus can import them into your library. You can also do this later from ⋯ → Import from Cloud Folder."
+msgstr "このクラウドストレージに Calibre ライブラリなどの本がすでにありますか？Nimbus はそれらをライブラリにインポートできます。あとで ⋯ → クラウドフォルダーからインポート から行うこともできます。"
+
+# en-hash: 4a646437d1093083ba5b465111cb57a3
+msgid "Import from Cloud Folder"
+msgstr "クラウドフォルダーからインポート"
+
+# en-hash: 513d56727c72275cf14e9a62fd78f073
+msgid "Import from Cloud Folder..."
+msgstr "クラウドフォルダーからインポート..."
+
+# en-hash: 8d40eddbc1784c17cec0d7d04407e092
+msgid "Copy books that are already in your cloud storage, such as a Calibre library, into Nimbus."
+msgstr "Calibre ライブラリなど、すでにクラウドストレージにある本を Nimbus にコピーします。"
+
+# en-hash: 7d75950268a9b42baec8b8515383f057
+msgid "Each book keeps its title, author and cover."
+msgstr "各本のタイトル・著者・表紙はそのままです。"
+
+# en-hash: 6dba515512a9d3f0f2d33a36b1511c32
+msgid "Your original folder is never changed."
+msgstr "元のフォルダーは一切変更されません。"
+
+# en-hash: b909070530f4cf2befa6d978da701cc2
+msgid "Uses extra cloud storage, about the size of the books. You'll see how much first."
+msgstr "本とほぼ同じ量のクラウド容量を追加で使います。事前に容量が表示されます。"
+
+# en-hash: 1685f86db4dfda5b616146e42aaf3451
+msgid "Added more books later? Import again; ones already imported are skipped."
+msgstr "あとで本を追加したら？もう一度インポートすると、インポート済みの本は飛ばされます。"
+
+# en-hash: af9a733a0c4ffcf0e9154246056e7102
+msgid "Dropbox: put the books inside Nimbus's own folder (under Apps) first."
+msgstr "Dropbox：先に本を Nimbus 専用フォルダー（Apps の下）に入れてください。"
+
+# en-hash: bb56edeb39d9e621c06dc22c6eba08d6
+msgid "Large library?"
+msgstr "大きなライブラリ？"
+
+# en-hash: 9d26563e34ff023ddafe7d1ac9cb92e9
+msgid "The web app on a computer or phone is much faster. Scan the code and sign in to the same cloud account."
+msgstr "パソコンやスマートフォンの Web アプリのほうがずっと速いです。コードを読み取り、同じクラウドアカウントでサインインしてください。"

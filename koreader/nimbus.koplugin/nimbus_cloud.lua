@@ -263,6 +263,59 @@ function Cloud.listDir(rel_dir, cb)
     driver.listDir(Cloud.withRoot(rel_dir), creds, cb)
 end
 
+--- Importing needs to read parts of files Nimbus did not create, which Google Drive does not allow.
+function Cloud.canImport()
+    local driver = getActive()
+    return driver ~= nil and driver.downloadRange ~= nil or (driver ~= nil and driver.openReader ~= nil)
+end
+
+--- cb(true, read) where read(start, length, done) fetches pieces of a file, by account path.
+function Cloud.openAccountReader(path, cb)
+    local driver, creds, err = getActive()
+    if not driver then return cb(false, err) end
+    if driver.openReader then return driver.openReader(path, creds, cb) end
+    if not driver.downloadRange then return cb(false, "unsupported") end
+    cb(true, function(start, length, done)
+        driver.downloadRange(path, start, length, creds, done)
+    end)
+end
+
+function Cloud.downloadAccountFile(path, local_dest_path, cb, opts)
+    local driver, creds, err = getActive()
+    if not driver then return cb(false, err) end
+    driver.downloadFile(path, local_dest_path, creds, cb, opts)
+end
+
+--- Copies a file from anywhere in the account into the Nimbus folder: inside the cloud when the
+-- provider can, else by downloading and uploading it.
+function Cloud.copyIntoNimbus(account_path, rel_path, tmp_path, cb)
+    local driver, creds, err = getActive()
+    if not driver then return cb(false, err) end
+    local target = Cloud.withRoot(rel_path)
+    local function throughDevice()
+        driver.downloadFile(account_path, tmp_path, creds, function(ok_dl, dl_err)
+            if not ok_dl then return cb(false, dl_err) end
+            driver.uploadFile(target, tmp_path, creds, function(ok_up, up_err)
+                os.remove(tmp_path)
+                cb(ok_up, up_err)
+            end)
+        end)
+    end
+    if not driver.copyFile then return throughDevice() end
+    driver.copyFile(account_path, target, creds, function(ok, copy_err)
+        if ok then return cb(true) end
+        Logger.warn("Cloud copy failed, copying through the device: " .. tostring(copy_err))
+        throughDevice()
+    end)
+end
+
+--- Lists a folder by its path from the top of the cloud account, not from the Nimbus folder.
+function Cloud.listAccountDir(path, cb)
+    local driver, creds, err = getActive()
+    if not driver then return cb(false, err) end
+    driver.listDir(path, creds, cb)
+end
+
 function Cloud.deletePath(rel_path, cb)
     local driver, creds, err = getActive()
     if not driver then return cb(false, err) end

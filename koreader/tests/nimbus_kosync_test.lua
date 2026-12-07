@@ -154,10 +154,7 @@ describe("nimbus_kosync, Sink auto-import, and catalog cache", function()
         assert.are.equal(150, fh)
     end)
 
-    it("detects newly added cloud books and enables auto_download_new_books by default", function()
-        local cfg = Settings.load()
-        assert.is_true(cfg.auto_download_new_books)
-
+    it("detects newly added cloud books", function()
         local prev_cat = {
             books = {
                 ["b1"] = { id = "b1", title = "Existing" },

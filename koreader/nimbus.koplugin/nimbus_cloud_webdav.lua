@@ -203,6 +203,34 @@ function WebDAV.downloadFile(remote_path, local_dest_path, creds, cb, opts)
     cb(false, "WebDAV file GET failed (HTTP " .. tostring(result) .. ")")
 end
 
+--- Part of a file, for working out a book's partial_md5 without downloading it.
+function WebDAV.downloadRange(remote_path, start, length, creds, cb)
+    local _, code, _, _, body = Http.request({
+        url = buildUrl(creds, remote_path),
+        method = "GET",
+        headers = makeHeaders(creds, { ["Range"] = string.format("bytes=%d-%d", start, start + length - 1) }),
+    })
+    if code == 206 then return cb(true, body) end
+    if code == 200 then return cb(true, body:sub(start + 1, start + length)) end
+    cb(false, "WebDAV GET failed (HTTP " .. tostring(code) .. ")")
+end
+
+--- Copies a file on the server without downloading it.
+function WebDAV.copyFile(from_path, to_path, creds, cb)
+    local dir = to_path:match("^(.*)/[^/]+$")
+    if dir and dir ~= "" then
+        local ok_dir, err = ensureDirSync(creds, dir)
+        if not ok_dir then return cb(false, err) end
+    end
+    local _, code = Http.request({
+        url = buildUrl(creds, from_path),
+        method = "COPY",
+        headers = makeHeaders(creds, { ["Destination"] = buildUrl(creds, to_path), ["Overwrite"] = "T" }),
+    })
+    if code == 201 or code == 204 then return cb(true) end
+    cb(false, "WebDAV COPY failed (HTTP " .. tostring(code) .. ")")
+end
+
 function WebDAV.listDir(remote_dir, creds, cb)
     local target_url = buildUrl(creds, remote_dir)
     if not target_url:match("/$") then target_url = target_url .. "/" end

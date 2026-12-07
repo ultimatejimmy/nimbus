@@ -1,5 +1,5 @@
 import { WebTokenManager } from './oauth';
-import { CloudDriver, CloudEntry, CloudNotFoundError } from './types';
+import { CloudDriver, CloudEntry, CloudNotFoundError, rangeBody } from './types';
 
 const GRAPH_API = 'https://graph.microsoft.com/v1.0/me/drive';
 
@@ -74,6 +74,55 @@ export class OneDriveWebDriver implements CloudDriver {
     if (resp.status === 404) throw new CloudNotFoundError(remotePath);
     if (!resp.ok) throw new Error(`OneDrive download failed (${resp.status})`);
     return new Uint8Array(await resp.arrayBuffer());
+  }
+
+  async downloadRange(remotePath: string, start: number, length: number): Promise<Uint8Array> {
+    // The content endpoint redirects, which browsers cannot follow with a token, so use the signed link.
+    const meta = await fetch(`${GRAPH_API}/root:/${encodePath(remotePath)}`, { headers: await this.headers() });
+    if (meta.status === 404) throw new CloudNotFoundError(remotePath);
+    if (!meta.ok) throw new Error(`OneDrive lookup failed (${meta.status})`);
+    const url = (await meta.json())['@microsoft.graph.downloadUrl'];
+    if (!url) throw new Error('OneDrive gave no download link');
+    const resp = await fetch(url, { headers: { Range: `bytes=${start}-${start + length - 1}` } });
+    if (!resp.ok) throw new Error(`OneDrive download failed (${resp.status})`);
+    return rangeBody(resp, start, length);
+  }
+
+  async openReader(remotePath: string): Promise<(start: number, length: number) => Promise<Uint8Array>> {
+    const meta = await fetch(`${GRAPH_API}/root:/${encodePath(remotePath)}`, { headers: await this.headers() });
+    if (meta.status === 404) throw new CloudNotFoundError(remotePath);
+    if (!meta.ok) throw new Error(`OneDrive lookup failed (${meta.status})`);
+    const url = (await meta.json())['@microsoft.graph.downloadUrl'];
+    if (!url) throw new Error('OneDrive gave no download link');
+    return async (start, length) => {
+      const resp = await fetch(url, { headers: { Range: `bytes=${start}-${start + length - 1}` } });
+      if (!resp.ok) throw new Error(`OneDrive download failed (${resp.status})`);
+      return rangeBody(resp, start, length);
+    };
+  }
+
+  async copyFile(fromPath: string, toPath: string): Promise<void> {
+    const to = normalizePath(toPath);
+    const idx = to.lastIndexOf('/');
+    const dir = idx >= 0 ? to.slice(0, idx) : '';
+    await this.ensurePath(dir);
+    const resp = await fetch(
+      `${GRAPH_API}/root:/${encodePath(fromPath)}:/copy?@microsoft.graph.conflictBehavior=replace`,
+      {
+        method: 'POST',
+        headers: await this.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ parentReference: { path: `/drive/root:/${dir}` }, name: to.slice(idx + 1) }),
+      },
+    );
+    if (resp.status === 404) throw new CloudNotFoundError(fromPath);
+    if (!resp.ok) throw new Error(`OneDrive copy failed (${resp.status})`);
+    // OneDrive copies in the background; wait until the copy is there.
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const check = await fetch(`${GRAPH_API}/root:/${encodePath(to)}`, { headers: await this.headers() });
+      if (check.ok) return;
+      await new Promise((r) => setTimeout(r, Math.min(500 * (attempt + 1), 3000)));
+    }
+    throw new Error('OneDrive copy did not finish');
   }
 
   async listDir(remoteDir: string): Promise<CloudEntry[]> {

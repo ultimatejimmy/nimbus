@@ -257,6 +257,56 @@ function Dropbox.downloadFile(remote_path, local_dest_path, creds, cb, opts)
     end)
 end
 
+--- Header arguments must be ASCII, so other characters are sent as JSON escapes.
+local function apiArg(value)
+    return (Http.jsonEncode(value):gsub("[\194-\244][\128-\191]+", function(char)
+        local code = char:byte(1) % (#char == 2 and 32 or #char == 3 and 16 or 8)
+        for i = 2, #char do code = code * 64 + char:byte(i) % 64 end
+        if code < 65536 then return string.format("\\u%04x", code) end
+        code = code - 65536
+        return string.format("\\u%04x\\u%04x", 55296 + math.floor(code / 1024), 56320 + code % 1024)
+    end))
+end
+
+--- Part of a file, for working out a book's partial_md5 without downloading it.
+function Dropbox.downloadRange(remote_path, start, length, creds, cb)
+    withToken(creds, function(ok, token_or_err)
+        if not ok then return cb(false, token_or_err) end
+        local _, code, _, _, body = Http.request({
+            url = CONTENT_API .. "/files/download",
+            method = "POST",
+            headers = {
+                ["Authorization"] = "Bearer " .. token_or_err,
+                ["Dropbox-API-Arg"] = apiArg({ path = normalizePath(remote_path) }),
+                ["Range"] = string.format("bytes=%d-%d", start, start + length - 1),
+            },
+        })
+        if code == 206 then return cb(true, body) end
+        if code == 200 then return cb(true, body:sub(start + 1, start + length)) end
+        cb(false, "Dropbox download failed (HTTP " .. tostring(code) .. ")")
+    end)
+end
+
+--- Copies a file inside Dropbox without downloading it.
+function Dropbox.copyFile(from_path, to_path, creds, cb)
+    withToken(creds, function(ok, token_or_err)
+        if not ok then return cb(false, token_or_err) end
+        local _, code, _, _, body = Http.request({
+            url = RPC_API .. "/files/copy_v2",
+            method = "POST",
+            headers = {
+                ["Authorization"] = "Bearer " .. token_or_err,
+                ["Content-Type"] = "application/json",
+            },
+            body = Http.jsonEncode({ from_path = normalizePath(from_path), to_path = normalizePath(to_path), autorename = false }),
+        })
+        if code == 200 then return cb(true) end
+        -- Already copied by an earlier, interrupted import.
+        if code == 409 and tostring(body):find("conflict", 1, true) then return cb(true) end
+        cb(false, "Dropbox copy failed (HTTP " .. tostring(code) .. ")")
+    end)
+end
+
 function Dropbox.listDir(remote_dir, creds, cb)
     withToken(creds, function(ok, token_or_err)
         if not ok then return cb(false, token_or_err) end

@@ -33,6 +33,19 @@ import {
   uploadBookToCloud,
 } from './sync/syncEngine';
 
+/** KOReader links here (`?import=1`) to start an import of books already in the cloud. */
+function takeImportRequest(): boolean {
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has('import')) return false;
+  params.delete('import');
+  const query = params.toString();
+  window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+  return true;
+}
+
+// Read once at start-up: React may run component code twice, and the address is cleaned up here.
+const IMPORT_REQUESTED = takeImportRequest();
+
 type TabId = 'library' | 'highlights' | 'stats' | 'settings';
 
 const CONFIG_KEY = 'nimbus_web_config_v1';
@@ -64,8 +77,12 @@ function loadConfig(): NimbusWebConfig {
 export function App() {
   const [config, setConfig] = useState<NimbusWebConfig>(() => loadConfig());
   const [theme, setTheme] = useState<'light' | 'dark'>(() => loadTheme());
-  const [tab, setTab] = useState<TabId>('library');
-  const [showConnect, setShowConnect] = useState(false);
+  const importRequested = IMPORT_REQUESTED;
+  const [importFolder, setImportFolder] = useState<string | null>(null);
+  /** Bumped to scroll the import card into view. */
+  const [importFocus, setImportFocus] = useState(IMPORT_REQUESTED ? 1 : 0);
+  const [tab, setTab] = useState<TabId>(importRequested ? 'settings' : 'library');
+  const [showConnect, setShowConnect] = useState(() => importRequested && loadConfig().provider === 'none');
   const [syncing, setSyncing] = useState(false);
 
   const [books, setBooks] = useState<BookCatalogEntry[]>([]);
@@ -419,6 +436,14 @@ export function App() {
               }
             }}
             onUploadFiles={handleUploadFiles}
+            onImport={
+              fs?.canImport
+                ? () => {
+                    setTab('settings');
+                    setImportFocus((n) => n + 1);
+                  }
+                : undefined
+            }
             folders={libraryFolders}
           />
         )}
@@ -446,6 +471,20 @@ export function App() {
               saveConfig({ ...config, remoteRoot: nextRoot });
             }}
             onSyncNow={runSync}
+            importBooks={{
+              fs,
+              provider: config.provider,
+              deviceId: config.deviceId,
+              startFolder: importFolder,
+              focus: importFocus,
+              onImported: async () => {
+                await runSync();
+              },
+            }}
+            onImportFolder={(folder) => {
+              setImportFolder(folder);
+              setImportFocus((n) => n + 1);
+            }}
             onClearCache={async () => {
               await db.books.clear();
               await db.covers.clear();

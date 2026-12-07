@@ -1,4 +1,4 @@
-import { CloudDriver, CloudEntry, CloudNotFoundError, WebDAVCreds } from './types';
+import { CloudDriver, CloudEntry, CloudNotFoundError, rangeBody, WebDAVCreds } from './types';
 
 function normalizePath(p: string): string {
   return (p || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').replace(/\/+/g, '/');
@@ -83,6 +83,28 @@ export class WebDAVWebDriver implements CloudDriver {
     if (resp.status === 404) throw new CloudNotFoundError(remotePath);
     if (!resp.ok) throw new Error(`WebDAV GET failed (${resp.status})`);
     return new Uint8Array(await resp.arrayBuffer());
+  }
+
+  async downloadRange(remotePath: string, start: number, length: number): Promise<Uint8Array> {
+    const resp = await fetch(this.buildUrl(remotePath), {
+      headers: this.headers({ Range: `bytes=${start}-${start + length - 1}` }),
+    });
+    if (resp.status === 404) throw new CloudNotFoundError(remotePath);
+    if (!resp.ok) throw new Error(`WebDAV GET failed (${resp.status})`);
+    return rangeBody(resp, start, length);
+  }
+
+  async copyFile(fromPath: string, toPath: string): Promise<void> {
+    const to = normalizePath(toPath);
+    const idx = to.lastIndexOf('/');
+    if (idx >= 0) await this.ensurePath(to.slice(0, idx));
+    // The destination is the server's own address, even when requests go through a CORS proxy.
+    const encoded = to.split('/').map((s) => encodeURIComponent(s)).join('/');
+    const resp = await fetch(this.buildUrl(fromPath), {
+      method: 'COPY',
+      headers: this.headers({ Destination: `${this.baseUrl}/${encoded}`, Overwrite: 'T' }),
+    });
+    if (!resp.ok) throw new Error(`WebDAV COPY failed (${resp.status})`);
   }
 
   async listDir(remoteDir: string): Promise<CloudEntry[]> {

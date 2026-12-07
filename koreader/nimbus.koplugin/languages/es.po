@@ -93,14 +93,6 @@ msgstr "El código de autorización ha caducado. Inténtalo de nuevo."
 msgid "Auto"
 msgstr "Automático"
 
-# en-hash: d3dadf97fd30dadf5285df3900c8108b
-msgid "Auto-Download New Books"
-msgstr "Descargar nuevos libros automáticamente"
-
-# en-hash: 7b96aaf200aeaf7f5a163f37bcb81739
-msgid "Automatically download newly added cloud books to this device"
-msgstr "Descargar automáticamente a este dispositivo los nuevos libros añadidos a la nube"
-
 # en-hash: 0557fa923dcee4d0f86b1409f5c2167f
 msgid "Back"
 msgstr "Atrás"
@@ -413,10 +405,6 @@ msgstr "Descarga fallida (%s): %s"
 msgid "Downloaded"
 msgstr "Descargado"
 
-# en-hash: 6c88a6186537f17a8ac6f8762d16bc34
-msgid "Downloaded %d new book(s) from Nimbus Cloud."
-msgstr "Se ha(n) descargado %d libro(s) nuevo(s) de Nimbus Cloud."
-
 # en-hash: c5f3d24892ba65c944f3592e82f3af11
 msgid "Downloaded %d of %d book(s)."
 msgstr "Descargado(s) %d de %d libro(s)."
@@ -632,10 +620,6 @@ msgstr "Combinando progreso de lectura..."
 # en-hash: 6c73f3c18d099f906e1bebe11e3e9ff9
 msgid "Microsoft OneDrive"
 msgstr "Microsoft OneDrive"
-
-# en-hash: e0a027725859449b4131752f798814af
-msgid "Name of root folder on cloud storage:"
-msgstr "Nombre de la carpeta raíz en el almacenamiento en la nube:"
 
 # en-hash: 2d688f4d101a8d1fcb5672e879ffed68
 msgid "Next ›"
@@ -876,14 +860,6 @@ msgstr "Sincronización de lectura"
 # en-hash: af7f69c980573c303441c63bd3fcc4d5
 msgid "Reading sync complete."
 msgstr "Sincronización de lectura completa."
-
-# en-hash: 836c2187c50a1fc0c378b80c5f6d2db0
-msgid "Remote Folder"
-msgstr "Carpeta remota"
-
-# en-hash: 14e0bd8a97d6c3e0e51c5a5f3a569670
-msgid "Remote Nimbus Folder"
-msgstr "Carpeta remota de Nimbus"
 
 # en-hash: 737891046a39e9d0a26cd9903a100207
 msgid "Remove local files for %d book(s) in '%s'? They remain safe in Nimbus Cloud."
@@ -1468,3 +1444,207 @@ msgstr "Eliminar"
 # en-hash: eb92025cb8c66f1850c13a9b602a1856
 msgid "Show all"
 msgstr "Ver todo"
+
+# en-hash: 3f5d39486bdc26ee74b5f75a72bbe159
+msgid "Google Drive doesn't let Nimbus see books you added yourself. Upload them through Nimbus instead."
+msgstr "Google Drive no permite que Nimbus vea los libros que añadiste tú. Súbelos a través de Nimbus."
+
+# en-hash: 81460f4c84627965e6c83daca7f00037
+msgid "Calibre Library?"
+msgstr "¿Biblioteca de Calibre?"
+
+# en-hash: d50a0a1ade018633b7c3deb8ca3a16b1
+msgid "Nimbus Folder"
+msgstr "Carpeta de Nimbus"
+
+# en-hash: a339e9d0a8d75abce9d8f40c38fe8777
+msgid "Use anyway"
+msgstr "Usar de todos modos"
+
+# en-hash: b3cf439cb860fd9053546a415fa25fe1
+msgid "Checking folder..."
+msgstr "Comprobando carpeta..."
+
+# en-hash: 83d6a7ba54c507b2ccb7d14d0ca96f5b
+msgid "Import Books from Your Cloud"
+msgstr "Importar libros de tu nube"
+
+# en-hash: 092c6820019a5dc2ef0a562518fc211c
+msgid "This looks like a Calibre library. Nimbus would add its own files to it. To bring these books into Nimbus, import them instead."
+msgstr "Parece una biblioteca de Calibre. Nimbus añadiría sus propios archivos. Para traer estos libros a Nimbus, impórtalos."
+
+# en-hash: a26e126e0a0893aa32f85eebfefc6f57
+msgid "Where Nimbus keeps its own books and data. To bring in books you already have, use Import Books from Your Cloud instead."
+msgstr "Donde Nimbus guarda sus propios libros y datos. Para traer libros que ya tienes, usa «Importar libros de tu nube»."
+
+# en-hash: fbe27155a791c5f01254c3c3c5060540
+msgid "Import these books"
+msgstr "Importar estos libros"
+
+# en-hash: 1a0e6ff89646449cd2a5f852e5e43a7c
+msgid "%d folder(s) so far"
+msgstr "%d carpeta(s) hasta ahora"
+
+# en-hash: a6122a65eaa676f700ae68d393054a37
+msgid "Start"
+msgstr "Empezar"
+
+# en-hash: 1e2f63a09beb865dca604af44d12ee00
+msgid "…and %d more"
+msgstr "…y %d más"
+
+# en-hash: fb5c8ce6102e70cd774edfd2edd10fc7
+msgid "Go into the folder that holds your books, then choose Import from here."
+msgstr "Entra en la carpeta que contiene tus libros y elige «Importar desde aquí»."
+
+# en-hash: 10cac8f0402bfea1b1007d875a9467ec
+msgid "Books Nimbus already has are skipped. Keep the device awake and connected until it finishes."
+msgstr "Se omiten los libros que Nimbus ya tiene. Mantén el dispositivo activo y conectado hasta que termine."
+
+# en-hash: 94c1e7b64c76ce7012f1a1659cc52a14
+msgid "%d book(s) were imported before and will be skipped."
+msgstr "%d libro(s) ya se importaron y se omitirán."
+
+# en-hash: fb48f8cfe7e40d9dc39cd81aa88bee96
+msgid "Import the folder again to carry on."
+msgstr "Vuelve a importar la carpeta para continuar."
+
+# en-hash: 6ba6b7c1720742f7b3616e3ebc7bd2a5
+msgid "Could not look through the folder: %s"
+msgstr "No se pudo revisar la carpeta: %s"
+
+# en-hash: c14bad0730b78a52b68a95b20348639b
+msgid "For a library this size, the web app is much faster."
+msgstr "Para una biblioteca de este tamaño, la aplicación web es mucho más rápida."
+
+# en-hash: 284e8cc8807b09336f9742478fb3506b
+msgid "Choose a folder"
+msgstr "Elegir una carpeta"
+
+# en-hash: c0c5605265b666c73b3f68fa673cbb68
+msgid "Import stopped. %d book(s) imported."
+msgstr "Importación detenida. %d libro(s) importado(s)."
+
+# en-hash: aa54b94e88f44f49728fd1b8e6b1f0aa
+msgid "Only folders inside Nimbus's own Dropbox folder (under Apps) are shown."
+msgstr "Solo se muestran las carpetas dentro de la carpeta propia de Nimbus en Dropbox (dentro de Apps)."
+
+# en-hash: 78988b82ee0f1ab888c000791d68fcbe
+msgid "Your cloud storage will use about %s more."
+msgstr "Tu almacenamiento en la nube usará unos %s más."
+
+# en-hash: 26398e509cfcb6dffc0f6f697dd320cb
+msgid "Import from here"
+msgstr "Importar desde aquí"
+
+# en-hash: 2fc2e582f134130b1a812c06ac39615f
+msgid "Choose a Folder to Import"
+msgstr "Elegir carpeta para importar"
+
+# en-hash: a6fe5d974051ae6a1a84f1c4b8562900
+msgid "%d book(s) could not be imported:"
+msgstr "No se pudo importar %d libro(s):"
+
+# en-hash: eed63f5e6c0eed3660954f4db33c341d
+msgid "Loading folders..."
+msgstr "Cargando carpetas..."
+
+# en-hash: 371eba382c5c3933fdae745b78a00e7a
+msgid "Looking through the folder..."
+msgstr "Revisando la carpeta..."
+
+# en-hash: d4f8087727396e798438b0c3aaef2233
+msgid "Import finished. %d book(s) imported."
+msgstr "Importación terminada. %d libro(s) importado(s)."
+
+# en-hash: 35de0ae9e763fa580aff671135d30f43
+msgid "%d book(s) to import, about %s."
+msgstr "%d libro(s) para importar, unos %s."
+
+# en-hash: 5a11c7c3a94bb379d0594068467d3402
+msgid "Importing %d of %d..."
+msgstr "Importando %d de %d..."
+
+# en-hash: e6a83b780cbd5ae66d0ea9f57a091d57
+msgid "Import %d"
+msgstr "Importar %d"
+
+# en-hash: 11a755d598c0c417f9a36758c3da7481
+msgid "Stop"
+msgstr "Detener"
+
+# en-hash: 0f33cb91d2d379d97b717304eac6f70b
+msgid "%d book(s) were already in Nimbus and were skipped."
+msgstr "%d libro(s) ya estaban en Nimbus y se omitieron."
+
+# en-hash: cb9f59c4d336fcd84089064eddfd195e
+msgid "Books in a Calibre library get their titles, authors, series and covers from Calibre."
+msgstr "Los libros de una biblioteca de Calibre toman de Calibre su título, autor, serie y portada."
+
+# en-hash: 50fb75a98b8df689e11a1ffa415674af
+msgid "Top of your cloud storage"
+msgstr "Raíz de tu almacenamiento en la nube"
+
+# en-hash: be30518d7b4d6919ae5db123cb286d32
+msgid "Choose a folder that does not hold, and is not inside, your Nimbus folder."
+msgstr "Elige una carpeta que no contenga tu carpeta Nimbus ni esté dentro de ella."
+
+# en-hash: 7111e98685dd96d38bef1eaf4c8898dc
+msgid "No new books to import."
+msgstr "No hay libros nuevos para importar."
+
+# en-hash: 1373f1eef6f0db671efac316d7c186d8
+msgid "%d book(s) were imported before."
+msgstr "%d libro(s) ya se importaron."
+
+# en-hash: 13d75f7f3914e0340a3f1b73e9e9c582
+msgid "No books in Cloud yet.\n\nUpload books from this device with ⋯ → Upload Books, or import books that are already in your cloud storage, such as a Calibre library."
+msgstr "Aún no hay libros en la nube.\n\nSube libros de este dispositivo con ⋯ → Subir libros, o importa libros que ya estén en tu almacenamiento en la nube, como una biblioteca de Calibre."
+
+# en-hash: a8dc333952949096e2a8650768798fa4
+msgid "Import books"
+msgstr "Importar libros"
+
+# en-hash: 43e22fa3bc47ba5a3c5d9ab3cfff2b10
+msgid "Already have books in this cloud storage, such as a Calibre library? Nimbus can import them into your library. You can also do this later from ⋯ → Import from Cloud Folder."
+msgstr "¿Ya tienes libros en este almacenamiento en la nube, como una biblioteca de Calibre? Nimbus puede importarlos a tu biblioteca. También puedes hacerlo más tarde desde ⋯ → Importar desde carpeta en la nube."
+
+# en-hash: 4a646437d1093083ba5b465111cb57a3
+msgid "Import from Cloud Folder"
+msgstr "Importar desde carpeta en la nube"
+
+# en-hash: 513d56727c72275cf14e9a62fd78f073
+msgid "Import from Cloud Folder..."
+msgstr "Importar desde carpeta en la nube..."
+
+# en-hash: 8d40eddbc1784c17cec0d7d04407e092
+msgid "Copy books that are already in your cloud storage, such as a Calibre library, into Nimbus."
+msgstr "Copia en Nimbus libros que ya están en tu almacenamiento en la nube, como una biblioteca de Calibre."
+
+# en-hash: 7d75950268a9b42baec8b8515383f057
+msgid "Each book keeps its title, author and cover."
+msgstr "Cada libro conserva su título, autor y portada."
+
+# en-hash: 6dba515512a9d3f0f2d33a36b1511c32
+msgid "Your original folder is never changed."
+msgstr "Tu carpeta original nunca se modifica."
+
+# en-hash: b909070530f4cf2befa6d978da701cc2
+msgid "Uses extra cloud storage, about the size of the books. You'll see how much first."
+msgstr "Usa espacio extra en la nube, más o menos lo que ocupan los libros. Verás cuánto antes."
+
+# en-hash: 1685f86db4dfda5b616146e42aaf3451
+msgid "Added more books later? Import again; ones already imported are skipped."
+msgstr "¿Añadiste más libros después? Vuelve a importar; los ya importados se omiten."
+
+# en-hash: af9a733a0c4ffcf0e9154246056e7102
+msgid "Dropbox: put the books inside Nimbus's own folder (under Apps) first."
+msgstr "Dropbox: pon antes los libros dentro de la carpeta propia de Nimbus (en Apps)."
+
+# en-hash: bb56edeb39d9e621c06dc22c6eba08d6
+msgid "Large library?"
+msgstr "¿Biblioteca grande?"
+
+# en-hash: 9d26563e34ff023ddafe7d1ac9cb92e9
+msgid "The web app on a computer or phone is much faster. Scan the code and sign in to the same cloud account."
+msgstr "La aplicación web en un ordenador o teléfono es mucho más rápida. Escanea el código e inicia sesión en la misma cuenta."

@@ -415,21 +415,6 @@ function UILibrary.buildView(on_open_book, opts)
                 shelf_cache.mergeLocalProgressIntoMerged()
                 sync_error = nil
                 refreshLocalBooks(false)
-                if type(info) == "table" and #info > 0 and R.Sync.startBackgroundAutoDownloads then
-                    R.Sync.startBackgroundAutoDownloads(info, function(ok_dl, dl_n)
-                        local n = tonumber(dl_n) or 0
-                        if ok_dl and n > 0 and isAlive() then
-                            refreshLocalBooks(false)
-                            if renderShelf then renderShelf() end
-                            R.Widgets.showToast(string.format(_("Downloaded %d new book(s) from Nimbus Cloud."), n), 3)
-                        end
-                    end)
-                else
-                    local dl_n = tonumber(info) or 0
-                    if dl_n > 0 and isAlive() then
-                        R.Widgets.showToast(string.format(_("Downloaded %d new book(s) from Nimbus Cloud."), dl_n), 3)
-                    end
-                end
             elseif info == "low_memory" or info == "suspended" or info == "canceled" then
                 sync_error = nil
             else
@@ -818,6 +803,16 @@ function UILibrary.buildView(on_open_book, opts)
         local folder_info = shelf_cache.folder_info
         local display_books = shelf_cache.display_books
 
+        --- Opens Import Books from Your Cloud, and shows the new books once it is closed.
+        local function openImport()
+            require("nimbus_ui_import").show(function()
+                catalog_data, merged_progress = R.Sync.loadCachedCatalog()
+                shelf_cache.data_dirty = true
+                refreshLocalBooks(false)
+                if isAlive() then renderShelf() end
+            end)
+        end
+
         local function showMoreMenu()
             R.Widgets.showCardDialog{
                 title = is_home and _("Library Menu") or _("Nimbus Menu"),
@@ -838,6 +833,10 @@ function UILibrary.buildView(on_open_book, opts)
                                     R.Widgets.showToast(toast_msg, 3)
                                 end
                             end)
+                        end),
+                        R.Widgets.createMenuRow(_("Import from Cloud Folder..."), chevron(), inner_w, function()
+                            closeDlg()
+                            R.UIManager:nextTick(openImport)
                         end),
                         R.Widgets.createMenuRow(_("Sync Now"), chevron(), inner_w, function()
                             closeDlg()
@@ -873,6 +872,10 @@ function UILibrary.buildView(on_open_book, opts)
                                 if isAlive() then renderShelf() end
                                 if cloud_changed and now_conn then
                                     fetchCloudSilently(true)
+                                end
+                                -- Just connected: offer once to bring in books already in that cloud.
+                                if now_conn and (not prev_conn or (after_cfg.provider or "") ~= prev_prov) then
+                                    require("nimbus_ui_import").offerAfterConnect(openImport)
                                 end
                             end)
                         end),
@@ -1687,19 +1690,40 @@ function UILibrary.buildView(on_open_book, opts)
             else
                 empty_msg = _("No books in Cloud yet.\n\nSwitch to On Device or tap ⋯ → Upload Books to add books.")
             end
+            local empty_content = R.TextBoxWidget:new{
+                text = empty_msg,
+                face = R.Font:getFace("cfont", R.theme.fs and R.theme.fs("body") or 16),
+                fgcolor = R.Blitbuffer.COLOR_BLACK,
+                width = sw - sc(48),
+                alignment = "center",
+            }
+            -- An empty cloud library: offer to bring in books that are already in the cloud.
+            if active_tab ~= "device" and configured and not has_query and current_filter == "all"
+                and require("nimbus_ui_import").isSupported() then
+                empty_content = R.VerticalGroup:new{
+                    align = "center",
+                    R.TextBoxWidget:new{
+                        text = _("No books in Cloud yet.\n\nUpload books from this device with ⋯ → Upload Books, or import books that are already in your cloud storage, such as a Calibre library."),
+                        face = R.Font:getFace("cfont", R.theme.fs and R.theme.fs("body") or 16),
+                        fgcolor = R.Blitbuffer.COLOR_BLACK,
+                        width = sw - sc(48),
+                        alignment = "center",
+                    },
+                    R.VerticalSpan:new{ width = sc(16) },
+                    R.Widgets.createButton{
+                        text = _("Import from Cloud Folder"),
+                        is_primary = true,
+                        callback = openImport,
+                    },
+                }
+            end
             table.insert(page_content_vg, R.FrameContainer:new{
                 padding = sc(30),
                 bordersize = 0,
                 width = sw,
                 R.CenterContainer:new{
                     dimen = R.Geom:new{ w = sw - sc(48), h = math.max(sc(80), avail_h - sc(70)) },
-                    R.TextBoxWidget:new{
-                        text = empty_msg,
-                        face = R.Font:getFace("cfont", R.theme.fs and R.theme.fs("body") or 16),
-                        fgcolor = R.Blitbuffer.COLOR_BLACK,
-                        width = sw - sc(48),
-                        alignment = "center",
-                    },
+                    empty_content,
                 },
             })
         elseif view_mode == "list" then

@@ -194,7 +194,6 @@ Settings.DEFAULTS = {
     library_active_tab = "device",
     custom_books_dirs = nil,
     use_as_home_screen = false,
-    auto_download_new_books = true,
     match_cloud_folders = true,
     match_cloud_folders_auto = false,
     sync_book_info = true,

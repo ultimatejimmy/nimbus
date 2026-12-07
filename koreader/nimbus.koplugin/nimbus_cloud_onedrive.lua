@@ -297,6 +297,65 @@ function OneDrive.downloadFile(remote_path, local_dest_path, creds, cb, opts)
     end)
 end
 
+--- A reader for pieces of one file. The signed download link is looked up once; asking for each
+-- piece by path would cost a redirect every time.
+function OneDrive.openReader(remote_path, creds, cb)
+    withToken(creds, function(ok, token_or_err)
+        if not ok then return cb(false, token_or_err) end
+        local _, code, _, _, body = Http.request({
+            url = GRAPH_API .. "/root:/" .. Http.urlEncodePath(normalizePath(remote_path)),
+            method = "GET",
+            headers = { ["Authorization"] = "Bearer " .. token_or_err },
+        })
+        if code ~= 200 then return cb(false, failure("OneDrive lookup failed", code)) end
+        local link = (Http.jsonDecode(body) or {})["@microsoft.graph.downloadUrl"]
+        if not link then return cb(false, "OneDrive gave no download link") end
+        cb(true, function(start, length, done)
+            local _, range_code, _, _, data = Http.request({
+                url = link,
+                method = "GET",
+                headers = { ["Range"] = string.format("bytes=%d-%d", start, start + length - 1) },
+            })
+            if range_code == 206 then return done(true, data) end
+            if range_code == 200 then return done(true, data:sub(start + 1, start + length)) end
+            done(false, failure("OneDrive download failed", range_code))
+        end)
+    end)
+end
+
+--- Copies a file inside OneDrive without downloading it. OneDrive copies in the background, so
+-- this waits until the copy is there.
+function OneDrive.copyFile(from_path, to_path, creds, cb)
+    withToken(creds, function(ok, token_or_err)
+        if not ok then return cb(false, token_or_err) end
+        local to = normalizePath(to_path)
+        local dir, name = to:match("^(.*)/([^/]+)$")
+        dir, name = dir or "", name or to
+        local ok_dir, dir_err = ensureDirSync(token_or_err, dir)
+        if not ok_dir then return cb(false, dir_err) end
+        local headers = { ["Authorization"] = "Bearer " .. token_or_err }
+        local _, code = Http.request({
+            url = GRAPH_API .. "/root:/" .. Http.urlEncodePath(normalizePath(from_path))
+                .. ":/copy?@microsoft.graph.conflictBehavior=replace",
+            method = "POST",
+            headers = { ["Authorization"] = headers.Authorization, ["Content-Type"] = "application/json" },
+            body = Http.jsonEncode({ parentReference = { path = "/drive/root:/" .. dir }, name = name }),
+        })
+        if code ~= 202 and code ~= 200 then return cb(false, failure("OneDrive copy failed", code)) end
+        local ok_s, socket = pcall(require, "socket")
+        for attempt = 1, 30 do
+            local _, check = Http.request({
+                url = GRAPH_API .. "/root:/" .. Http.urlEncodePath(to),
+                method = "GET",
+                headers = headers,
+            })
+            if check == 200 then return cb(true) end
+            if ok_s and socket.sleep then socket.sleep(math.min(0.5 * attempt, 3)) end
+        end
+        cb(false, "OneDrive copy did not finish")
+    end)
+end
+
 function OneDrive.listDir(remote_dir, creds, cb)
     withToken(creds, function(ok, token_or_err)
         if not ok then return cb(false, token_or_err) end

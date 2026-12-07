@@ -1,5 +1,5 @@
 import { WebTokenManager } from './oauth';
-import { CloudDriver, CloudEntry, CloudNotFoundError } from './types';
+import { CloudDriver, CloudEntry, CloudNotFoundError, rangeBody } from './types';
 
 const RPC_API = 'https://api.dropboxapi.com/2';
 const CONTENT_API = 'https://content.dropboxapi.com/2';
@@ -7,6 +7,11 @@ const CONTENT_API = 'https://content.dropboxapi.com/2';
 function dbxPath(p: string): string {
   const norm = (p || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').replace(/\/+/g, '/');
   return norm ? `/${norm}` : '';
+}
+
+/** HTTP headers must be ASCII, so other characters are sent as JSON escapes. */
+function apiArg(value: unknown): string {
+  return JSON.stringify(value).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
 
 export class DropboxWebDriver implements CloudDriver {
@@ -46,7 +51,7 @@ export class DropboxWebDriver implements CloudDriver {
       method: 'POST',
       headers: await this.headers({
         'Content-Type': 'application/octet-stream',
-        'Dropbox-API-Arg': JSON.stringify({ path: p, mode: 'overwrite', mute: true }),
+        'Dropbox-API-Arg': apiArg({ path: p, mode: 'overwrite', mute: true }),
       }),
       body: bodyData,
     });
@@ -58,12 +63,38 @@ export class DropboxWebDriver implements CloudDriver {
     const resp = await fetch(`${CONTENT_API}/files/download`, {
       method: 'POST',
       headers: await this.headers({
-        'Dropbox-API-Arg': JSON.stringify({ path: p }),
+        'Dropbox-API-Arg': apiArg({ path: p }),
       }),
     });
     if (resp.status === 409) throw new CloudNotFoundError(remotePath);
     if (!resp.ok) throw new Error(`Dropbox download failed (${resp.status})`);
     return new Uint8Array(await resp.arrayBuffer());
+  }
+
+  async downloadRange(remotePath: string, start: number, length: number): Promise<Uint8Array> {
+    const resp = await fetch(`${CONTENT_API}/files/download`, {
+      method: 'POST',
+      headers: await this.headers({
+        'Dropbox-API-Arg': apiArg({ path: dbxPath(remotePath) }),
+        Range: `bytes=${start}-${start + length - 1}`,
+      }),
+    });
+    if (resp.status === 409) throw new CloudNotFoundError(remotePath);
+    if (!resp.ok) throw new Error(`Dropbox download failed (${resp.status})`);
+    return rangeBody(resp, start, length);
+  }
+
+  async copyFile(fromPath: string, toPath: string): Promise<void> {
+    const resp = await fetch(`${RPC_API}/files/copy_v2`, {
+      method: 'POST',
+      headers: await this.headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ from_path: dbxPath(fromPath), to_path: dbxPath(toPath), autorename: false }),
+    });
+    if (resp.ok) return;
+    const text = await resp.text();
+    // Already copied by an earlier, interrupted import.
+    if (resp.status === 409 && text.includes('conflict')) return;
+    throw new Error(`Dropbox copy failed (${resp.status})`);
   }
 
   async listDir(remoteDir: string): Promise<CloudEntry[]> {

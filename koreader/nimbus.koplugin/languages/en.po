@@ -71,12 +71,6 @@ msgstr "Authorization code expired. Please try again."
 msgid "Auto"
 msgstr "Auto"
 
-msgid "Auto-Download New Books"
-msgstr "Auto-Download New Books"
-
-msgid "Automatically download newly added cloud books to this device"
-msgstr "Automatically download newly added cloud books to this device"
-
 msgid "Back"
 msgstr "Back"
 
@@ -311,9 +305,6 @@ msgstr "Download failed (%s): %s"
 msgid "Downloaded"
 msgstr "Downloaded"
 
-msgid "Downloaded %d new book(s) from Nimbus Cloud."
-msgstr "Downloaded %d new book(s) from Nimbus Cloud."
-
 msgid "Downloaded %d of %d book(s)."
 msgstr "Downloaded %d of %d book(s)."
 
@@ -475,9 +466,6 @@ msgstr "Merging reading progress..."
 
 msgid "Microsoft OneDrive"
 msgstr "Microsoft OneDrive"
-
-msgid "Name of root folder on cloud storage:"
-msgstr "Name of root folder on cloud storage:"
 
 msgid "Next ›"
 msgstr "Next ›"
@@ -658,12 +646,6 @@ msgstr "Reading Sync"
 
 msgid "Reading sync complete."
 msgstr "Reading sync complete."
-
-msgid "Remote Folder"
-msgstr "Remote Folder"
-
-msgid "Remote Nimbus Folder"
-msgstr "Remote Nimbus Folder"
 
 msgid "Remove local files for %d book(s) in '%s'? They remain safe in Nimbus Cloud."
 msgstr "Remove local files for %d book(s) in '%s'? They remain safe in Nimbus Cloud."
@@ -1133,3 +1115,156 @@ msgstr "Remove"
 
 msgid "Show all"
 msgstr "Show all"
+
+msgid "Google Drive doesn't let Nimbus see books you added yourself. Upload them through Nimbus instead."
+msgstr "Google Drive doesn't let Nimbus see books you added yourself. Upload them through Nimbus instead."
+
+msgid "Calibre Library?"
+msgstr "Calibre Library?"
+
+msgid "Nimbus Folder"
+msgstr "Nimbus Folder"
+
+msgid "Use anyway"
+msgstr "Use anyway"
+
+msgid "Checking folder..."
+msgstr "Checking folder..."
+
+msgid "Import Books from Your Cloud"
+msgstr "Import Books from Your Cloud"
+
+msgid "This looks like a Calibre library. Nimbus would add its own files to it. To bring these books into Nimbus, import them instead."
+msgstr "This looks like a Calibre library. Nimbus would add its own files to it. To bring these books into Nimbus, import them instead."
+
+msgid "Where Nimbus keeps its own books and data. To bring in books you already have, use Import Books from Your Cloud instead."
+msgstr "Where Nimbus keeps its own books and data. To bring in books you already have, use Import Books from Your Cloud instead."
+
+msgid "Import these books"
+msgstr "Import these books"
+
+msgid "%d folder(s) so far"
+msgstr "%d folder(s) so far"
+
+msgid "Start"
+msgstr "Start"
+
+msgid "…and %d more"
+msgstr "…and %d more"
+
+msgid "Go into the folder that holds your books, then choose Import from here."
+msgstr "Go into the folder that holds your books, then choose Import from here."
+
+msgid "Books Nimbus already has are skipped. Keep the device awake and connected until it finishes."
+msgstr "Books Nimbus already has are skipped. Keep the device awake and connected until it finishes."
+
+msgid "%d book(s) were imported before and will be skipped."
+msgstr "%d book(s) were imported before and will be skipped."
+
+msgid "Import the folder again to carry on."
+msgstr "Import the folder again to carry on."
+
+msgid "Could not look through the folder: %s"
+msgstr "Could not look through the folder: %s"
+
+msgid "For a library this size, the web app is much faster."
+msgstr "For a library this size, the web app is much faster."
+
+msgid "Choose a folder"
+msgstr "Choose a folder"
+
+msgid "Import stopped. %d book(s) imported."
+msgstr "Import stopped. %d book(s) imported."
+
+msgid "Only folders inside Nimbus's own Dropbox folder (under Apps) are shown."
+msgstr "Only folders inside Nimbus's own Dropbox folder (under Apps) are shown."
+
+msgid "Your cloud storage will use about %s more."
+msgstr "Your cloud storage will use about %s more."
+
+msgid "Import from here"
+msgstr "Import from here"
+
+msgid "Choose a Folder to Import"
+msgstr "Choose a Folder to Import"
+
+msgid "%d book(s) could not be imported:"
+msgstr "%d book(s) could not be imported:"
+
+msgid "Loading folders..."
+msgstr "Loading folders..."
+
+msgid "Looking through the folder..."
+msgstr "Looking through the folder..."
+
+msgid "Import finished. %d book(s) imported."
+msgstr "Import finished. %d book(s) imported."
+
+msgid "%d book(s) to import, about %s."
+msgstr "%d book(s) to import, about %s."
+
+msgid "Importing %d of %d..."
+msgstr "Importing %d of %d..."
+
+msgid "Import %d"
+msgstr "Import %d"
+
+msgid "Stop"
+msgstr "Stop"
+
+msgid "%d book(s) were already in Nimbus and were skipped."
+msgstr "%d book(s) were already in Nimbus and were skipped."
+
+msgid "Books in a Calibre library get their titles, authors, series and covers from Calibre."
+msgstr "Books in a Calibre library get their titles, authors, series and covers from Calibre."
+
+msgid "Top of your cloud storage"
+msgstr "Top of your cloud storage"
+
+msgid "Choose a folder that does not hold, and is not inside, your Nimbus folder."
+msgstr "Choose a folder that does not hold, and is not inside, your Nimbus folder."
+
+msgid "No new books to import."
+msgstr "No new books to import."
+
+msgid "%d book(s) were imported before."
+msgstr "%d book(s) were imported before."
+
+msgid "No books in Cloud yet.\n\nUpload books from this device with ⋯ → Upload Books, or import books that are already in your cloud storage, such as a Calibre library."
+msgstr "No books in Cloud yet.\n\nUpload books from this device with ⋯ → Upload Books, or import books that are already in your cloud storage, such as a Calibre library."
+
+msgid "Import books"
+msgstr "Import books"
+
+msgid "Already have books in this cloud storage, such as a Calibre library? Nimbus can import them into your library. You can also do this later from ⋯ → Import from Cloud Folder."
+msgstr "Already have books in this cloud storage, such as a Calibre library? Nimbus can import them into your library. You can also do this later from ⋯ → Import from Cloud Folder."
+
+msgid "Import from Cloud Folder"
+msgstr "Import from Cloud Folder"
+
+msgid "Import from Cloud Folder..."
+msgstr "Import from Cloud Folder..."
+
+msgid "Copy books that are already in your cloud storage, such as a Calibre library, into Nimbus."
+msgstr "Copy books that are already in your cloud storage, such as a Calibre library, into Nimbus."
+
+msgid "Each book keeps its title, author and cover."
+msgstr "Each book keeps its title, author and cover."
+
+msgid "Your original folder is never changed."
+msgstr "Your original folder is never changed."
+
+msgid "Uses extra cloud storage, about the size of the books. You'll see how much first."
+msgstr "Uses extra cloud storage, about the size of the books. You'll see how much first."
+
+msgid "Added more books later? Import again; ones already imported are skipped."
+msgstr "Added more books later? Import again; ones already imported are skipped."
+
+msgid "Dropbox: put the books inside Nimbus's own folder (under Apps) first."
+msgstr "Dropbox: put the books inside Nimbus's own folder (under Apps) first."
+
+msgid "Large library?"
+msgstr "Large library?"
+
+msgid "The web app on a computer or phone is much faster. Scan the code and sign in to the same cloud account."
+msgstr "The web app on a computer or phone is much faster. Scan the code and sign in to the same cloud account."

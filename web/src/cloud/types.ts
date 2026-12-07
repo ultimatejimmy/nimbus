@@ -21,8 +21,20 @@ export interface CloudDriver {
   ensurePath(remoteDir: string): Promise<string>;
   uploadBytes(remotePath: string, data: Uint8Array | Blob, contentType?: string): Promise<void>;
   downloadBytes(remotePath: string): Promise<Uint8Array>;
+  /** Part of a file. Missing where importing is not offered (Google Drive). */
+  downloadRange?(remotePath: string, start: number, length: number): Promise<Uint8Array>;
+  /** A reader for several pieces of one file, doing any lookup once. */
+  openReader?(remotePath: string): Promise<(start: number, length: number) => Promise<Uint8Array>>;
   listDir(remoteDir: string): Promise<CloudEntry[]>;
+  /** Copies a file inside the cloud without downloading it. Throws when the provider cannot. */
+  copyFile?(fromPath: string, toPath: string): Promise<void>;
   deletePath(remotePath: string): Promise<void>;
+}
+
+/** Reads a ranged response, cutting the slice itself when the server sent the whole file. */
+export async function rangeBody(resp: Response, start: number, length: number): Promise<Uint8Array> {
+  const bytes = new Uint8Array(await resp.arrayBuffer());
+  return resp.status === 206 ? bytes : bytes.slice(start, start + length);
 }
 
 export interface OAuthTokens {
@@ -55,6 +67,8 @@ export interface BookCatalogEntry {
   /** Set when someone chose the folder, so devices do not fill in an empty one. */
   relative_dir_set_at?: string;
   metadata_source?: string;
+  /** Where an imported book came from, relative to the cloud account root. */
+  imported_from?: string;
   format: 'epub' | 'pdf' | 'cbz' | 'mobi' | 'azw3' | 'fb2';
   size_bytes: number;
   has_cover: boolean;

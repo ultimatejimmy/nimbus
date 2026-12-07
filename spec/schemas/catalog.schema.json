@@ -33,6 +33,7 @@
           "filename": { "type": "string", "minLength": 1 },
           "relative_dir": { "type": "string" },
           "relative_dir_set_at": { "type": "string", "format": "date-time" },
+          "imported_from": { "type": "string" },
           "format": { "type": "string", "enum": ["epub", "pdf", "cbz", "mobi", "azw3", "fb2"] },
           "size_bytes": { "type": "integer", "minimum": 0 },
           "has_cover": { "type": "boolean" },

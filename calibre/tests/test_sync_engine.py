@@ -59,6 +59,30 @@ class InMemoryDriver(BaseCloudDriver):
 
 
 class TestSyncEngine(unittest.TestCase):
+    def test_fields_from_other_apps_survive_calibre(self):
+        drv = InMemoryDriver()
+        fs = RootPrefixedFS(drv, "Nimbus")
+        with tempfile.NamedTemporaryFile(suffix=".epub", delete=False) as tf:
+            tf.write(b"PKimported" * 100)
+            epub_path = tf.name
+        try:
+            meta = {"title": "Dune", "authors": ["Frank Herbert"], "format": "epub"}
+            book_id, _, catalog = push_book(fs, "Calibre-Test_0001", meta, epub_path)
+            catalog["books"][book_id]["imported_from"] = "Library/Dune.epub"
+            _, entry, catalog = push_book(
+                fs, "Calibre-Test_0001", dict(meta, nimbus_id=book_id), epub_path, catalog=catalog
+            )
+            self.assertEqual(entry["imported_from"], "Library/Dune.epub")
+            update_metadata_and_covers(
+                fs,
+                "Calibre-Test_0001",
+                [{"cid": 1, "meta": meta, "identifiers": {"nimbus": book_id}}],
+                catalog=catalog,
+            )
+            self.assertEqual(catalog["books"][book_id]["imported_from"], "Library/Dune.epub")
+        finally:
+            os.unlink(epub_path)
+
     def test_push_and_pull_round_trip(self):
         drv = InMemoryDriver()
         fs = RootPrefixedFS(drv, "Nimbus")

@@ -181,7 +181,6 @@ local DIAGNOSTIC_SETTING_KEYS = {
     library_view_mode = true,
     library_filter = true,
     library_active_tab = true,
-    auto_download_new_books = true,
 }
 
 function Logger.writeDiagnosticBundle(version, platform, options, traceback)

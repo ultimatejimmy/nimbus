@@ -682,24 +682,51 @@ function UISettings.showSettingsDialog(on_finish_cb)
                                 end)
                             end)
                         end))
-                    table.insert(vg, Widgets.createSettingRow(_("Remote Folder"),
+                    table.insert(vg, Widgets.createSettingRow(_("Nimbus Folder"),
                         rightChevron(cfg.remote_root or Constants.DEFAULT_REMOTE_ROOT, false), inner_w, function()
                             closeDlg()
                             Widgets.showInputDialog{
-                                title = _("Remote Nimbus Folder"),
-                                description = _("Name of root folder on cloud storage:"),
+                                title = _("Nimbus Folder"),
+                                description = _("Where Nimbus keeps its own books and data. To bring in books you already have, use Import Books from Your Cloud instead."),
                                 input = cfg.remote_root or Constants.DEFAULT_REMOTE_ROOT,
                                 on_cancel = reopen,
                                 on_submit = function(v)
                                     local next_root = tostring(v or ""):gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", ""):gsub("^%s+", ""):gsub("%s+$", "")
-                                    if next_root ~= "" and next_root ~= (cfg.remote_root or Constants.DEFAULT_REMOTE_ROOT) then
+                                    if next_root == "" or next_root == (cfg.remote_root or Constants.DEFAULT_REMOTE_ROOT) then
+                                        return reopen()
+                                    end
+                                    local function useIt()
                                         cfg.remote_root = next_root
                                         Settings.save(cfg)
                                         Sync.clearCachedCatalog()
+                                        reopen()
                                     end
-                                    reopen()
+                                    -- Nimbus adds its own files there, which does not belong in a Calibre library.
+                                    local UIImport = require("nimbus_ui_import")
+                                    Widgets.showToast(_("Checking folder..."), 30)
+                                    UIManager:scheduleIn(0.1, function()
+                                        local is_library = UIImport.looksLikeLibrary(next_root)
+                                        Widgets.closeToast()
+                                        if not is_library then return useIt() end
+                                        Widgets.showCardDialog{
+                                            title = _("Calibre Library?"),
+                                            body_text = _("This looks like a Calibre library. Nimbus would add its own files to it. To bring these books into Nimbus, import them instead."),
+                                            on_close = reopen,
+                                            buttons = {
+                                                { text = _("Use anyway"), callback = useIt },
+                                                { text = _("Import these books"), is_primary = true, callback = function()
+                                                    UIImport.importFolder(next_root, reopen)
+                                                end },
+                                            },
+                                        }
+                                    end)
                                 end,
                             }
+                        end))
+                    table.insert(vg, Widgets.createSettingRow(_("Import Books from Your Cloud"),
+                        rightChevron(_("Start"), false), inner_w, function()
+                            closeDlg()
+                            require("nimbus_ui_import").show(reopen)
                         end))
                 end
                 return vg
@@ -733,18 +760,6 @@ function UISettings.showSettingsDialog(on_finish_cb)
                     function()
                         closeDlg()
                         cfg.use_as_home_screen = not (cfg.use_as_home_screen == true)
-                        Settings.save(cfg)
-                        reopen()
-                    end
-                ))
-                table.insert(vg, Widgets.createCheckboxRow(
-                    _("Auto-Download New Books"),
-                    _("Automatically download newly added cloud books to this device"),
-                    cfg.auto_download_new_books ~= false,
-                    inner_w,
-                    function()
-                        closeDlg()
-                        cfg.auto_download_new_books = not (cfg.auto_download_new_books ~= false)
                         Settings.save(cfg)
                         reopen()
                     end

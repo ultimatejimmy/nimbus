@@ -158,7 +158,7 @@ export const ConnectModal: React.FC<Props> = ({ config, onSaveConfig, onClose })
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Remote Root Folder</label>
+            <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Nimbus Folder</label>
             <input
               value={remoteRoot}
               onChange={(e) => setRemoteRoot(e.target.value)}

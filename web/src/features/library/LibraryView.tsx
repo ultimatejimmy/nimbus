@@ -45,6 +45,8 @@ interface Props {
   onDeleteFromCloud: (book: BookCatalogEntry) => Promise<void>;
   onMergeDuplicates: (groups: BookCatalogEntry[][], preferredKeepIds?: Record<string, string>) => Promise<void>;
   onUploadFiles: (files: FileList, relativeDir: string) => Promise<void>;
+  /** Opens Import Books from Your Cloud; missing where importing is not offered (Google Drive). */
+  onImport?: () => void;
   folders: LibraryFolders;
 }
 
@@ -59,6 +61,7 @@ export const LibraryView: React.FC<Props> = ({
   onDeleteFromCloud,
   onMergeDuplicates,
   onUploadFiles,
+  onImport,
   folders,
 }) => {
   const [filter, setFilter] = useState<FilterTab>('all');
@@ -272,6 +275,12 @@ export const LibraryView: React.FC<Props> = ({
               e.target.value = '';
             }}
           />
+          {onImport && (
+            <button onClick={onImport} className={secondaryButton} title="Copy books that are already in your cloud storage into Nimbus">
+              <FolderInput className="h-4 w-4" />
+              Import from Cloud
+            </button>
+          )}
           <button
             onClick={() => fileRef.current?.click()}
             className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
@@ -357,7 +366,7 @@ export const LibraryView: React.FC<Props> = ({
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-16 text-center text-slate-500 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
           <BookOpen className="mx-auto mb-3 h-10 w-10 text-slate-400 dark:text-slate-600" />
           <p className="font-medium text-slate-700 dark:text-slate-300">
-            {folderView && dir ? 'This folder is empty' : 'No books match your filter'}
+            {folderView && dir ? 'This folder is empty' : books.length === 0 ? 'No books yet' : 'No books match your filter'}
           </p>
           <p className="mt-1 text-xs">
             {folderView && dir
@@ -366,6 +375,15 @@ export const LibraryView: React.FC<Props> = ({
                 : 'Move books here, or drag & drop a book here to upload it.'
               : 'Drag & drop an EPUB, PDF, or CBZ here to upload to Nimbus Cloud.'}
           </p>
+          {books.length === 0 && onImport && (
+            <div className="mt-5 space-y-2">
+              <p className="text-xs">Already have books in your cloud storage, such as a Calibre library?</p>
+              <button onClick={onImport} className={`${secondaryButton} mx-auto`}>
+                <FolderInput className="h-4 w-4" />
+                Import from Cloud
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">

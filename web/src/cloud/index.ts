@@ -22,6 +22,45 @@ export class RootPrefixedCloudFS {
     return rel ? `${this.root}/${rel}` : this.root;
   }
 
+  get rootPath(): string {
+    return this.root;
+  }
+
+  /** The whole cloud account, for reading folders to import from. */
+  account(): RootPrefixedCloudFS {
+    return new RootPrefixedCloudFS(this.driver, '');
+  }
+
+  get canImport(): boolean {
+    return !!this.driver.downloadRange;
+  }
+
+  downloadRange(relPath: string, start: number, length: number): Promise<Uint8Array> {
+    if (!this.driver.downloadRange) return Promise.reject(new Error('Partial downloads are not supported'));
+    return this.driver.downloadRange(this.full(relPath), start, length);
+  }
+
+  openReader(relPath: string): Promise<(start: number, length: number) => Promise<Uint8Array>> {
+    if (this.driver.openReader) return this.driver.openReader(this.full(relPath));
+    return Promise.resolve((start, length) => this.downloadRange(relPath, start, length));
+  }
+
+  /**
+   * Copies a file from anywhere in the cloud account into the Nimbus folder: inside the cloud when
+   * the provider can, else through the browser.
+   */
+  async copyIntoNimbus(accountPath: string, toRel: string): Promise<void> {
+    if (this.driver.copyFile) {
+      try {
+        await this.driver.copyFile(normPath(accountPath), this.full(toRel));
+        return;
+      } catch (err) {
+        console.warn('Cloud copy failed, copying through the browser instead', err);
+      }
+    }
+    await this.uploadBytes(toRel, await this.driver.downloadBytes(normPath(accountPath)), 'application/octet-stream');
+  }
+
   testConnection(): Promise<string> {
     return this.driver.testConnection();
   }

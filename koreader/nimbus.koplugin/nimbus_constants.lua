@@ -17,6 +17,7 @@ Constants.CLOUD_PROVIDERS = {
 }
 
 Constants.DEFAULT_REMOTE_ROOT = "Nimbus"
+Constants.WEB_APP_URL = "https://ultimatejimmy.github.io/nimbus/"
 
 -- OAuth2 app registrations (installed-app / device-code flow — client_id is public by design)
 -- Isolated here so dedicated Nimbus OAuth apps can be swapped in at any time.

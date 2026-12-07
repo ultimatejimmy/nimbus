@@ -150,6 +150,7 @@ local test_files = {
     "tests/nimbus_logger_test.lua",
     "tests/nimbus_merge_test.lua",
     "tests/nimbus_hash_test.lua",
+    "tests/nimbus_import_test.lua",
     "tests/nimbus_matcher_test.lua",
     "tests/nimbus_drivers_test.lua",
     "tests/nimbus_settings_test.lua",

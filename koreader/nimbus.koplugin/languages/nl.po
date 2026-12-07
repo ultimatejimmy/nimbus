@@ -93,14 +93,6 @@ msgstr "Autorisatiecode verlopen. Probeer het opnieuw."
 msgid "Auto"
 msgstr "Automatisch"
 
-# en-hash: d3dadf97fd30dadf5285df3900c8108b
-msgid "Auto-Download New Books"
-msgstr "Nieuwe boeken automatisch downloaden"
-
-# en-hash: 7b96aaf200aeaf7f5a163f37bcb81739
-msgid "Automatically download newly added cloud books to this device"
-msgstr "Nieuw toegevoegde cloudboeken automatisch downloaden naar dit apparaat"
-
 # en-hash: 0557fa923dcee4d0f86b1409f5c2167f
 msgid "Back"
 msgstr "Terug"
@@ -413,10 +405,6 @@ msgstr "Download mislukt (%s): %s"
 msgid "Downloaded"
 msgstr "Gedownload"
 
-# en-hash: 6c88a6186537f17a8ac6f8762d16bc34
-msgid "Downloaded %d new book(s) from Nimbus Cloud."
-msgstr "%d nieuw(e) boek(en) gedownload van Nimbus Cloud."
-
 # en-hash: c5f3d24892ba65c944f3592e82f3af11
 msgid "Downloaded %d of %d book(s)."
 msgstr "%d van %d boek(en) gedownload."
@@ -632,10 +620,6 @@ msgstr "Leesvoortgang samenvoegen..."
 # en-hash: 6c73f3c18d099f906e1bebe11e3e9ff9
 msgid "Microsoft OneDrive"
 msgstr "Microsoft OneDrive"
-
-# en-hash: e0a027725859449b4131752f798814af
-msgid "Name of root folder on cloud storage:"
-msgstr "Naam van hoofdmap op cloudopslag:"
 
 # en-hash: 2d688f4d101a8d1fcb5672e879ffed68
 msgid "Next ›"
@@ -876,14 +860,6 @@ msgstr "Leessynchronisatie"
 # en-hash: af7f69c980573c303441c63bd3fcc4d5
 msgid "Reading sync complete."
 msgstr "Leessynchronisatie voltooid."
-
-# en-hash: 836c2187c50a1fc0c378b80c5f6d2db0
-msgid "Remote Folder"
-msgstr "Externe map"
-
-# en-hash: 14e0bd8a97d6c3e0e51c5a5f3a569670
-msgid "Remote Nimbus Folder"
-msgstr "Externe Nimbus-map"
 
 # en-hash: 737891046a39e9d0a26cd9903a100207
 msgid "Remove local files for %d book(s) in '%s'? They remain safe in Nimbus Cloud."
@@ -1468,3 +1444,207 @@ msgstr "Verwijderen"
 # en-hash: eb92025cb8c66f1850c13a9b602a1856
 msgid "Show all"
 msgstr "Alles tonen"
+
+# en-hash: 3f5d39486bdc26ee74b5f75a72bbe159
+msgid "Google Drive doesn't let Nimbus see books you added yourself. Upload them through Nimbus instead."
+msgstr "Google Drive laat Nimbus geen boeken zien die je zelf hebt toegevoegd. Upload ze in plaats daarvan via Nimbus."
+
+# en-hash: 81460f4c84627965e6c83daca7f00037
+msgid "Calibre Library?"
+msgstr "Calibre-bibliotheek?"
+
+# en-hash: d50a0a1ade018633b7c3deb8ca3a16b1
+msgid "Nimbus Folder"
+msgstr "Nimbus-map"
+
+# en-hash: a339e9d0a8d75abce9d8f40c38fe8777
+msgid "Use anyway"
+msgstr "Toch gebruiken"
+
+# en-hash: b3cf439cb860fd9053546a415fa25fe1
+msgid "Checking folder..."
+msgstr "Map controleren..."
+
+# en-hash: 83d6a7ba54c507b2ccb7d14d0ca96f5b
+msgid "Import Books from Your Cloud"
+msgstr "Boeken uit je cloud importeren"
+
+# en-hash: 092c6820019a5dc2ef0a562518fc211c
+msgid "This looks like a Calibre library. Nimbus would add its own files to it. To bring these books into Nimbus, import them instead."
+msgstr "Dit lijkt een Calibre-bibliotheek. Nimbus zou er eigen bestanden aan toevoegen. Importeer deze boeken liever om ze in Nimbus te krijgen."
+
+# en-hash: a26e126e0a0893aa32f85eebfefc6f57
+msgid "Where Nimbus keeps its own books and data. To bring in books you already have, use Import Books from Your Cloud instead."
+msgstr "Waar Nimbus zijn eigen boeken en gegevens bewaart. Boeken die je al hebt, haal je binnen met \"Boeken uit je cloud importeren\"."
+
+# en-hash: fbe27155a791c5f01254c3c3c5060540
+msgid "Import these books"
+msgstr "Deze boeken importeren"
+
+# en-hash: 1a0e6ff89646449cd2a5f852e5e43a7c
+msgid "%d folder(s) so far"
+msgstr "%d map(pen) tot nu toe"
+
+# en-hash: a6122a65eaa676f700ae68d393054a37
+msgid "Start"
+msgstr "Starten"
+
+# en-hash: 1e2f63a09beb865dca604af44d12ee00
+msgid "…and %d more"
+msgstr "…en nog %d"
+
+# en-hash: fb5c8ce6102e70cd774edfd2edd10fc7
+msgid "Go into the folder that holds your books, then choose Import from here."
+msgstr "Open de map met je boeken en kies dan \"Hiervandaan importeren\"."
+
+# en-hash: 10cac8f0402bfea1b1007d875a9467ec
+msgid "Books Nimbus already has are skipped. Keep the device awake and connected until it finishes."
+msgstr "Boeken die Nimbus al heeft, worden overgeslagen. Houd het apparaat wakker en verbonden tot het klaar is."
+
+# en-hash: 94c1e7b64c76ce7012f1a1659cc52a14
+msgid "%d book(s) were imported before and will be skipped."
+msgstr "%d boek(en) zijn al eerder geïmporteerd en worden overgeslagen."
+
+# en-hash: fb48f8cfe7e40d9dc39cd81aa88bee96
+msgid "Import the folder again to carry on."
+msgstr "Importeer de map opnieuw om verder te gaan."
+
+# en-hash: 6ba6b7c1720742f7b3616e3ebc7bd2a5
+msgid "Could not look through the folder: %s"
+msgstr "De map kon niet worden doorzocht: %s"
+
+# en-hash: c14bad0730b78a52b68a95b20348639b
+msgid "For a library this size, the web app is much faster."
+msgstr "Voor een bibliotheek van deze omvang is de webapp veel sneller."
+
+# en-hash: 284e8cc8807b09336f9742478fb3506b
+msgid "Choose a folder"
+msgstr "Map kiezen"
+
+# en-hash: c0c5605265b666c73b3f68fa673cbb68
+msgid "Import stopped. %d book(s) imported."
+msgstr "Importeren gestopt. %d boek(en) geïmporteerd."
+
+# en-hash: aa54b94e88f44f49728fd1b8e6b1f0aa
+msgid "Only folders inside Nimbus's own Dropbox folder (under Apps) are shown."
+msgstr "Alleen mappen in de eigen Dropbox-map van Nimbus (onder Apps) worden getoond."
+
+# en-hash: 78988b82ee0f1ab888c000791d68fcbe
+msgid "Your cloud storage will use about %s more."
+msgstr "Je cloudopslag gebruikt dan ongeveer %s meer."
+
+# en-hash: 26398e509cfcb6dffc0f6f697dd320cb
+msgid "Import from here"
+msgstr "Hiervandaan importeren"
+
+# en-hash: 2fc2e582f134130b1a812c06ac39615f
+msgid "Choose a Folder to Import"
+msgstr "Map kiezen om te importeren"
+
+# en-hash: a6fe5d974051ae6a1a84f1c4b8562900
+msgid "%d book(s) could not be imported:"
+msgstr "%d boek(en) konden niet worden geïmporteerd:"
+
+# en-hash: eed63f5e6c0eed3660954f4db33c341d
+msgid "Loading folders..."
+msgstr "Mappen laden..."
+
+# en-hash: 371eba382c5c3933fdae745b78a00e7a
+msgid "Looking through the folder..."
+msgstr "Map doorzoeken..."
+
+# en-hash: d4f8087727396e798438b0c3aaef2233
+msgid "Import finished. %d book(s) imported."
+msgstr "Importeren klaar. %d boek(en) geïmporteerd."
+
+# en-hash: 35de0ae9e763fa580aff671135d30f43
+msgid "%d book(s) to import, about %s."
+msgstr "%d boek(en) te importeren, ongeveer %s."
+
+# en-hash: 5a11c7c3a94bb379d0594068467d3402
+msgid "Importing %d of %d..."
+msgstr "%d van %d importeren..."
+
+# en-hash: e6a83b780cbd5ae66d0ea9f57a091d57
+msgid "Import %d"
+msgstr "%d importeren"
+
+# en-hash: 11a755d598c0c417f9a36758c3da7481
+msgid "Stop"
+msgstr "Stoppen"
+
+# en-hash: 0f33cb91d2d379d97b717304eac6f70b
+msgid "%d book(s) were already in Nimbus and were skipped."
+msgstr "%d boek(en) stonden al in Nimbus en zijn overgeslagen."
+
+# en-hash: cb9f59c4d336fcd84089064eddfd195e
+msgid "Books in a Calibre library get their titles, authors, series and covers from Calibre."
+msgstr "Boeken uit een Calibre-bibliotheek krijgen hun titel, auteur, reeks en omslag van Calibre."
+
+# en-hash: 50fb75a98b8df689e11a1ffa415674af
+msgid "Top of your cloud storage"
+msgstr "Bovenste niveau van je cloudopslag"
+
+# en-hash: be30518d7b4d6919ae5db123cb286d32
+msgid "Choose a folder that does not hold, and is not inside, your Nimbus folder."
+msgstr "Kies een map die je Nimbus-map niet bevat en er ook niet in staat."
+
+# en-hash: 7111e98685dd96d38bef1eaf4c8898dc
+msgid "No new books to import."
+msgstr "Geen nieuwe boeken om te importeren."
+
+# en-hash: 1373f1eef6f0db671efac316d7c186d8
+msgid "%d book(s) were imported before."
+msgstr "%d boek(en) zijn al eerder geïmporteerd."
+
+# en-hash: 13d75f7f3914e0340a3f1b73e9e9c582
+msgid "No books in Cloud yet.\n\nUpload books from this device with ⋯ → Upload Books, or import books that are already in your cloud storage, such as a Calibre library."
+msgstr "Nog geen boeken in de cloud.\n\nUpload boeken vanaf dit apparaat met ⋯ → Boeken uploaden, of importeer boeken die al in je cloudopslag staan, zoals een Calibre-bibliotheek."
+
+# en-hash: a8dc333952949096e2a8650768798fa4
+msgid "Import books"
+msgstr "Boeken importeren"
+
+# en-hash: 43e22fa3bc47ba5a3c5d9ab3cfff2b10
+msgid "Already have books in this cloud storage, such as a Calibre library? Nimbus can import them into your library. You can also do this later from ⋯ → Import from Cloud Folder."
+msgstr "Heb je al boeken in deze cloudopslag, zoals een Calibre-bibliotheek? Nimbus kan ze in je bibliotheek importeren. Je kunt dit ook later doen via ⋯ → Importeren uit cloudmap."
+
+# en-hash: 4a646437d1093083ba5b465111cb57a3
+msgid "Import from Cloud Folder"
+msgstr "Importeren uit cloudmap"
+
+# en-hash: 513d56727c72275cf14e9a62fd78f073
+msgid "Import from Cloud Folder..."
+msgstr "Importeren uit cloudmap..."
+
+# en-hash: 8d40eddbc1784c17cec0d7d04407e092
+msgid "Copy books that are already in your cloud storage, such as a Calibre library, into Nimbus."
+msgstr "Kopieer boeken die al in je cloudopslag staan, zoals een Calibre-bibliotheek, naar Nimbus."
+
+# en-hash: 7d75950268a9b42baec8b8515383f057
+msgid "Each book keeps its title, author and cover."
+msgstr "Elk boek houdt zijn titel, auteur en omslag."
+
+# en-hash: 6dba515512a9d3f0f2d33a36b1511c32
+msgid "Your original folder is never changed."
+msgstr "Je oorspronkelijke map verandert nooit."
+
+# en-hash: b909070530f4cf2befa6d978da701cc2
+msgid "Uses extra cloud storage, about the size of the books. You'll see how much first."
+msgstr "Gebruikt extra cloudopslag, ongeveer zoveel als de boeken. Je ziet eerst hoeveel."
+
+# en-hash: 1685f86db4dfda5b616146e42aaf3451
+msgid "Added more books later? Import again; ones already imported are skipped."
+msgstr "Later meer boeken toegevoegd? Importeer opnieuw; al geïmporteerde worden overgeslagen."
+
+# en-hash: af9a733a0c4ffcf0e9154246056e7102
+msgid "Dropbox: put the books inside Nimbus's own folder (under Apps) first."
+msgstr "Dropbox: zet de boeken eerst in de eigen map van Nimbus (onder Apps)."
+
+# en-hash: bb56edeb39d9e621c06dc22c6eba08d6
+msgid "Large library?"
+msgstr "Grote bibliotheek?"
+
+# en-hash: 9d26563e34ff023ddafe7d1ac9cb92e9
+msgid "The web app on a computer or phone is much faster. Scan the code and sign in to the same cloud account."
+msgstr "De webapp op een computer of telefoon is veel sneller. Scan de code en log in bij hetzelfde cloudaccount."

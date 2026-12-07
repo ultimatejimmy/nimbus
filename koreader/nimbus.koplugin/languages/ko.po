@@ -93,14 +93,6 @@ msgstr "인증 코드가 만료되었습니다. 다시 시도해 주세요."
 msgid "Auto"
 msgstr "자동"
 
-# en-hash: d3dadf97fd30dadf5285df3900c8108b
-msgid "Auto-Download New Books"
-msgstr "새 도서 자동 다운로드"
-
-# en-hash: 7b96aaf200aeaf7f5a163f37bcb81739
-msgid "Automatically download newly added cloud books to this device"
-msgstr "새로 추가된 클라우드 도서를 이 기기에 자동으로 다운로드합니다"
-
 # en-hash: 0557fa923dcee4d0f86b1409f5c2167f
 msgid "Back"
 msgstr "뒤로"
@@ -413,10 +405,6 @@ msgstr "다운로드 실패 (%s): %s"
 msgid "Downloaded"
 msgstr "다운로드됨"
 
-# en-hash: 6c88a6186537f17a8ac6f8762d16bc34
-msgid "Downloaded %d new book(s) from Nimbus Cloud."
-msgstr "Nimbus Cloud에서 새 도서 %d권을 다운로드했습니다."
-
 # en-hash: c5f3d24892ba65c944f3592e82f3af11
 msgid "Downloaded %d of %d book(s)."
 msgstr "%d/%d권의 도서를 다운로드했습니다."
@@ -632,10 +620,6 @@ msgstr "읽기 진행 상황 병합 중..."
 # en-hash: 6c73f3c18d099f906e1bebe11e3e9ff9
 msgid "Microsoft OneDrive"
 msgstr "Microsoft OneDrive"
-
-# en-hash: e0a027725859449b4131752f798814af
-msgid "Name of root folder on cloud storage:"
-msgstr "클라우드 저장소의 최상위 폴더 이름:"
 
 # en-hash: 2d688f4d101a8d1fcb5672e879ffed68
 msgid "Next ›"
@@ -876,14 +860,6 @@ msgstr "독서 동기화"
 # en-hash: af7f69c980573c303441c63bd3fcc4d5
 msgid "Reading sync complete."
 msgstr "독서 동기화가 완료되었습니다."
-
-# en-hash: 836c2187c50a1fc0c378b80c5f6d2db0
-msgid "Remote Folder"
-msgstr "원격 폴더"
-
-# en-hash: 14e0bd8a97d6c3e0e51c5a5f3a569670
-msgid "Remote Nimbus Folder"
-msgstr "원격 Nimbus 폴더"
 
 # en-hash: 737891046a39e9d0a26cd9903a100207
 msgid "Remove local files for %d book(s) in '%s'? They remain safe in Nimbus Cloud."
@@ -1468,3 +1444,207 @@ msgstr "삭제"
 # en-hash: eb92025cb8c66f1850c13a9b602a1856
 msgid "Show all"
 msgstr "모두 보기"
+
+# en-hash: 3f5d39486bdc26ee74b5f75a72bbe159
+msgid "Google Drive doesn't let Nimbus see books you added yourself. Upload them through Nimbus instead."
+msgstr "Google Drive에서는 직접 추가한 책을 Nimbus가 볼 수 없습니다. 대신 Nimbus를 통해 업로드하세요."
+
+# en-hash: 81460f4c84627965e6c83daca7f00037
+msgid "Calibre Library?"
+msgstr "Calibre 라이브러리인가요?"
+
+# en-hash: d50a0a1ade018633b7c3deb8ca3a16b1
+msgid "Nimbus Folder"
+msgstr "Nimbus 폴더"
+
+# en-hash: a339e9d0a8d75abce9d8f40c38fe8777
+msgid "Use anyway"
+msgstr "그래도 사용"
+
+# en-hash: b3cf439cb860fd9053546a415fa25fe1
+msgid "Checking folder..."
+msgstr "폴더 확인 중..."
+
+# en-hash: 83d6a7ba54c507b2ccb7d14d0ca96f5b
+msgid "Import Books from Your Cloud"
+msgstr "클라우드에서 책 가져오기"
+
+# en-hash: 092c6820019a5dc2ef0a562518fc211c
+msgid "This looks like a Calibre library. Nimbus would add its own files to it. To bring these books into Nimbus, import them instead."
+msgstr "Calibre 라이브러리처럼 보입니다. Nimbus가 여기에 자체 파일을 추가하게 됩니다. 이 책들을 Nimbus로 가져오려면 대신 가져오기를 사용하세요."
+
+# en-hash: a26e126e0a0893aa32f85eebfefc6f57
+msgid "Where Nimbus keeps its own books and data. To bring in books you already have, use Import Books from Your Cloud instead."
+msgstr "Nimbus가 자체 책과 데이터를 보관하는 곳입니다. 이미 가진 책은 \"클라우드에서 책 가져오기\"로 가져오세요."
+
+# en-hash: fbe27155a791c5f01254c3c3c5060540
+msgid "Import these books"
+msgstr "이 책 가져오기"
+
+# en-hash: 1a0e6ff89646449cd2a5f852e5e43a7c
+msgid "%d folder(s) so far"
+msgstr "지금까지 폴더 %d개"
+
+# en-hash: a6122a65eaa676f700ae68d393054a37
+msgid "Start"
+msgstr "시작"
+
+# en-hash: 1e2f63a09beb865dca604af44d12ee00
+msgid "…and %d more"
+msgstr "…외 %d개"
+
+# en-hash: fb5c8ce6102e70cd774edfd2edd10fc7
+msgid "Go into the folder that holds your books, then choose Import from here."
+msgstr "책이 있는 폴더로 들어간 다음 \"여기서 가져오기\"를 선택하세요."
+
+# en-hash: 10cac8f0402bfea1b1007d875a9467ec
+msgid "Books Nimbus already has are skipped. Keep the device awake and connected until it finishes."
+msgstr "Nimbus에 이미 있는 책은 건너뜁니다. 끝날 때까지 기기를 깨어 있고 연결된 상태로 두세요."
+
+# en-hash: 94c1e7b64c76ce7012f1a1659cc52a14
+msgid "%d book(s) were imported before and will be skipped."
+msgstr "이미 가져와서 건너뛸 책: %d권."
+
+# en-hash: fb48f8cfe7e40d9dc39cd81aa88bee96
+msgid "Import the folder again to carry on."
+msgstr "계속하려면 폴더를 다시 가져오세요."
+
+# en-hash: 6ba6b7c1720742f7b3616e3ebc7bd2a5
+msgid "Could not look through the folder: %s"
+msgstr "폴더를 살펴볼 수 없습니다: %s"
+
+# en-hash: c14bad0730b78a52b68a95b20348639b
+msgid "For a library this size, the web app is much faster."
+msgstr "이 정도 크기의 라이브러리는 웹 앱이 훨씬 빠릅니다."
+
+# en-hash: 284e8cc8807b09336f9742478fb3506b
+msgid "Choose a folder"
+msgstr "폴더 선택"
+
+# en-hash: c0c5605265b666c73b3f68fa673cbb68
+msgid "Import stopped. %d book(s) imported."
+msgstr "가져오기를 멈췄습니다. %d권을 가져왔습니다."
+
+# en-hash: aa54b94e88f44f49728fd1b8e6b1f0aa
+msgid "Only folders inside Nimbus's own Dropbox folder (under Apps) are shown."
+msgstr "Dropbox에 있는 Nimbus 전용 폴더(Apps 아래) 안의 폴더만 표시됩니다."
+
+# en-hash: 78988b82ee0f1ab888c000791d68fcbe
+msgid "Your cloud storage will use about %s more."
+msgstr "클라우드 저장소를 약 %s 더 사용하게 됩니다."
+
+# en-hash: 26398e509cfcb6dffc0f6f697dd320cb
+msgid "Import from here"
+msgstr "여기서 가져오기"
+
+# en-hash: 2fc2e582f134130b1a812c06ac39615f
+msgid "Choose a Folder to Import"
+msgstr "가져올 폴더 선택"
+
+# en-hash: a6fe5d974051ae6a1a84f1c4b8562900
+msgid "%d book(s) could not be imported:"
+msgstr "가져오지 못한 책: %d권"
+
+# en-hash: eed63f5e6c0eed3660954f4db33c341d
+msgid "Loading folders..."
+msgstr "폴더 불러오는 중..."
+
+# en-hash: 371eba382c5c3933fdae745b78a00e7a
+msgid "Looking through the folder..."
+msgstr "폴더 살펴보는 중..."
+
+# en-hash: d4f8087727396e798438b0c3aaef2233
+msgid "Import finished. %d book(s) imported."
+msgstr "가져오기 완료. %d권을 가져왔습니다."
+
+# en-hash: 35de0ae9e763fa580aff671135d30f43
+msgid "%d book(s) to import, about %s."
+msgstr "가져올 책 %d권, 약 %s."
+
+# en-hash: 5a11c7c3a94bb379d0594068467d3402
+msgid "Importing %d of %d..."
+msgstr "%d / %d 가져오는 중..."
+
+# en-hash: e6a83b780cbd5ae66d0ea9f57a091d57
+msgid "Import %d"
+msgstr "%d권 가져오기"
+
+# en-hash: 11a755d598c0c417f9a36758c3da7481
+msgid "Stop"
+msgstr "중지"
+
+# en-hash: 0f33cb91d2d379d97b717304eac6f70b
+msgid "%d book(s) were already in Nimbus and were skipped."
+msgstr "이미 Nimbus에 있어 건너뛴 책: %d권"
+
+# en-hash: cb9f59c4d336fcd84089064eddfd195e
+msgid "Books in a Calibre library get their titles, authors, series and covers from Calibre."
+msgstr "Calibre 라이브러리의 책은 제목, 저자, 시리즈, 표지를 Calibre에서 가져옵니다."
+
+# en-hash: 50fb75a98b8df689e11a1ffa415674af
+msgid "Top of your cloud storage"
+msgstr "클라우드 저장소 최상위"
+
+# en-hash: be30518d7b4d6919ae5db123cb286d32
+msgid "Choose a folder that does not hold, and is not inside, your Nimbus folder."
+msgstr "Nimbus 폴더를 포함하지 않고 그 안에 있지도 않은 폴더를 선택하세요."
+
+# en-hash: 7111e98685dd96d38bef1eaf4c8898dc
+msgid "No new books to import."
+msgstr "가져올 새 책이 없습니다."
+
+# en-hash: 1373f1eef6f0db671efac316d7c186d8
+msgid "%d book(s) were imported before."
+msgstr "이미 가져온 책: %d권"
+
+# en-hash: 13d75f7f3914e0340a3f1b73e9e9c582
+msgid "No books in Cloud yet.\n\nUpload books from this device with ⋯ → Upload Books, or import books that are already in your cloud storage, such as a Calibre library."
+msgstr "클라우드에 아직 책이 없습니다.\n\n⋯ → 책 업로드로 이 기기의 책을 올리거나, Calibre 라이브러리처럼 클라우드 저장소에 이미 있는 책을 가져오세요."
+
+# en-hash: a8dc333952949096e2a8650768798fa4
+msgid "Import books"
+msgstr "책 가져오기"
+
+# en-hash: 43e22fa3bc47ba5a3c5d9ab3cfff2b10
+msgid "Already have books in this cloud storage, such as a Calibre library? Nimbus can import them into your library. You can also do this later from ⋯ → Import from Cloud Folder."
+msgstr "이 클라우드 저장소에 Calibre 라이브러리 같은 책이 이미 있나요? Nimbus가 라이브러리로 가져올 수 있습니다. 나중에 ⋯ → 클라우드 폴더에서 가져오기에서 할 수도 있습니다."
+
+# en-hash: 4a646437d1093083ba5b465111cb57a3
+msgid "Import from Cloud Folder"
+msgstr "클라우드 폴더에서 가져오기"
+
+# en-hash: 513d56727c72275cf14e9a62fd78f073
+msgid "Import from Cloud Folder..."
+msgstr "클라우드 폴더에서 가져오기..."
+
+# en-hash: 8d40eddbc1784c17cec0d7d04407e092
+msgid "Copy books that are already in your cloud storage, such as a Calibre library, into Nimbus."
+msgstr "Calibre 라이브러리처럼 클라우드 저장소에 이미 있는 책을 Nimbus로 복사합니다."
+
+# en-hash: 7d75950268a9b42baec8b8515383f057
+msgid "Each book keeps its title, author and cover."
+msgstr "각 책의 제목, 저자, 표지가 그대로 유지됩니다."
+
+# en-hash: 6dba515512a9d3f0f2d33a36b1511c32
+msgid "Your original folder is never changed."
+msgstr "원래 폴더는 절대 바뀌지 않습니다."
+
+# en-hash: b909070530f4cf2befa6d978da701cc2
+msgid "Uses extra cloud storage, about the size of the books. You'll see how much first."
+msgstr "책 크기만큼의 클라우드 공간을 추가로 사용합니다. 먼저 용량을 보여 드립니다."
+
+# en-hash: 1685f86db4dfda5b616146e42aaf3451
+msgid "Added more books later? Import again; ones already imported are skipped."
+msgstr "나중에 책을 더 넣었나요? 다시 가져오면 이미 가져온 책은 건너뜁니다."
+
+# en-hash: af9a733a0c4ffcf0e9154246056e7102
+msgid "Dropbox: put the books inside Nimbus's own folder (under Apps) first."
+msgstr "Dropbox: 먼저 책을 Nimbus 전용 폴더(Apps 아래)에 넣으세요."
+
+# en-hash: bb56edeb39d9e621c06dc22c6eba08d6
+msgid "Large library?"
+msgstr "라이브러리가 큰가요?"
+
+# en-hash: 9d26563e34ff023ddafe7d1ac9cb92e9
+msgid "The web app on a computer or phone is much faster. Scan the code and sign in to the same cloud account."
+msgstr "컴퓨터나 휴대폰의 웹 앱이 훨씬 빠릅니다. 코드를 스캔하고 같은 클라우드 계정으로 로그인하세요."

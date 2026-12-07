@@ -1605,20 +1605,19 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
         merged = Sync.collectAndUploadLocalProgress(cat_or_err, local_books, merged)
         Sync.yield()
 
-        local queued_downloads = {}
-        local cfg = Settings.load()
-        if cfg.auto_download_new_books ~= false and prev_saved_at and prev_saved_at > 0 then
+        -- Books new to the catalog that are already on this device are linked, not downloaded again.
+        if prev_saved_at and prev_saved_at > 0 then
             local added = Sync.findNewCloudBooks(prev_cat, cat_or_err)
             if #added > 0 then
                 local dirs = (ok_sc and Scanner and Scanner.getEffectiveBooksDirs) and Scanner.getEffectiveBooksDirs() or {}
-                local base_dir = (dirs[1] and dirs[1] ~= "") and dirs[1] or cfg.download_dir
+                local base_dir = (dirs[1] and dirs[1] ~= "") and dirs[1] or Settings.load().download_dir
                 local links = Settings.loadBookLinks()
                 local local_by_ta = {}
                 for _, lb in ipairs(local_books) do
                     local _, lbase = canonicalTitleKeys(lb.title, lb)
                     local la = canonicalAuthorKey(lb)
                     if lbase ~= "" and la ~= "" and lb.local_path then
-                        local_by_ta[lbase .. "\0" .. la] = lb.local_path
+                        local_by_ta[lbase .. " " .. la] = lb.local_path
                     end
                 end
                 local pending_links = {}
@@ -1626,7 +1625,7 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
                     if entry.folder and entry.filename and not links.by_id[entry.id] then
                         local _, ebase = canonicalTitleKeys(entry.title, entry)
                         local ea = canonicalAuthorKey(entry)
-                        local matched_local = (ebase ~= "" and ea ~= "") and local_by_ta[ebase .. "\0" .. ea] or nil
+                        local matched_local = (ebase ~= "" and ea ~= "") and local_by_ta[ebase .. " " .. ea] or nil
                         if matched_local then
                             pending_links[matched_local] = entry.id
                         else
@@ -1637,14 +1636,6 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
                             if existing then
                                 existing:close()
                                 pending_links[dest] = entry.id
-                            else
-                                table.insert(queued_downloads, {
-                                    id = entry.id,
-                                    folder = entry.folder,
-                                    filename = entry.filename,
-                                    target_dir = target_dir,
-                                    dest = dest,
-                                })
                             end
                         end
                     end
@@ -1656,7 +1647,7 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
         end
 
         Sync.saveCachedCatalog(cat_or_err, merged)
-        return true, queued_downloads
+        return true, 0
     end
 
     Sync._last_bg_sync_ts = now
@@ -1759,8 +1750,7 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
                     Logger.err("Background catalog sync error: " .. tostring(ok_res))
                     if child_write_fd then ffiUtil.writeToFD(child_write_fd, "ERR:" .. tostring(ok_res), true) end
                 elseif ok_res then
-                    local dl_json = (type(dl_or_err) == "table" and #dl_or_err > 0) and Http.jsonEncode(dl_or_err) or "0"
-                    if child_write_fd then ffiUtil.writeToFD(child_write_fd, "OK:" .. dl_json, true) end
+                    if child_write_fd then ffiUtil.writeToFD(child_write_fd, "OK:0", true) end
                 else
                     if child_write_fd then ffiUtil.writeToFD(child_write_fd, "ERR:" .. tostring(dl_or_err), true) end
                 end
@@ -1799,13 +1789,7 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
                     local ok_res = msg:sub(1, 3) == "OK:"
                     local payload_str = ok_res and msg:sub(4) or msg
                     local val = payload_str
-                    if ok_res then
-                        if payload_str:sub(1, 1) == "[" then
-                            val = Http.jsonDecode(payload_str) or {}
-                        else
-                            val = tonumber(payload_str) or 0
-                        end
-                    end
+                    if ok_res then val = tonumber(payload_str) or 0 end
                     finishComplete(ok_res, val)
                     return
                 end
@@ -1815,44 +1799,6 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
         end,
     })
     return true
-end
-
-function Sync.startBackgroundAutoDownloads(entries, on_complete)
-    if type(entries) ~= "table" or #entries == 0 or not Cloud.isConfigured() then
-        if on_complete then on_complete(true, 0) end
-        return false
-    end
-    return Sync.runInBackground(function()
-        local dl_count = 0
-        local pending_links = {}
-        for _, spec in ipairs(entries) do
-            if spec.target_dir and ok_util and util and util.makePath then
-                util.makePath(spec.target_dir)
-            end
-            local ok_dl = false
-            Cloud.downloadFile(spec.folder .. "/" .. spec.filename, spec.dest, function(ok)
-                ok_dl = ok
-            end)
-            if ok_dl then
-                pending_links[spec.dest] = spec.id
-                dl_count = dl_count + 1
-                local ok_sc, Scanner = pcall(require, "nimbus_scanner")
-                if ok_sc and Scanner and Scanner.registerDownloadedBook then
-                    Scanner.registerDownloadedBook(spec.dest, spec)
-                end
-            end
-            Sync.yield()
-        end
-        if next(pending_links) ~= nil then
-            Settings.linkBooksBatch(pending_links)
-        end
-        return dl_count
-    end, on_complete, {
-        priority = "idle_bg",
-        task = "auto_download_new_books",
-        dedupe_key = "nimbus:auto_download_new_books",
-        lease_s = 180,
-    })
 end
 
 --- Moves cloud books to new virtual folders (id -> relative_dir) in the background.

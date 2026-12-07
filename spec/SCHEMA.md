@@ -123,3 +123,13 @@ Written by the KOReader plugin: `{ version, device_id, updated_at, books: { <boo
 - A cover's image is at `_sync/devices/<device_slug>/covers/<book_id>.<ext>` of the device whose record wins.
 
 Sidecar files themselves are never uploaded.
+
+---
+
+## 4. Importing Books Already in the Cloud
+
+The web app can import a folder of books that is already in the user's cloud storage, such as a Calibre library. Each book is copied into `Books/` as an ordinary book (copied inside the cloud where the provider allows, otherwise through the browser); the folder it came from is only read. Not offered on Google Drive, where `drive.file` cannot see files Nimbus did not create.
+
+- `imported_from` (catalog): the original file, relative to the cloud account root. A later import skips a file whose path and size match a live entry, and any file whose `partial_md5` is already in the catalog.
+- Details come from Calibre's `metadata.opf` and `cover.jpg` beside the book when present, otherwise from the book file, otherwise from the file name.
+- Books with a Calibre `metadata.opf` get an empty `relative_dir`, since Calibre sorts books into one folder per author. Other books keep the subfolder they were in as their library folder.

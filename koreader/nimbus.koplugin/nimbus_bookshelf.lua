@@ -415,9 +415,7 @@ function Bridge.refresh(_source, _drill, done)
     end
     local Widgets = require("nimbus_ui_widgets")
     local started = Sync.startBackgroundCatalogSync(function(ok, info)
-        if ok and type(info) == "table" and #info > 0 then
-            Sync.startBackgroundAutoDownloads(info, function() Bridge.changed() end)
-        elseif not ok then
+        if not ok then
             Widgets.showToast(_("Sync failed: ") .. tostring(info), 3.5)
         end
         finish()

@@ -112,6 +112,12 @@ def _keep_folder_choice(entry: Dict[str, Any], prev: Dict[str, Any], folder_temp
         entry["relative_dir_set_at"] = prev["relative_dir_set_at"]
 
 
+def _keep_unknown_fields(entry: Dict[str, Any], prev: Dict[str, Any]) -> Dict[str, Any]:
+    """Fields written by other apps (such as `imported_from`) survive an update from Calibre."""
+    kept = {k: v for k, v in prev.items() if k not in entry and k != "relative_dir_set_at"}
+    return {**kept, **entry}
+
+
 def push_book(
     fs: RootPrefixedFS,
     device_id: str,
@@ -182,6 +188,7 @@ def push_book(
         "deleted": False,
     }
     _keep_folder_choice(entry, prev, folder_template)
+    entry = _keep_unknown_fields(entry, prev)
     fs.upload_json(f"{folder}/metadata.json", entry)
     catalog.setdefault("books", {})[book_id] = entry
     save_catalog(fs, catalog, device_id)
@@ -283,6 +290,7 @@ def update_metadata_and_covers(
             "deleted": False,
         }
         _keep_folder_choice(entry, prev, folder_template)
+        entry = _keep_unknown_fields(entry, prev)
         fs.upload_json(f"{folder}/metadata.json", entry)
         catalog.setdefault("books", {})[book_id] = entry
         updated.append((cid, id_key, book_id, acc_tag))

@@ -52,9 +52,12 @@ Write-Host "Using KOReader installation path: $SquashPath" -ForegroundColor Yell
 function Run-Workflow {
     Write-Host "`n--- Starting Nimbus KOReader Verification Workflow ---" -ForegroundColor Cyan
 
-    # 1. Syntax Check
+    # 1. Syntax Check: KOReader's own LuaJIT compiles every file. The Python parser
+    # (tools/check_syntax.py) took about 45 seconds for the same result.
     Write-Host "Checking Lua syntax..." -NoNewline
-    $syntaxResult = python -X utf8 $SyntaxScript $PluginDir
+    $wslSyntaxDir = (wsl wslpath -u ((Get-Item $PluginDir).FullName -replace '\\', '/')).Trim()
+    $wslSyntaxScript = (wsl wslpath -u ((Join-Path $ToolsDir "check_syntax.lua") -replace '\\', '/')).Trim()
+    $syntaxResult = wsl /usr/lib/koreader/luajit $wslSyntaxScript $wslSyntaxDir
     if ($LASTEXITCODE -ne 0) {
         Write-Host " FAILED" -ForegroundColor Red
         Write-Host $syntaxResult
