@@ -235,6 +235,29 @@ describe("nimbus_conductor & upgraded Conductor API integration", function()
         assert.are.equal(0, Sync._last_bg_sync_ts)
     end)
 
+    it("waits about a minute before retrying a catalog sync rejected for low memory", function()
+        local orig_cfg = Cloud.isConfigured
+        Cloud.isConfigured = function() return true end
+        package.loaded["device"] = { isAndroid = function() return true end }
+        package.loaded["ui/uimanager"] = {
+            scheduleIn = function() end,
+            unschedule = function() end,
+        }
+        package.loaded["storefront_conductor"] = {
+            registerPlugin = function() end,
+            requestSlot = function(opts) opts.on_rejected("low_memory") end,
+        }
+
+        Sync._last_bg_sync_ts = nil
+        local before = os.time()
+        assert.is_true(Sync.startBackgroundCatalogSync(function() end, false))
+        local ts = Sync._last_bg_sync_ts
+        -- The throttle is 120s, so a timestamp 60s old allows a retry in about 60s
+        assert.is_true(ts >= before - 60 and ts <= os.time() - 60)
+        assert.is_false(Sync.startBackgroundCatalogSync(function() end, false))
+        Cloud.isConfigured = orig_cfg
+    end)
+
     it("requests and releases a Conductor slot for Covers subprocess batch", function()
         local timers = {}
         local child_done = false

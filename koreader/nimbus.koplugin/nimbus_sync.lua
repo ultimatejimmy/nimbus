@@ -1718,7 +1718,9 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
         cancel = cancel,
         on_rejected = function(reason)
             Logger.info("Background catalog sync deferred: " .. tostring(reason))
-            Sync._last_bg_sync_ts = 0
+            -- Retry on the next trigger, except after low memory: then wait about a
+            -- minute (the throttle is 120s) so a stopped sync doesn't restart at once.
+            Sync._last_bg_sync_ts = reason == "low_memory" and (os.time() - 60) or 0
             finishComplete(false, reason)
         end,
         run = function(done)
