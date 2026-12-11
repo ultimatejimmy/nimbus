@@ -589,6 +589,9 @@ class NimbusConfigDialog(QDialog):
         self.chk_auto_update = QCheckBox("Check for plugin updates when Calibre starts")
         self.chk_auto_update.setChecked(bool(prefs.get("auto_check_updates", True)))
         int_layout.addWidget(self.chk_auto_update)
+        self.chk_show_in_nimbus = QCheckBox("Show which books are in Nimbus (In Nimbus column and cover emblem)")
+        self.chk_show_in_nimbus.setChecked(bool(prefs.get("show_in_nimbus", True)))
+        int_layout.addWidget(self.chk_show_in_nimbus)
         layout.addWidget(int_group)
 
         # Column mapping group (syncs from Default account)
@@ -728,6 +731,7 @@ class NimbusConfigDialog(QDialog):
         prefs["integrate_connect_share"] = bool(self.chk_connect_share.isChecked())
         prefs["integrate_context_menu"] = bool(self.chk_context_menu.isChecked())
         prefs["auto_check_updates"] = bool(self.chk_auto_update.isChecked())
+        prefs["show_in_nimbus"] = bool(self.chk_show_in_nimbus.isChecked())
         for key, cb in self.col_combos.items():
             prefs[key] = cb.currentData() or ""
         prefs["sync_tag"] = self.sync_tag_edit.text().strip()

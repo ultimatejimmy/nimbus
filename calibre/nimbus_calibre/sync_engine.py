@@ -347,3 +347,55 @@ def format_highlights_html(annotations: List[Dict[str, Any]]) -> str:
         parts.append("</blockquote>")
     parts.append("</div>")
     return "\n".join(parts)
+
+
+def find_uuid_matches(catalog: Dict[str, Any], books: List[Tuple[int, str]]) -> Dict[int, str]:
+    """Map Calibre book ids to catalog ids by Calibre UUID only (never by title or author).
+
+    `books` is a list of (calibre_book_id, calibre_uuid) for books with no link yet.
+    Deleted catalog entries never match.
+    """
+    by_uuid: Dict[str, str] = {}
+    for bid, entry in (catalog.get("books") or {}).items():
+        if entry.get("deleted"):
+            continue
+        cuuid = str(entry.get("calibre_uuid") or "").strip()
+        if cuuid:
+            by_uuid.setdefault(cuuid, bid)
+    matches: Dict[int, str] = {}
+    for cid, cuuid in books:
+        cuuid = str(cuuid or "").strip()
+        if cuuid and cuuid in by_uuid:
+            matches[cid] = by_uuid[cuuid]
+    return matches
+
+
+def compute_indicator_values(
+    accounts: List[Tuple[str, str, Optional[Dict[str, Any]]]],
+    identifiers: Dict[int, Dict[str, str]],
+    current: Dict[int, List[str]],
+) -> Dict[int, List[str]]:
+    """Work out which accounts each book is in, for the "In Nimbus" column.
+
+    `accounts` is a list of (identifier_key, account_name, catalog) in display order.
+    A catalog of None means that account could not be read this time: its names are
+    kept as they were in `current`, so a failed sync never clears them.
+    `identifiers` maps each book id to its {identifier_key: catalog_id} links.
+    Returns {book_id: [account_name, ...]} for every book in `identifiers`.
+    """
+    result: Dict[int, List[str]] = {}
+    for cid, links in identifiers.items():
+        names: List[str] = []
+        for id_key, name, catalog in accounts:
+            if catalog is None:
+                if name in (current.get(cid) or []):
+                    names.append(name)
+                continue
+            bid = (links or {}).get(id_key)
+            if not bid:
+                continue
+            entry = (catalog.get("books") or {}).get(bid)
+            if entry and not entry.get("deleted"):
+                names.append(name)
+        result[cid] = names
+    return result

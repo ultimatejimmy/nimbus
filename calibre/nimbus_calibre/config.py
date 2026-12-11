@@ -27,6 +27,7 @@ DEFAULTS: Dict[str, Any] = {
     "integrate_connect_share": True,
     "integrate_context_menu": True,
     "auto_check_updates": True,
+    "show_in_nimbus": True,
     "notified_update_version": "",
     "col_percent": "",
     "col_status": "",

@@ -275,3 +275,45 @@ class TestSyncEngine(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IndicatorSyncTests(unittest.TestCase):
+    def setUp(self):
+        from nimbus_calibre.sync_engine import compute_indicator_values, find_uuid_matches
+
+        self.compute = compute_indicator_values
+        self.find = find_uuid_matches
+
+    def test_uuid_match_skips_deleted_and_blank(self):
+        catalog = {
+            "books": {
+                "b1": {"calibre_uuid": "u-1", "deleted": False},
+                "b2": {"calibre_uuid": "u-2", "deleted": True},
+                "b3": {"calibre_uuid": "", "deleted": False},
+            }
+        }
+        books = [(10, "u-1"), (11, "u-2"), (12, ""), (13, "u-3")]
+        self.assertEqual(self.find(catalog, books), {10: "b1"})
+
+    def test_uuid_match_never_uses_title(self):
+        catalog = {"books": {"b1": {"title": "Dune", "authors": ["Herbert"], "deleted": False}}}
+        self.assertEqual(self.find(catalog, [(1, "")]), {})
+
+    def test_values_list_accounts_in_order_and_skip_deleted(self):
+        fiction = {"books": {"f1": {"deleted": False}}}
+        work = {"books": {"w1": {"deleted": True}}}
+        accounts = [("nimbus", "Fiction", fiction), ("nimbus_work", "Work", work)]
+        identifiers = {
+            1: {"nimbus": "f1", "nimbus_work": "w1"},
+            2: {"nimbus": "missing"},
+            3: {},
+        }
+        result = self.compute(accounts, identifiers, {})
+        self.assertEqual(result, {1: ["Fiction"], 2: [], 3: []})
+
+    def test_failed_account_keeps_its_current_names(self):
+        accounts = [("nimbus", "Fiction", None), ("nimbus_work", "Work", {"books": {}})]
+        identifiers = {1: {"nimbus": "f1"}, 2: {}}
+        current = {1: ["Fiction"], 2: ["Fiction", "Work"]}
+        result = self.compute(accounts, identifiers, current)
+        self.assertEqual(result, {1: ["Fiction"], 2: ["Fiction"]})

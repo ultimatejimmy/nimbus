@@ -39,7 +39,17 @@ from .config import (
     update_account_tokens,
 )
 from .dialogs import NimbusConfigDialog, SelectAccountsDialog
-from .sync_engine import PREFERRED_FORMATS, format_highlights_html, pull_merged_state, push_book, update_metadata_and_covers
+from .indicator import clean_names, column_ready, ensure_column, indicator_label, only_changed, set_emblem
+from .sync_engine import (
+    PREFERRED_FORMATS,
+    compute_indicator_values,
+    find_uuid_matches,
+    format_highlights_html,
+    load_or_init_catalog,
+    pull_merged_state,
+    push_book,
+    update_metadata_and_covers,
+)
 from .updater import check_for_update, download_and_install_update
 
 
@@ -175,6 +185,25 @@ def _update_metadata_worker(tasks, account_configs, device_id, state, abort=None
     return state
 
 
+def _fetch_indicator_catalogs(state, device_id, log):
+    """Read each account's catalog for the In Nimbus column. An account that fails is left out."""
+    catalogs = {}
+    for snap in state.get("indicator_accounts") or []:
+        cfg = snap["config"]
+        owner = cfg.get("token_owner_id") or cfg["id"]
+
+        def _on_tokens(provider, new_tokens, _owner=owner, _cfg=cfg):
+            state["refreshed_tokens"][_owner] = dict(new_tokens)
+            _cfg["oauth_tokens"] = dict(new_tokens)
+
+        try:
+            fs = build_cloud_fs(cfg, on_save_tokens=_on_tokens)
+            catalogs[snap["id_key"]] = load_or_init_catalog(fs, device_id)
+        except Exception as exc:
+            log(f"Could not read the catalog for {snap['name']}: {exc}")
+    return catalogs
+
+
 def _pull_sync_worker(account_config, device_id, state, abort=None, log=None, notifications=None):
     """Background ThreadedJob worker to download merged progress & highlights from the default account."""
     def _log(msg):
@@ -200,6 +229,7 @@ def _pull_sync_worker(account_config, device_id, state, abort=None, log=None, no
     state["catalog"] = catalog
     state["merged_prog"] = merged_prog
     state["merged_ann"] = merged_ann
+    state["account_catalogs"] = _fetch_indicator_catalogs(state, device_id, _log)
     _notify(1.0, "Downloaded sync state from Nimbus Cloud")
     _log(f"Merged progress for {len(merged_prog)} book(s), annotations for {len(merged_ann)} book(s).")
     return state
@@ -236,6 +266,82 @@ class NimbusAction(InterfaceAction):
     def initialization_complete(self):
         self._rebuild_menus()
         self._start_background_update_check()
+        self._apply_indicator_setting()
+
+    def library_changed(self, db):
+        self._apply_indicator_setting(db)
+
+    def _indicator_on(self) -> bool:
+        return bool(prefs.get("show_in_nimbus", True))
+
+    def _apply_indicator_setting(self, db=None):
+        """Create the In Nimbus column and cover emblem when on; remove the emblem when off."""
+        ldb = db if db is not None else self.gui.current_db
+        try:
+            if self._indicator_on():
+                set_emblem(ldb, ensure_column(ldb), True)
+            else:
+                set_emblem(ldb, indicator_label(ldb.new_api), False)
+        except Exception:
+            import traceback
+
+            traceback.print_exc()
+
+    def _add_indicator_names(self, pairs):
+        """Right after a send, add the account name to the In Nimbus column for each book."""
+        if not self._indicator_on() or not pairs:
+            return
+        ldb = self.gui.current_db
+        label = indicator_label(ldb.new_api)
+        if not label or not column_ready(ldb, label):
+            return
+        name_by_key = {a.get("identifier_key") or "nimbus": a["name"] for a in get_accounts()}
+        field = f"#{label}"
+        db = ldb.new_api
+        updates = {}
+        for cid, id_key in pairs:
+            name = name_by_key.get(id_key)
+            if not name:
+                continue
+            current = list(db.field_for(field, cid) or [])
+            if name not in current:
+                updates[cid] = clean_names(current + [name])
+        if updates:
+            db.set_field(field, updates)
+
+    def _sync_indicator(self, state):
+        """During Sync: link books found in the cloud by Calibre UUID, then refresh the In Nimbus column."""
+        if not self._indicator_on():
+            return
+        ldb = self.gui.current_db
+        label = indicator_label(ldb.new_api)
+        snapshots = state.get("indicator_accounts") or []
+        if not label or not snapshots or not column_ready(ldb, label):
+            return
+        db = ldb.new_api
+        catalogs = state.get("account_catalogs") or {}
+        book_ids = list(db.all_book_ids())
+        identifiers = {cid: dict(db.field_for("identifiers", cid) or {}) for cid in book_ids}
+
+        stamps = {}
+        for snap in snapshots:
+            key = snap["id_key"]
+            catalog = catalogs.get(key)
+            if catalog is None:
+                continue
+            unlinked = [(cid, db.field_for("uuid", cid)) for cid in book_ids if not identifiers[cid].get(key)]
+            for cid, bid in find_uuid_matches(catalog, unlinked).items():
+                identifiers[cid][key] = bid
+                stamps[cid] = identifiers[cid]
+        if stamps:
+            db.set_field("identifiers", stamps)
+
+        accounts = [(s["id_key"], s["name"], catalogs.get(s["id_key"])) for s in snapshots]
+        current = {cid: list(db.field_for(f"#{label}", cid) or []) for cid in book_ids}
+        new = compute_indicator_values(accounts, identifiers, current)
+        changes = only_changed(new, lambda cid: current[cid])
+        if changes:
+            db.set_field(f"#{label}", changes)
 
     def _start_background_update_check(self):
         if not prefs.get("auto_check_updates", True):
@@ -417,6 +523,7 @@ class NimbusAction(InterfaceAction):
         dlg = NimbusConfigDialog(self.gui, cols)
         if dlg.exec():
             self._rebuild_menus()
+            self._apply_indicator_setting()
 
     def push_to_selected_accounts(self):
         accounts = get_accounts()
@@ -520,6 +627,7 @@ class NimbusAction(InterfaceAction):
     def _on_push_job_done(self, job, state):
         self._persist_refreshed_tokens(state.get("refreshed_tokens"))
         pushed = state.get("pushed") or []
+        self._add_indicator_names([(cid, id_key) for cid, id_key, _bid, _tag in pushed])
         if pushed:
             db = self.gui.current_db.new_api
             id_updates: Dict[int, Dict[str, str]] = {}
@@ -646,6 +754,7 @@ class NimbusAction(InterfaceAction):
     def _on_update_metadata_done(self, job, state):
         self._persist_refreshed_tokens(state.get("refreshed_tokens"))
         updated = state.get("updated") or []
+        self._add_indicator_names([(cid, id_key) for cid, id_key, _bid, _tag in updated])
         skipped = int(state.get("skipped") or 0)
         if updated:
             db = self.gui.current_db.new_api
@@ -759,7 +868,17 @@ class NimbusAction(InterfaceAction):
             if bid:
                 linked_books.append((cid, bid))
 
-        if not linked_books:
+        indicator_snapshots = []
+        if self._indicator_on():
+            for a in all_accounts:
+                cfg = resolve_account_for_cloud(a, all_accounts)
+                if cfg.get("provider") == "none":
+                    continue
+                indicator_snapshots.append(
+                    {"id_key": a.get("identifier_key") or "nimbus", "name": a["name"], "config": copy.deepcopy(cfg)}
+                )
+
+        if not linked_books and not indicator_snapshots:
             info_dialog(
                 self.gui,
                 "Nimbus Cloud",
@@ -768,7 +887,13 @@ class NimbusAction(InterfaceAction):
             )
             return
 
-        state = {"refreshed_tokens": {}, "merged_prog": {}, "merged_ann": {}, "linked_books": linked_books}
+        state = {
+            "refreshed_tokens": {},
+            "merged_prog": {},
+            "merged_ann": {},
+            "linked_books": linked_books,
+            "indicator_accounts": indicator_snapshots,
+        }
         acc_snapshot = copy.deepcopy(resolved_default)
         device_id = get_device_id()
 
@@ -838,4 +963,5 @@ class NimbusAction(InterfaceAction):
         if hl_updates and prefs.get("col_highlights"):
             db.set_field(prefs["col_highlights"], hl_updates)
 
+        self._sync_indicator(state)
         self._show_status(f"Nimbus Cloud: synced reading progress & highlights for {updated} book(s).")
