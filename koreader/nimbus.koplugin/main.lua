@@ -15,6 +15,7 @@ local Constants = require("nimbus_constants")
 local Conductor = require("nimbus_conductor")
 local Logger = require("nimbus_logger")
 local Settings = require("nimbus_settings")
+local Accounts = require("nimbus_accounts")
 local Cloud = require("nimbus_cloud")
 local Hash = require("nimbus_hash")
 local Matcher = require("nimbus_matcher")
@@ -193,6 +194,8 @@ function Nimbus:init()
         Localization:ensureInit(self.path)
     end
     injectIntoToolsMenu()
+    local ok_acc, err_acc = pcall(Accounts.ensure)
+    if not ok_acc then Logger.warn("Could not set up accounts: " .. tostring(err_acc)) end
     local cfg = Settings.load()
     self:onDispatcherRegisterActions()
     self:registerBookshelf()
@@ -265,6 +268,12 @@ function Nimbus:onDispatcherRegisterActions()
         title = _("Nimbus: Sync Current Book"),
         reader = true,
     })
+    Dispatcher:registerAction("nimbus_switch_account", {
+        category = "none",
+        event = "NimbusSwitchAccount",
+        title = _("Nimbus: Switch Account"),
+        general = true,
+    })
     Dispatcher:registerAction("nimbus_upload_book", {
         category = "none",
         event = "NimbusUploadBook",
@@ -280,6 +289,11 @@ end
 
 function Nimbus:onNimbusSyncNow()
     self:syncCurrentBook(true)
+    return true
+end
+
+function Nimbus:onNimbusSwitchAccount()
+    require("nimbus_ui_accounts").showSwitcher()
     return true
 end
 
@@ -547,27 +561,58 @@ function Nimbus:uploadCurrentBook(on_done)
     end)
 end
 
--- woken: the book was already open, so only a position read since ours may move the reader.
--- read_at: when this device last read, noted before another sync plugin could move the page.
-function Nimbus:syncCurrentBook(interactive, woken, read_at)
-    local cloud_ok = Cloud.isConfigured()
-    local kosync_ok = KOSync.isConfigured()
-    if not cloud_ok and not kosync_ok then return end
+--- The accounts whose cloud has the open book, which need not include the selected one. Empty
+-- when there is nothing to choose between, and the selected account is used.
+function Nimbus:bookAccounts()
+    if Accounts.count() < 2 or not (self.ui and self.ui.document) then return {} end
     local filepath, props = self:getDocProps()
-    if not filepath then return end
+    if not filepath then return {} end
+    local ds = self.ui.doc_settings
+    props.partial_md5 = (ds and ds:readSetting("partial_md5_checksum")) or Hash.partialMD5(filepath)
+    local ok, ids = pcall(Accounts.forBook, filepath, props)
+    return ok and ids or {}
+end
 
+--- Runs fn for each account the open book is in. The first is the main one: only it follows
+-- another sync plugin, and the reader jumps at most once, to the latest position of any cloud.
+function Nimbus:forEachBookAccount(fn)
+    local ids = self:bookAccounts()
+    if #ids == 0 then return fn(self, false) end
+    for i, id in ipairs(ids) do
+        Accounts.with(id, fn, self, i > 1)
+    end
+end
+
+function Nimbus:syncCurrentBook(interactive, woken, read_at)
+    local filepath = self:getDocProps()
+    if not filepath then return end
     local now = os.time()
     if not interactive and (now - (self._last_sync_ts or 0)) < Constants.AUTO_SYNC_DEBOUNCE_SEC then
         return
     end
     self._last_sync_ts = now
+    self._jumped_ts = 0
+    self:forEachBookAccount(function(plugin, secondary)
+        return plugin:syncOpenBook(interactive, woken, read_at, secondary)
+    end)
+end
+
+-- woken: the book was already open, so only a position read since ours may move the reader.
+-- read_at: when this device last read, noted before another sync plugin could move the page.
+function Nimbus:syncOpenBook(interactive, woken, read_at, secondary)
+    local cloud_ok = Cloud.isConfigured()
+    -- The other sync plugin's server is the same whichever cloud this is.
+    local kosync_ok = KOSync.isConfigured() and not secondary
+    if not cloud_ok and not kosync_ok then return end
+    local filepath, props = self:getDocProps()
+    if not filepath then return end
 
     local cfg = Settings.load()
     local ds = self.ui and self.ui.doc_settings
     local pmd5_hint = ds and ds:readSetting("partial_md5_checksum") or nil
 
-    local external = self:getExternalSync()
-    kosync_ok = self:useKOSyncBridge(cfg, external)
+    local external = (not secondary) and self:getExternalSync() or nil
+    kosync_ok = (not secondary) and self:useKOSyncBridge(cfg, external)
     local external_account = self:getExternalAccount(external)
 
     local function samePosition(remote, local_prog)
@@ -768,7 +813,7 @@ function Nimbus:syncCurrentBook(interactive, woken, read_at)
             return
         end
         if res.not_in_cloud then
-            if interactive then
+            if interactive and not secondary then
                 Widgets.showToast(_("Book is not in Nimbus Cloud yet. Use 'Upload Current Book to Cloud'."), 3)
             end
             return
@@ -793,7 +838,10 @@ function Nimbus:syncCurrentBook(interactive, woken, read_at)
                 dedupe_key = "nimbus:upload_bookinfo",
             })
         end
-        if self.ui and self.ui.document and res.best_remote and not external then
+        -- Several clouds may each hold a newer position: the reader jumps once, to the latest.
+        if self.ui and self.ui.document and res.best_remote and not external
+                and (tonumber(res.best_remote.updated_at) or 0) > (self._jumped_ts or 0) then
+            self._jumped_ts = tonumber(res.best_remote.updated_at) or 0
             applyRemoteCandidate(res.best_remote, local_prog)
         elseif external and res.web_position and self:getDocProps() == filepath then
             applyRemoteCandidate(res.web_position, local_prog)
@@ -806,7 +854,7 @@ function Nimbus:syncCurrentBook(interactive, woken, read_at)
                 dedupe_key = "nimbus:push_web_position",
             })
         end
-        if interactive then
+        if interactive and not secondary then
             Widgets.showToast(_("Reading sync complete."), 2)
         end
     end, {
@@ -834,6 +882,12 @@ function Nimbus:syncBookInfo(book_id, shards)
 end
 
 function Nimbus:onReaderReady()
+    return self:forEachBookAccount(function(plugin, secondary)
+        return plugin:openedBook(secondary)
+    end)
+end
+
+function Nimbus:openedBook(secondary)
     local cfg = Settings.load()
     if self.ui and self.ui.document then
         self:stampPosition()
@@ -848,7 +902,8 @@ function Nimbus:onReaderReady()
             end
         end
     end
-    if cfg.auto_sync_open then
+    -- One sync follows for every account the book is in.
+    if cfg.auto_sync_open and not secondary then
         Logger.debug("onReaderReady: scheduling auto-sync")
         local read_at = self.ui and self.ui.document and self:stampPosition()
         UIManager:scheduleIn(1, function()
@@ -858,6 +913,12 @@ function Nimbus:onReaderReady()
 end
 
 function Nimbus:onCloseDocument()
+    return self:forEachBookAccount(function(plugin, secondary)
+        return plugin:closingBook(secondary)
+    end)
+end
+
+function Nimbus:closingBook(secondary)
     -- The settings are written after this, when the document is already gone.
     self:stampPosition()
     if package.loaded["nimbus_bookshelf"] then
@@ -890,7 +951,7 @@ function Nimbus:onCloseDocument()
     end
 
     local cloud_ok = Cloud.isConfigured()
-    local kosync_ok = self:useKOSyncBridge(cfg, self:getExternalSync())
+    local kosync_ok = (not secondary) and self:useKOSyncBridge(cfg, self:getExternalSync())
 
     -- Read the highlights now, while the document is still open.
     if cloud_ok and (cfg.sync_highlights or cfg.sync_book_info) then
@@ -901,7 +962,7 @@ function Nimbus:onCloseDocument()
         end
     end
 
-    UIManager:scheduleIn(0.2, function()
+    UIManager:scheduleIn(0.2, Accounts.bind(function()
         Sync.runInBackground(function()
             local pmd5 = pmd5_hint or Hash.partialMD5(filepath)
             local_prog.partial_md5 = local_prog.partial_md5 or pmd5
@@ -942,7 +1003,7 @@ function Nimbus:onCloseDocument()
             task = "close_sync",
             dedupe_key = "nimbus:close_sync:" .. tostring(pmd5_hint or filepath),
         })
-    end)
+    end))
 end
 
 function Nimbus:isForeground()
@@ -998,10 +1059,16 @@ function Nimbus:onNetworkConnected()
     self:syncAfterWake()
     Logger.debug("onNetworkConnected: flushing offline queue")
     Sync.runInBackground(function()
-        Sync.flushQueue()
-        if Cloud.isConfigured() then
-            Sync.uploadDeviceAnnotations()
-            Sync.uploadDeviceBookInfo()
+        local function flush()
+            Sync.flushQueue()
+            if Cloud.isConfigured() then
+                Sync.uploadDeviceAnnotations()
+                Sync.uploadDeviceBookInfo()
+            end
+        end
+        if Accounts.count() == 0 then return flush() end
+        for _, account in ipairs(Accounts.list()) do
+            Accounts.with(account.id, flush)
         end
     end, nil, {
         priority = "idle_bg",

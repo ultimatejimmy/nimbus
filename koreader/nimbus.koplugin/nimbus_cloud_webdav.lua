@@ -88,6 +88,10 @@ local function ensureDirSync(creds, remote_dir)
     return true
 end
 
+function WebDAV.identityKey(creds)
+    return "webdav:" .. tostring(creds.url or ""):gsub("/+$", "") .. "|" .. tostring(creds.username or "")
+end
+
 function WebDAV.testConnection(creds, cb)
     if not creds or not creds.url or creds.url == "" then
         return cb(false, "WebDAV URL is not configured")
@@ -98,7 +102,7 @@ function WebDAV.testConnection(creds, cb)
         headers = makeHeaders(creds, { ["Depth"] = "0" }),
     })
     if code == 207 or code == 200 then
-        return cb(true, creds.url)
+        return cb(true, creds.url, WebDAV.identityKey(creds))
     end
     cb(false, "WebDAV connection failed (HTTP " .. tostring(code) .. ")")
 end

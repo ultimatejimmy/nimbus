@@ -60,13 +60,28 @@ local function isCalibreCoverEtag(etag)
     return type(etag) == "string" and etag:sub(1, 7) == "v2_cal_"
 end
 
+-- Hashing a long path is slow, and every tile asks for its cover's key on every draw.
+local _hashed_keys, _hashed_count = {}, 0
+
+local function shortKey(key)
+    local hashed = _hashed_keys[key]
+    if not hashed then
+        if _hashed_count > 4000 then _hashed_keys, _hashed_count = {}, 0 end
+        hashed = Hash.sha256String(key):sub(1, 24)
+        _hashed_keys[key] = hashed
+        _hashed_count = _hashed_count + 1
+    end
+    return hashed
+end
+
 local function makeCacheKey(entry)
     if not entry then return nil end
-    local key = entry.cloud_id or entry.id or entry.local_path
+    -- cover_key: a device book that belongs to another account shares that account's cover.
+    local key = entry.cover_key or entry.cloud_id or entry.id or entry.local_path
     if not key or key == "" then return nil end
     key = tostring(key)
     if key:find("[/\\:]") or #key > 48 then
-        return Hash.sha256String(key):sub(1, 24)
+        return shortKey(key)
     end
     return key:gsub("[^%w%-_]", "_")
 end
@@ -517,6 +532,11 @@ local function cleanupSubProcess()
         finishReapedSubProcess(sp, ffiUtil)
     end
 end
+
+-- A cover still waiting to be downloaded would be asked of the wrong account.
+require("nimbus_accounts").onSwitch("covers", function()
+    Covers.clearFetchQueue()
+end)
 
 function Covers.clearFetchQueue()
     _fetch_gen = _fetch_gen + 1

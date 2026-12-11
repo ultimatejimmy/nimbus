@@ -1,4 +1,4 @@
-import { CloudDriver, CloudEntry, CloudNotFoundError, rangeBody, WebDAVCreds } from './types';
+import { CloudDriver, CloudEntry, CloudIdentity, CloudNotFoundError, rangeBody, WebDAVCreds } from './types';
 
 function normalizePath(p: string): string {
   return (p || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').replace(/\/+/g, '/');
@@ -45,6 +45,12 @@ export class WebDAVWebDriver implements CloudDriver {
       throw new Error(`WebDAV connection failed (${resp.status})`);
     }
     return this.baseUrl;
+  }
+
+  async identify(): Promise<CloudIdentity> {
+    const url = await this.testConnection();
+    const user = this.creds.username || '';
+    return { label: user || url, key: `webdav:${url.replace(/\/+$/, '')}|${user}` };
   }
 
   async ensurePath(remoteDir: string): Promise<string> {

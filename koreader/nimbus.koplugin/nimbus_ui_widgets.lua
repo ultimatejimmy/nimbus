@@ -272,7 +272,7 @@ function Widgets.createButton(opts)
     local font_sz = opts.text_font_size or (theme.isSimpleUIActive and theme.isSimpleUIActive() and theme.fs("body") or 15)
     local is_bold = is_enabled and ((opts.bold ~= nil) and opts.bold or is_primary)
 
-    local max_tw = opts.width and math.max(sc(40), opts.width - (pad_h * 2) - (border_w * 2)) or nil
+    local max_tw = opts.width and math.max(sc(40), opts.width - (pad_h * 2) - (border_w * 2)) or opts.max_text_width
     local label = TextWidget:new{
         text = opts.text or "",
         face = Font:getFace("cfont", font_sz),
@@ -752,6 +752,63 @@ function Widgets.createRadioRow(label, subtitle, is_selected, inner_w, callback)
     return createChoiceRow(is_selected and "radio-active.svg" or "radio.svg", label, subtitle, is_selected, inner_w, callback)
 end
 
+--- An account in the list: tap it to switch, tap the gear to manage it.
+function Widgets.createAccountRow(label, subtitle, is_current, inner_w, on_select, on_manage)
+    local manage = Widgets.createIconButton{
+        icon = "settings.svg",
+        size = sc(20),
+        padding = sc(10),
+        callback = on_manage,
+    }
+    local mark_w = sc(20)
+    local mark = is_current and ImageWidget:new{
+        file = Widgets.getAssetPath("check.svg"),
+        width = mark_w,
+        height = mark_w,
+        scale_factor = 0,
+        is_icon = true,
+        alpha = true,
+    } or HorizontalSpan:new{ width = mark_w }
+    local select_w = inner_w - manage:getSize().w - sc(8)
+    local text_w = math.max(sc(80), select_w - mark_w - sc(20))
+    local text = VerticalGroup:new{
+        align = "left",
+        TextWidget:new{
+            text = label,
+            face = Font:getFace("cfont", 16),
+            bold = is_current,
+            fgcolor = Blitbuffer.COLOR_BLACK,
+            max_width = text_w,
+        },
+        TextWidget:new{
+            text = subtitle or "",
+            face = Font:getFace("cfont", 12),
+            fgcolor = theme.color_label_dim,
+            max_width = text_w,
+        },
+    }
+    -- Fills the row, so every gear lines up on the right and the whole width can be tapped.
+    local fill = math.max(0, select_w - sc(5) * 2 - mark_w - sc(10) - text:getSize().w)
+    local frame = FrameContainer:new{
+        padding = sc(5),
+        bordersize = 0,
+        background = Blitbuffer.COLOR_WHITE,
+        HorizontalGroup:new{
+            align = "center",
+            mark,
+            HorizontalSpan:new{ width = sc(10) },
+            text,
+            HorizontalSpan:new{ width = fill },
+        },
+    }
+    return HorizontalGroup:new{
+        align = "center",
+        Widgets.makeTapItem(frame, on_select),
+        HorizontalSpan:new{ width = sc(8) },
+        manage,
+    }
+end
+
 --- Kindle-style two-tab bar (`On Device (N)` | `Cloud (M)`).
 function Widgets.createTwoTabBar(tabs, active_id, total_w, on_select)
     local tab_w = math.floor(total_w / #tabs)
@@ -1197,6 +1254,15 @@ function Widgets.showInputDialog(opts)
         on_close = opts.on_cancel,
         body_widget = function(inner_w, close_fn)
             local vg = VerticalGroup:new{ align = "left" }
+            if opts.text then
+                table.insert(vg, TextBoxWidget:new{
+                    text = opts.text,
+                    face = Font:getFace("cfont", 15),
+                    fgcolor = Blitbuffer.COLOR_BLACK,
+                    width = inner_w,
+                })
+                table.insert(vg, VerticalSpan:new{ width = sc(10) })
+            end
             for idx, fspec in ipairs(fields_spec) do
                 if idx > 1 then
                     table.insert(vg, VerticalSpan:new{ width = sc(8) })

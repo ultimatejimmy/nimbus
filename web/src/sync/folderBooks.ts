@@ -104,8 +104,10 @@ export function selectSourceBooks(files: ListedFile[], sourcePath: string): Sour
     .map((f) => {
       const dir = dirOf(f.path);
       const opf = sidecars.get(`${dir}/metadata.opf`);
-      // A Calibre book folder is not a shelf of its own.
-      const shelf = opf ? dirOf(dir) : dir;
+      // Neither a Calibre book folder nor one from a Nimbus library
+      // ("Books/Author - Title [1a2b3c4d]") is a shelf of its own.
+      const nimbusBook = !opf && / \[[0-9a-f]{8,}\]$/i.test(nameOf(dir)) && nameOf(dirOf(dir)) === 'Books';
+      const shelf = opf ? dirOf(dir) : nimbusBook ? dirOf(dirOf(dir)) : dir;
       const book: SourceBook = {
         path: f.path,
         size: f.size,

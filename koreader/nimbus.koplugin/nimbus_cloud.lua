@@ -26,9 +26,11 @@ local DRIVERS = {
 
 function Cloud.parseProvider(provider)
     if type(provider) ~= "string" then return nil, false end
-    local base = provider:match("^backup:(.+)$")
+    -- "gdrive#1a2b" is a second sign-in to the same kind of provider.
+    local plain = provider:gsub("#.*$", "")
+    local base = plain:match("^backup:(.+)$")
     if base then return base, true end
-    return provider, false
+    return plain, false
 end
 
 function Cloud.getDriver(provider)
@@ -74,6 +76,13 @@ function Cloud.loadCredentials(provider)
             if type(backup_creds) == "table" and type(backup_creds.webdav) == "table" then
                 local copy = {}
                 for k, v in pairs(backup_creds.webdav) do copy[k] = v end
+                -- These are read live. If the Backup plugin now points at another server, an
+                -- account made for the old one must not sync its library there.
+                local account = require("nimbus_accounts").current()
+                if account and account.provider == provider and account.identity_key
+                    and account.identity_key ~= WebDAV.identityKey(copy) then
+                    return {}
+                end
                 return copy
             end
             return {}
@@ -100,6 +109,16 @@ function Cloud.saveCredentials(provider, creds)
     all[provider] = creds or {}
     _creds_cache = all
     return Settings.writeLuaTable(path, all)
+end
+
+--- Copies a Device Backup and Restore sign-in into Nimbus's own store, so it stays the same
+-- account even if the Backup plugin is later signed in to another one.
+function Cloud.pinCredentials(provider)
+    local base, is_backup = Cloud.parseProvider(provider)
+    if not is_backup or base == Constants.CLOUD_PROVIDERS.WEBDAV then return false end
+    local tokens = OAuth.loadTokens(provider)
+    if not tokens then return false end
+    return OAuth.saveTokens(provider, tokens)
 end
 
 function Cloud.clearCredentials(provider)
@@ -141,7 +160,7 @@ function Cloud.importFromBackupPlugin(provider)
     end
 
     local _base, is_backup_req = Cloud.parseProvider(provider)
-    local target = is_backup_req and provider:match("^backup:(.+)$") or provider
+    local target = is_backup_req and _base or provider
     if not target then
         local avail_set = {}
         for _i, p in ipairs(available) do avail_set[p] = true end
@@ -196,10 +215,18 @@ function Cloud.isConfigured(provider)
     return Cloud.isProviderConfigured(provider or cfg.provider)
 end
 
+local _last_library = nil
+
 local function getActive()
     local cfg = Settings.load()
     local driver = Cloud.getDriver(cfg.provider)
     if not driver then return nil, nil, _("No cloud provider configured.") end
+    -- Folder ids found for one account mean nothing in another.
+    local library = tostring(cfg.provider) .. "|" .. tostring(cfg.remote_root)
+    if _last_library and library ~= _last_library and driver.clearFolderCache then
+        driver.clearFolderCache()
+    end
+    _last_library = library
     local creds = Cloud.loadCredentials(cfg.provider)
     return driver, creds
 end
@@ -212,14 +239,41 @@ function Cloud.testConnection(cb)
     end
     local provider = Settings.load().provider
     Logger.action("Testing cloud connection for provider: " .. tostring(provider))
-    driver.testConnection(creds, function(ok, msg)
+    driver.testConnection(creds, function(ok, msg, key)
         if ok then
             Logger.info("Cloud connection succeeded (" .. tostring(provider) .. "): " .. tostring(msg))
         else
             Logger.warn("Cloud connection failed (" .. tostring(provider) .. "): " .. tostring(msg))
         end
-        if cb then cb(ok, msg) end
+        if cb then cb(ok, msg, key) end
     end)
+end
+
+--- Who a sign-in belongs to: cb(true, label, key), where key stays the same for one account.
+function Cloud.identify(provider, cb)
+    local driver = Cloud.getDriver(provider)
+    if not driver then return cb(false, _("No cloud provider configured.")) end
+    driver.testConnection(Cloud.loadCredentials(provider), cb)
+end
+
+local LIBRARY_FILE = "_sync/library.json"
+
+--- The name another device gave the library in this folder, or nil.
+function Cloud.readLibraryName(provider, root, cb)
+    local driver = Cloud.getDriver(provider)
+    if not driver then return cb(nil) end
+    if driver.clearFolderCache then driver.clearFolderCache() end
+    local path = tostring(root):gsub("/+$", "") .. "/" .. LIBRARY_FILE
+    driver.downloadString(path, Cloud.loadCredentials(provider), function(ok, body)
+        local data = ok and require("nimbus_http").jsonDecode(body) or nil
+        local name = type(data) == "table" and type(data.name) == "string" and data.name or nil
+        cb(name ~= "" and name or nil)
+    end)
+end
+
+function Cloud.writeLibraryName(name, cb)
+    local body = require("nimbus_http").jsonEncode({ name = name, updated_at = os.time() })
+    Cloud.uploadString(LIBRARY_FILE, body, "application/json", cb or function() end)
 end
 
 function Cloud.uploadString(rel_path, content_str, content_type, cb)

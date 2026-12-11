@@ -16,8 +16,15 @@ export class CloudNotFoundError extends Error {
   }
 }
 
+/** Who is signed in. `key` stays the same for one account however it is signed in. */
+export interface CloudIdentity {
+  label: string;
+  key?: string;
+}
+
 export interface CloudDriver {
   testConnection(): Promise<string>;
+  identify(): Promise<CloudIdentity>;
   ensurePath(remoteDir: string): Promise<string>;
   uploadBytes(remotePath: string, data: Uint8Array | Blob, contentType?: string): Promise<void>;
   downloadBytes(remotePath: string): Promise<Uint8Array>;

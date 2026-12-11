@@ -35,6 +35,7 @@ local _ = (ok_loc and Localization and Localization.getHelper) and Localization:
 
 R.Settings = require("nimbus_settings")
 R.Cloud = require("nimbus_cloud")
+R.Accounts = require("nimbus_accounts")
 R.Sync = require("nimbus_sync")
 R.Merge = require("nimbus_merge")
 R.Scanner = require("nimbus_scanner")
@@ -254,6 +255,19 @@ function UILibrary.buildView(on_open_book, opts)
     }
     if BaseContainer == FocusManager then
         R.Widgets.installLazyFocus(host_container)
+    end
+
+    --- Gives every book on the device the cover from its own file. The same book then looks the
+    -- same whichever account is selected, and needs no new cover when the account changes.
+    function shelf_cache.labelOtherAccounts()
+        for _, b in ipairs(device_books) do
+            if b.local_path then
+                b.cover_key = b.partial_md5 and ("file_" .. b.partial_md5) or nil
+                b.cover_etag = nil
+            else
+                b.cover_key = nil
+            end
+        end
     end
 
     local function isAlive()
@@ -660,6 +674,7 @@ function UILibrary.buildView(on_open_book, opts)
 
         -- Build Cloud list in O(N)
         local root_dirs = R.Scanner.getEffectiveBooksDirs()
+        shelf_cache.labelOtherAccounts()
         shelf_cache.cloud_books = {}
         for _, entry in pairs((catalog_data and catalog_data.books) or {}) do
             if not entry.deleted then
@@ -819,6 +834,10 @@ function UILibrary.buildView(on_open_book, opts)
                         return R.TextWidget:new{ text = "›", face = R.Font:getFace("cfont", 18), fgcolor = R.theme.color_label_dim }
                     end
                     local rows = {
+                        R.Widgets.createMenuRow(_("Accounts..."), chevron(), inner_w, function()
+                            closeDlg()
+                            R.UIManager:nextTick(function() require("nimbus_ui_accounts").showSwitcher() end)
+                        end),
                         R.Widgets.createMenuRow(_("Upload Books..."), chevron(), inner_w, function()
                             closeDlg()
                             UILibrary.showUploadDialog(device_books, opts.open_doc_info, function(uploaded, _, toast_msg)
@@ -843,6 +862,7 @@ function UILibrary.buildView(on_open_book, opts)
                         R.Widgets.createMenuRow(_("Nimbus Settings..."), chevron(), inner_w, function()
                             closeDlg()
                             local before_cfg = R.Settings.load()
+                            local prev_account = R.Accounts.activeId()
                             local prev_root = before_cfg.remote_root or ""
                             local prev_prov = before_cfg.provider or ""
                             local prev_conn = R.Cloud.isConfigured()
@@ -854,6 +874,7 @@ function UILibrary.buildView(on_open_book, opts)
                                 local local_dirs_changed = (after_cfg.download_dir or "") ~= prev_dl
                                     or table.concat(after_cfg.scan_dirs or {}, "\0") ~= prev_scan
                                 local cloud_changed = (after_cfg.remote_root or "") ~= prev_root
+                                    or R.Accounts.activeId() ~= prev_account
                                     or (after_cfg.provider or "") ~= prev_prov
                                     or now_conn ~= prev_conn
                                     -- Signing in again or editing WebDAV drops the cached catalog.
@@ -872,7 +893,9 @@ function UILibrary.buildView(on_open_book, opts)
                                     fetchCloudSilently(true)
                                 end
                                 -- Just connected: offer once to bring in books already in that cloud.
-                                if now_conn and (not prev_conn or (after_cfg.provider or "") ~= prev_prov) then
+                                -- Switching between accounts is not connecting one.
+                                if now_conn and (not prev_conn or (after_cfg.provider or "") ~= prev_prov)
+                                        and R.Accounts.count() == 1 then
                                     require("nimbus_ui_import").offerAfterConnect(openImport)
                                 end
                             end)
@@ -1222,7 +1245,31 @@ function UILibrary.buildView(on_open_book, opts)
             else
                 status_suffix = string.format("· %d %s", #display_books, #display_books == 1 and _("item") or _("items"))
             end
-            local left_fixed_w = sub_left_items[1]:getSize().w
+            -- Which cloud this tab shows, in front of the filter on the same line: only on the Cloud
+            -- tab, and only once there is more than one account. The Device tab has no account.
+            local account = active_tab == "cloud" and R.Accounts.count() > 1
+                and R.Accounts.get(R.Accounts.activeId()) or nil
+            if account then
+                local face = R.Font:getFace("cfont", is_sui and R.theme.fs("detail") or 14)
+                table.insert(sub_left_items, 1, R.HorizontalGroup:new{
+                    align = "center",
+                    R.Widgets.makeTapItem(R.FrameContainer:new{
+                        padding = sc(3),
+                        padding_left = 0,
+                        padding_right = sc(2),
+                        bordersize = 0,
+                        R.TextWidget:new{
+                            text = account.name .. " ▾",
+                            face = face,
+                            fgcolor = R.theme.color_label_dim,
+                            max_width = math.floor(sw * 0.34),
+                        },
+                    }, function() require("nimbus_ui_accounts").showSwitcher() end),
+                    R.TextWidget:new{ text = " ·  ", face = face, fgcolor = R.theme.color_label_dim },
+                })
+            end
+            local left_fixed_w = 0
+            for _i, item in ipairs(sub_left_items) do left_fixed_w = left_fixed_w + item:getSize().w end
             local status_max_w = math.max(sc(60), sw - sc(24) - left_fixed_w - sub_tools:getSize().w - sc(8))
             local is_tappable = (active_job ~= nil and type(active_job.reopen) == "function") or sync_error ~= nil
             local status_lbl = R.TextWidget:new{
@@ -2214,6 +2261,28 @@ function UILibrary.buildView(on_open_book, opts)
         end
         collectgarbage("step", 200)
     end
+
+    -- Shows the newly selected account: its cached library at once, then a sync.
+    R.Accounts.onSwitch("library", function()
+        R.UIManager:nextTick(function()
+            if not isAlive() then return end
+            UILibrary.exitSelectMode(select_state)
+            catalog_data, merged_progress, catalog_saved_at = R.Sync.loadCachedCatalog()
+            shelf_cache.mergeLocalProgressIntoMerged()
+            sync_error = nil
+            bg_syncing = false
+            current_page = 1
+            current_cloud_dir = ""
+            shelf_cache.folder_page_stack = { device = {}, cloud = {} }
+            shelf_cache.listings = nil
+            shelf_cache.data_dirty = true
+            refreshLocalBooks(false)
+            renderShelf()
+            if R.Cloud.isConfigured() then
+                fetchCloudSilently(true)
+            end
+        end)
+    end)
 
     R.NimbusProgress.setStatusListener(function(is_progress_only)
         if not isAlive() then return end

@@ -83,7 +83,9 @@ function BookCardMixin.downloadBook(item, open_after, opts)
     if ok_util and util and util.makePath then
         util.makePath(target_dir)
     end
-    local dest = target_dir .. "/" .. (item.filename or (item.id .. "." .. (item.format or "epub")))
+    local dest = require("nimbus_accounts").downloadPath(
+        target_dir .. "/" .. (item.filename or (item.id .. "." .. (item.format or "epub"))), item.cloud_id or item.id,
+        item.hashes and item.hashes.partial_md5)
     local book_title = tostring(item.title or item.filename or _("Book"))
     local active_cancel_fn = nil
     local finished = false
@@ -234,7 +236,7 @@ local function promptDeleteFromCloud(item, opts)
         and _("Delete this book from Nimbus Cloud? Any local copy on your device will stay.")
         or _("Delete this book from Nimbus Cloud? This cannot be undone.")
     Widgets.showConfirmDialog{
-        title = _("Delete from Cloud"),
+        title = require("nimbus_accounts").title(_("Delete from Cloud")),
         text = msg,
         ok_text = _("Delete"),
         cancel_text = _("Cancel"),

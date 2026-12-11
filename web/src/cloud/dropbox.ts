@@ -1,5 +1,5 @@
 import { WebTokenManager } from './oauth';
-import { CloudDriver, CloudEntry, CloudNotFoundError, rangeBody } from './types';
+import { CloudDriver, CloudEntry, CloudIdentity, CloudNotFoundError, rangeBody } from './types';
 
 const RPC_API = 'https://api.dropboxapi.com/2';
 const CONTENT_API = 'https://content.dropboxapi.com/2';
@@ -23,13 +23,20 @@ export class DropboxWebDriver implements CloudDriver {
   }
 
   async testConnection(): Promise<string> {
+    return (await this.identify()).label;
+  }
+
+  async identify(): Promise<CloudIdentity> {
     const resp = await fetch(`${RPC_API}/users/get_current_account`, {
       method: 'POST',
       headers: await this.headers(),
     });
     if (!resp.ok) throw new Error(`Dropbox connection failed (${resp.status})`);
     const data = await resp.json();
-    return data.email || data.name?.display_name || 'Dropbox';
+    return {
+      label: data.email || data.name?.display_name || 'Dropbox',
+      key: data.account_id ? `dropbox:${data.account_id}` : undefined,
+    };
   }
 
   async ensurePath(remoteDir: string): Promise<string> {

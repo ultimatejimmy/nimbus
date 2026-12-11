@@ -397,7 +397,7 @@ function SelectMixin.showBatchActionsDialog(selected_items, opts)
                     callback = function()
                         closeDlg()
                         Widgets.showConfirmDialog{
-                            title = _("Delete from Cloud"),
+                            title = require("nimbus_accounts").title(_("Delete from Cloud")),
                             text = string.format(_("Delete %d selected book(s) from Nimbus Cloud?"), #cloud_items),
                             ok_text = _("Delete"),
                             cancel_text = _("Cancel"),

@@ -30,7 +30,7 @@ local MAX_COVER_BYTES = 5 * 1024 * 1024
 local BOOKS_PER_TICK = 5
 
 function BookInfo.statePath()
-    return Settings.getNimbusDir() .. "/bookinfo_state.lua"
+    return Settings.getAccountDir() .. "/bookinfo_state.lua"
 end
 
 --- This device's own records: { books = { [book_id] = { [field] = record } } }
@@ -50,7 +50,7 @@ local function safeId(book_id)
 end
 
 local function coverDir()
-    return Settings.getNimbusDir() .. "/bookinfo_covers"
+    return Settings.getAccountDir() .. "/bookinfo_covers"
 end
 
 --- The copy of a cover this device publishes, kept so it can be uploaded after the book moves.
@@ -150,12 +150,26 @@ local function publish(own, book_id, field, item, updated_at)
     return true
 end
 
+-- A book can be in several clouds, each knowing it under its own id. What has been synced for
+-- the first is kept where older versions kept it; the others go in `also`, by book id.
 local function markerOf(doc_settings, book_id)
-    local marker = doc_settings:readSetting(SYNCED_KEY)
-    -- Linked to a different cloud book than last time: nothing carries over.
-    if type(marker) ~= "table" or marker.book_id ~= book_id then return nil end
+    local root = doc_settings:readSetting(SYNCED_KEY)
+    if type(root) ~= "table" then return nil end
+    local marker = root.book_id == book_id and root or (root.also and root.also[book_id])
+    if type(marker) ~= "table" then return nil end
     marker.fields = marker.fields or {}
     return marker
+end
+
+local function saveMarker(doc_settings, marker)
+    local root = doc_settings:readSetting(SYNCED_KEY)
+    if type(root) ~= "table" or root.book_id == marker.book_id then
+        if type(root) == "table" and root ~= marker then marker.also = root.also end
+        return doc_settings:saveSetting(SYNCED_KEY, marker)
+    end
+    root.also = root.also or {}
+    root.also[marker.book_id] = marker
+    return doc_settings:saveSetting(SYNCED_KEY, root)
 end
 
 --- The signature of the cover already synced into an open book, for the download to skip it.
@@ -342,7 +356,7 @@ function BookInfo.sync(ui, book_id, shards)
         end
     end
 
-    ui.doc_settings:saveSetting(SYNCED_KEY, marker)
+    saveMarker(ui.doc_settings, marker)
     return result
 end
 

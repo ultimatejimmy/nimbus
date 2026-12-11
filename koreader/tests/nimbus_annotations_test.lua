@@ -131,6 +131,36 @@ describe("highlight sync", function()
         assert.is_false(rec.deleted)
     end)
 
+    it("keeps what is synced for each cloud the same book is in", function()
+        local OTHER = "efgh5678"
+        local a = reader("A")
+        highlight(a, 1, "first words")
+        device = "A"
+        Annotations.sync(a.ui, BOOK, {})
+        Annotations.sync(a.ui, OTHER, {})
+        local state = Annotations.loadState()
+        local function only(book)
+            local id, rec = next(state.books[book])
+            assert.is_nil(next(state.books[book], id))
+            return id, rec
+        end
+        local first_id = only(BOOK)
+        local other_id = only(OTHER)
+        assert.is_true(first_id ~= other_id, "each cloud book has its own id for the highlight")
+
+        -- Syncing either again finds nothing new, so the two don't undo each other.
+        assert.is_false(Annotations.sync(a.ui, BOOK, {}).changed)
+        assert.is_false(Annotations.sync(a.ui, OTHER, {}).changed)
+
+        -- Removing the highlight is recorded in both clouds.
+        table.remove(a.items, 1)
+        assert.is_true(Annotations.sync(a.ui, BOOK, {}).changed)
+        assert.is_true(Annotations.sync(a.ui, OTHER, {}).changed)
+        state = Annotations.loadState()
+        assert.is_true(state.books[BOOK][first_id].deleted)
+        assert.is_true(state.books[OTHER][other_id].deleted)
+    end)
+
     it("copies, edits and deletes across devices", function()
         local a, b = reader("A"), reader("B")
         local item = highlight(a, 1, "first words")

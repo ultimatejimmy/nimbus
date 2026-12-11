@@ -21,7 +21,7 @@ local SYNCED_KEY = "nimbus_annotations"
 local MATCHER_VERSION = 2
 
 function Annotations.statePath()
-    return Settings.getNimbusDir() .. "/annotations_state.lua"
+    return Settings.getAccountDir() .. "/annotations_state.lua"
 end
 
 --- This device's own records: { books = { [book_id] = { [id] = record } } }
@@ -145,19 +145,53 @@ local function buildRecord(ui, item, book_id, id)
     return rec
 end
 
+-- A book can be in several clouds, each knowing it under its own id. An item keeps one id for
+-- each: nimbus_ids = { [book_id] = id }. The id older versions kept in nimbus_id belongs to the
+-- book the sidecar was synced for.
+local function idOf(item, book_id, legacy_book_id)
+    local ids = item.nimbus_ids
+    if ids and ids[book_id] then return ids[book_id] end
+    if item.nimbus_id and legacy_book_id == book_id then return item.nimbus_id end
+    return nil
+end
+
+local function setId(item, book_id, id)
+    item.nimbus_ids = item.nimbus_ids or {}
+    item.nimbus_ids[book_id] = id
+end
+
+-- What has been synced for one cloud book. The first one is kept where older versions kept it;
+-- others go in `also`, by book id.
+local function readSaved(ds, book_id)
+    local root = ds:readSetting(SYNCED_KEY)
+    if type(root) ~= "table" then return nil, nil end
+    if root.book_id == book_id then return root, root end
+    return root.also and root.also[book_id] or nil, root
+end
+
+local function writeSaved(ds, saved, root)
+    if type(root) ~= "table" or root.book_id == saved.book_id then
+        if type(root) == "table" and root ~= saved then saved.also = root.also end
+        return ds:saveSetting(SYNCED_KEY, saved)
+    end
+    root.also = root.also or {}
+    root.also[saved.book_id] = saved
+    return ds:saveSetting(SYNCED_KEY, root)
+end
+
 -- Records what was added, edited or removed in this document since the last sync.
-local function collect(ui, book_id, own, synced)
+local function collect(ui, book_id, own, synced, legacy_book_id)
     local changed = false
     local seen = {}
     for _, item in ipairs(ui.annotation.annotations) do
-        local id = item.nimbus_id
+        local id = idOf(item, book_id, legacy_book_id)
         if not id or seen[id] then
             local anchor = posKey(item.pos0 or item.page, item.page)
             id = Hash.annotationId(book_id, item.drawer and item.text or "", anchor)
             if seen[id] then
                 id = Hash.annotationId(book_id, item.text, anchor .. "|" .. posKey(item.pos1, item.page))
             end
-            item.nimbus_id = id
+            setId(item, book_id, id)
         end
         seen[id] = true
         local sig = itemSignature(item)
@@ -302,7 +336,7 @@ local function fits(doc, pos0, pos1, item)
 end
 
 -- Turns another device's record into a KOReader annotation, if it fits this document.
-local function toItem(ui, rec)
+local function toItem(ui, rec, book_id)
     local doc = ui.document
     local item = {
         datetime = toDatetime(rec.created_at),
@@ -314,7 +348,7 @@ local function toItem(ui, rec)
         color = str(rec.color),
         drawer = str(rec.drawer),
         text_edited = rec.text_edited == true or nil,
-        nimbus_id = rec.id,
+        nimbus_ids = { [book_id] = rec.id },
     }
     local is_bookmark = rec.type == "bookmark"
     if not is_bookmark then item.drawer = item.drawer or "lighten" end
@@ -360,9 +394,9 @@ local function alreadyThere(ui, new)
     return false
 end
 
-local function findItem(ui, id)
+local function findItem(ui, id, book_id, legacy_book_id)
     for index, item in ipairs(ui.annotation.annotations) do
-        if item.nimbus_id == id then return index, item end
+        if idOf(item, book_id, legacy_book_id) == id then return index, item end
     end
 end
 
@@ -379,7 +413,8 @@ local function counts(item, sign)
 end
 
 -- Brings the open document in line with the merged records.
-local function apply(ui, merged, saved, result)
+local function apply(ui, merged, saved, result, legacy_book_id)
+    local book_id = saved.book_id
     local synced = saved.items
     -- Records that couldn't be placed, so the book isn't searched for them on every open.
     -- A change to how they are matched starts the list again.
@@ -388,7 +423,7 @@ local function apply(ui, merged, saved, result)
     end
     local searches = 0
     for _, rec in ipairs(merged) do
-        local index, item = findItem(ui, rec.id)
+        local index, item = findItem(ui, rec.id, book_id, legacy_book_id)
         local ts = tonumber(rec.updated_at) or 0
         local last = synced[rec.id]
         if rec.deleted then
@@ -400,7 +435,7 @@ local function apply(ui, merged, saved, result)
             end
         elseif item then
             if last and ts > last.ts and recordSignature(rec) ~= last.sig then
-                local new = toItem(ui, rec)
+                local new = toItem(ui, rec, book_id)
                 if new then
                     for _, key in ipairs({ "text", "note", "color", "drawer", "text_edited", "datetime_updated",
                         "page", "pos0", "pos1", "pboxes" }) do
@@ -417,7 +452,7 @@ local function apply(ui, merged, saved, result)
             end
         elseif saved.unplaced[rec.id] ~= ts and searches < MAX_SEARCHES_PER_SYNC then
             if not ui.paging and rec.type ~= "bookmark" and not str(rec.pos0) then searches = searches + 1 end
-            local new = toItem(ui, rec)
+            local new = toItem(ui, rec, book_id)
             if new and alreadyThere(ui, new) then new = nil end
             if not new then
                 saved.unplaced[rec.id] = ts
@@ -440,18 +475,14 @@ function Annotations.sync(ui, book_id, shards)
     if not (book_id and ui and ui.document and ui.doc_settings and ui.annotation and ui.annotation.annotations) then
         return result
     end
-    local saved = ui.doc_settings:readSetting(SYNCED_KEY)
-    if type(saved) ~= "table" or saved.book_id ~= book_id then
-        -- Linked to a different cloud book than last time: ids from the old one don't carry over.
-        if type(saved) == "table" then
-            for _, item in ipairs(ui.annotation.annotations) do item.nimbus_id = nil end
-        end
-        saved = { book_id = book_id, items = {} }
-    end
+    local saved, root = readSaved(ui.doc_settings, book_id)
+    local legacy_book_id = type(root) == "table" and root.book_id or nil
+    -- Not synced to this cloud book before: ids from another one don't carry over.
+    saved = saved or { book_id = book_id, items = {} }
 
     local state = Annotations.loadState()
     local own = state.books[book_id] or {}
-    result.changed = collect(ui, book_id, own, saved.items)
+    result.changed = collect(ui, book_id, own, saved.items, legacy_book_id)
     if next(own) ~= nil then state.books[book_id] = own end
     -- The records must be on disk before the sidecar counts them as synced.
     if result.changed and not Settings.writeLuaTable(Annotations.statePath(), state) then
@@ -466,7 +497,7 @@ function Annotations.sync(ui, book_id, shards)
         for _, shard in ipairs(shards) do table.insert(all, shard) end
         local merged = Merge.mergeAnnotations(all)[book_id]
         if merged then
-            apply(ui, merged.all, saved, result)
+            apply(ui, merged.all, saved, result, legacy_book_id)
         end
         if result.added + result.updated + result.removed > 0 then
             if ui.view and ui.view.resetHighlightBoxesCache then ui.view:resetHighlightBoxesCache() end
@@ -476,7 +507,7 @@ function Annotations.sync(ui, book_id, shards)
         end
     end
 
-    ui.doc_settings:saveSetting(SYNCED_KEY, saved)
+    writeSaved(ui.doc_settings, saved, root)
     return result
 end
 

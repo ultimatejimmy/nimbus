@@ -1,4 +1,5 @@
 import Dexie, { Table } from 'dexie';
+import { scopedName } from '../cloud/accounts';
 import {
   AnnotationRecord,
   BookCatalogEntry,
@@ -28,6 +29,9 @@ export interface PendingSyncOp {
   created_at: number;
 }
 
+export const DB_NAME = 'NimbusLibraryDB';
+
+/** One database per account; each tab opens its own account's. */
 export class NimbusDB extends Dexie {
   catalog!: Table<BookCatalogEntry, string>;
   books!: Table<OfflineBookBlob, string>;
@@ -37,8 +41,8 @@ export class NimbusDB extends Dexie {
   sessions!: Table<{ id: string; session: ReadingSession }, string>;
   pendingQueue!: Table<PendingSyncOp, number>;
 
-  constructor() {
-    super('NimbusLibraryDB');
+  constructor(name = scopedName(DB_NAME)) {
+    super(name);
     this.version(1).stores({
       catalog: 'id, title, updated_at',
       books: 'book_id, cached_at',

@@ -88,7 +88,7 @@ function Dropbox.testConnection(creds, cb)
         if code == 200 then
             local data = Http.jsonDecode(body)
             local label = data and (data.email or (data.name and data.name.display_name)) or "Dropbox"
-            return cb(true, label)
+            return cb(true, label, data and data.account_id and ("dropbox:" .. data.account_id))
         end
         cb(false, "Dropbox connection failed (HTTP " .. tostring(code) .. ")")
     end)

@@ -56,9 +56,10 @@ end
 
 local function resolveBaseProvider(provider)
     if type(provider) ~= "string" then return nil, false end
-    local base = provider:match("^backup:(.+)$")
+    local plain = provider:gsub("#.*$", "")
+    local base = plain:match("^backup:(.+)$")
     if base then return base, true end
-    return provider, false
+    return plain, false
 end
 
 function OAuth.loadTokens(provider)
@@ -81,18 +82,21 @@ function OAuth.loadTokens(provider)
     return nil
 end
 
-function OAuth.saveTokens(provider, tokens)
-    if not provider then return false end
-    local all = OAuth.loadAllTokens()
+-- Read again before writing: a background process may have saved another account's tokens.
+local function writeSlot(provider, tokens)
+    local all = Settings.readLuaTable(getTokensFilePath()) or {}
     all[provider] = tokens
     return OAuth.saveAllTokens(all)
 end
 
+function OAuth.saveTokens(provider, tokens)
+    if not provider then return false end
+    return writeSlot(provider, tokens)
+end
+
 function OAuth.clearTokens(provider)
     if not provider then return false end
-    local all = OAuth.loadAllTokens()
-    all[provider] = nil
-    return OAuth.saveAllTokens(all)
+    return writeSlot(provider, nil)
 end
 
 function OAuth.clearCache()
@@ -101,7 +105,7 @@ end
 
 function OAuth.requestDeviceCode(provider, opts, callback)
     opts = opts or {}
-    local pdef = OAuth.PROVIDERS[provider]
+    local pdef = OAuth.PROVIDERS[resolveBaseProvider(provider)]
     if not pdef then
         if callback then callback(false, "Unsupported OAuth provider: " .. tostring(provider)) end
         return
@@ -143,7 +147,8 @@ end
 
 function OAuth.pollToken(provider, device_code, opts, callback)
     opts = opts or {}
-    local pdef = OAuth.PROVIDERS[provider]
+    local base = resolveBaseProvider(provider)
+    local pdef = OAuth.PROVIDERS[base]
     if not pdef then
         if callback then callback(false, "Unsupported OAuth provider: " .. tostring(provider)) end
         return
@@ -153,11 +158,11 @@ function OAuth.pollToken(provider, device_code, opts, callback)
     local client_id = opts.client_id or pdef.client_id
     local url, headers, body
 
-    if provider == Constants.CLOUD_PROVIDERS.GDRIVE and relay_url and relay_url ~= "" then
+    if base == Constants.CLOUD_PROVIDERS.GDRIVE and relay_url and relay_url ~= "" then
         url = relay_url:gsub("/+$", "") .. "/api/oauth/gdrive/poll"
         headers = { ["Content-Type"] = "application/json" }
         body = Http.jsonEncode({ device_code = device_code, client_id = client_id })
-    elseif provider == Constants.CLOUD_PROVIDERS.DROPBOX and relay_url and relay_url ~= "" then
+    elseif base == Constants.CLOUD_PROVIDERS.DROPBOX and relay_url and relay_url ~= "" then
         url = relay_url:gsub("/+$", "") .. "/api/oauth/dropbox/poll"
         headers = { ["Content-Type"] = "application/json" }
         body = Http.jsonEncode({ device_code = device_code })

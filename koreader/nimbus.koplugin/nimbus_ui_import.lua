@@ -138,8 +138,14 @@ local function runImport(plan, on_done)
         dlg:setProgress(math.floor((first - 1) * 100 / total),
             string.format(_("Importing %d of %d..."), first, total),
             tostring(plan.books[first].path):match("[^/]*$"))
-        Sync.runInBackground(function()
-            return Import.importBatch(plan, first, last)
+        Sync.runInBackground(function(report)
+            return Import.importBatch(plan, first, last, function(i, fraction)
+                if report then
+                    report(math.floor((i - 1 + fraction) * 100 / total),
+                        string.format(_("Importing %d of %d..."), i, total),
+                        tostring(plan.books[i].path):match("[^/]*$"))
+                end
+            end)
         end, function(ok, res)
             if ok and type(res) == "table" then
                 result.imported = result.imported + (res.imported or 0)
@@ -156,6 +162,9 @@ local function runImport(plan, on_done)
             priority = "foreground",
             task = "import_books",
             lease_s = 600,
+            on_progress = function(pct, sub, detail)
+                if not dlg.is_closed then dlg:setProgress(pct, sub, detail) end
+            end,
         })
     end
     nextBatch(1)
