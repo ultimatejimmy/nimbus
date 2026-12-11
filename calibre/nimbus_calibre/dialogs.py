@@ -67,6 +67,7 @@ from .config import (
     resolve_account_for_cloud,
     save_accounts,
 )
+from .sync_engine import read_library_name, write_library_name
 from .templates import DEFAULT_SERIES_TEMPLATE, FOLDER_TEMPLATE_PRESETS, format_book_path
 
 
@@ -463,6 +464,8 @@ class NimbusAccountDialog(QDialog):
         try:
             fs = build_cloud_fs(self._collect_temp_config())
             identity = fs.test_connection()
+            if not self.name_edit.text().strip():
+                self.name_edit.setText(read_library_name(fs))
             if self._selected_auth_source() is None:
                 self._account["identity"] = str(identity or "").strip()
                 if self.provider_combo.currentData() != "webdav":
@@ -481,6 +484,9 @@ class NimbusAccountDialog(QDialog):
                 f"as '{collision['name']}'.\n\nPlease choose a different Remote Root Folder (for example, 'Nimbus-Kids' or 'Nimbus/Emma').",
             )
             return
+
+        cloud_config = self._collect_temp_config()
+        renamed = self._is_new or self.name_edit.text().strip() != self._account.get("name", "")
 
         src = self._selected_auth_source()
         if src is not None:
@@ -511,6 +517,12 @@ class NimbusAccountDialog(QDialog):
         self._account["folder_template"] = self.folder_template_edit.text().strip()
         if not self._account.get("identifier_key"):
             self._account["identifier_key"] = make_identifier_key(name, self._existing_keys)
+        if renamed:
+            try:
+                # Suggests the same name when this library is added on another device.
+                write_library_name(build_cloud_fs(cloud_config), name)
+            except Exception:
+                pass  # Not signed in yet, or offline: it is only a suggestion.
         self.accept()
 
     def get_account(self) -> Dict[str, Any]:

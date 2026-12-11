@@ -11,6 +11,7 @@ if not ok_lfs or not lfs then
 end
 
 local Constants = require("nimbus_constants")
+local Accounts = require("nimbus_accounts")
 
 local Settings = {}
 
@@ -26,6 +27,11 @@ function Settings.getCacheDir()
     return getDataDir() .. "/cache/nimbus"
 end
 
+--- Where the current account keeps its own files.
+function Settings.getAccountDir()
+    return Accounts.dirFor(Accounts.currentId())
+end
+
 function Settings.getCoversCacheDir()
     return Settings.getCacheDir() .. "/covers"
 end
@@ -38,7 +44,11 @@ local function ensureDir(path)
     if util and util.makePath then
         util.makePath(path)
     elseif lfs and lfs.mkdir then
-        lfs.mkdir(path)
+        local made = path:sub(1, 1) == "/" and "" or "."
+        for part in path:gmatch("[^/]+") do
+            made = made .. "/" .. part
+            lfs.mkdir(made)
+        end
     end
 end
 
@@ -208,7 +218,8 @@ Settings.DEFAULTS = {
 
 local _settings_cache = nil
 local _backup_accounts_cache = nil
-local _book_links_cache = nil
+local _book_links_cache = {} -- by account directory
+local _views = {}             -- account id -> settings as that account sees them
 
 --- Detects whether backup.koplugin has saved credentials, OAuth tokens, or active cloud_provider.
 function Settings.detectBackupPluginAccounts()
@@ -409,7 +420,7 @@ function Settings.autoImportFromSinkPlugin(merged, force)
     return Settings.autoImportSyncPlugin(merged, force, "sink")
 end
 
-function Settings.load()
+local function loadShared()
     if _settings_cache then return _settings_cache end
     local path = Settings.getNimbusDir() .. "/settings.lua"
     local saved = Settings.readLuaTable(path) or {}
@@ -448,41 +459,116 @@ function Settings.load()
     return _settings_cache
 end
 
+local ACCOUNT_KEY = {}
+for _, k in ipairs(Accounts.KEYS) do ACCOUNT_KEY[k] = true end
+
+local function applyAccount(view, acc)
+    for _, k in ipairs(Accounts.KEYS) do
+        if acc and acc[k] ~= nil then view[k] = acc[k] end
+    end
+    -- A removed account is connected to nothing.
+    if not acc then view.provider = Constants.CLOUD_PROVIDERS.NONE end
+end
+
+local function copyShared(from, to)
+    for k in pairs(to) do
+        if not ACCOUNT_KEY[k] and k ~= "account_id" and from[k] == nil then to[k] = nil end
+    end
+    for k, v in pairs(from) do
+        if not ACCOUNT_KEY[k] and k ~= "account_id" then to[k] = v end
+    end
+end
+
+--- The shared settings, with the current account's provider and folder.
+function Settings.load()
+    local shared = loadShared()
+    local id = Accounts.currentId()
+    if not id then return shared end
+    local view = _views[id]
+    if not view then
+        view = {}
+        for k, v in pairs(shared) do view[k] = v end
+        applyAccount(view, Accounts.get(id))
+        view.account_id = id
+        _views[id] = view
+    end
+    return view
+end
+
 function Settings.save(tbl)
-    _settings_cache = tbl
-    return Settings.writeLuaTable(Settings.getNimbusDir() .. "/settings.lua", tbl)
+    local path = Settings.getNimbusDir() .. "/settings.lua"
+    local id = tbl.account_id
+    if not id then
+        _settings_cache = tbl
+        for other_id, view in pairs(_views) do
+            copyShared(tbl, view)
+            applyAccount(view, Accounts.get(other_id))
+        end
+        return Settings.writeLuaTable(path, tbl)
+    end
+
+    local acc = Accounts.get(id)
+    if acc then
+        for _, k in ipairs(Accounts.KEYS) do acc[k] = tbl[k] end
+        Accounts.save()
+    end
+    local shared = loadShared()
+    copyShared(tbl, shared)
+    -- Mirrors the active account, which is what an older version of the plugin would read.
+    local active = Accounts.get(Accounts.activeId())
+    if active then applyAccount(shared, active) end
+    for _, view in pairs(_views) do
+        if view ~= tbl then copyShared(shared, view) end
+    end
+    _views[id] = tbl
+    return Settings.writeLuaTable(path, shared)
+end
+
+--- Drops what was worked out for the accounts as they were.
+function Settings.onAccountsChanged()
+    _views = {}
+    local active = Accounts.get(Accounts.activeId())
+    if active then
+        local shared = loadShared()
+        applyAccount(shared, active)
+        Settings.writeLuaTable(Settings.getNimbusDir() .. "/settings.lua", shared)
+    end
+    _book_links_cache = {}
 end
 
 function Settings.clearCache()
     _settings_cache = nil
     _backup_accounts_cache = nil
-    _book_links_cache = nil
+    _book_links_cache = {}
+    _views = {}
+    Accounts.clearCache()
 end
 
 function Settings.clearBookLinksCache()
-    _book_links_cache = nil
+    _book_links_cache = {}
 end
 
 --- Local book_links map: { by_path = { [filepath] = book_id }, by_id = { [book_id] = filepath } }
 function Settings.loadBookLinks()
-    if _book_links_cache then return _book_links_cache end
-    local path = Settings.getNimbusDir() .. "/book_links.lua"
-    local tbl = Settings.readLuaTable(path) or {}
+    local dir = Settings.getAccountDir()
+    if _book_links_cache[dir] then return _book_links_cache[dir] end
+    local tbl = Settings.readLuaTable(dir .. "/book_links.lua") or {}
     tbl.by_path = tbl.by_path or {}
     tbl.by_id = tbl.by_id or {}
-    _book_links_cache = tbl
-    return _book_links_cache
+    _book_links_cache[dir] = tbl
+    return tbl
 end
 
 -- A sync or upload subprocess may have written links this process hasn't seen.
 local function freshBookLinks()
-    _book_links_cache = nil
+    _book_links_cache[Settings.getAccountDir()] = nil
     return Settings.loadBookLinks()
 end
 
 function Settings.saveBookLinks(links)
-    _book_links_cache = links
-    return Settings.writeLuaTable(Settings.getNimbusDir() .. "/book_links.lua", links)
+    local dir = Settings.getAccountDir()
+    _book_links_cache[dir] = links
+    return Settings.writeLuaTable(dir .. "/book_links.lua", links)
 end
 
 function Settings.linkBooksBatch(path_to_id_map)

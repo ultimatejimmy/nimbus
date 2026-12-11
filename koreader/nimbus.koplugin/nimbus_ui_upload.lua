@@ -501,7 +501,7 @@ function UploadMixin.showBookSelectionChecklist(device_books, open_doc, on_compl
         end
 
         Widgets.showCardDialog{
-            title = _("Select Books to Upload"),
+            title = require("nimbus_accounts").title(_("Select Books to Upload")),
             body_widget = function(inner_w, closeDlg)
                 local vg = VerticalGroup:new{ align = "left" }
 
@@ -635,7 +635,7 @@ function UploadMixin.showUploadDialog(device_books, open_doc_info, on_complete)
     end
 
     Widgets.showCardDialog{
-        title = _("Upload to Nimbus"),
+        title = require("nimbus_accounts").title(_("Upload to Nimbus")),
         body_widget = function(inner_w, closeDlg)
             local vg = VerticalGroup:new{ align = "left" }
 

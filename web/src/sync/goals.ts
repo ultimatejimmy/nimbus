@@ -1,14 +1,15 @@
 import { RootPrefixedCloudFS } from '../cloud';
+import { scopedName } from '../cloud/accounts';
 import { CloudNotFoundError, ReadingGoals } from '../cloud/types';
 import { db, enqueueSyncOp } from './db';
 
-const GOALS_KEY = 'nimbus_web_goals_v1';
+export const GOALS_KEY = 'nimbus_web_goals_v1';
 
 export const NO_GOALS: ReadingGoals = { daily_minutes: null, yearly_books: null, updated_at: 0 };
 
 export function loadLocalGoals(): ReadingGoals {
   try {
-    const raw = localStorage.getItem(GOALS_KEY);
+    const raw = localStorage.getItem(scopedName(GOALS_KEY));
     if (raw) return { ...NO_GOALS, ...JSON.parse(raw) };
   } catch {
     // ignore
@@ -18,7 +19,7 @@ export function loadLocalGoals(): ReadingGoals {
 
 export function storeLocalGoals(goals: ReadingGoals): void {
   try {
-    localStorage.setItem(GOALS_KEY, JSON.stringify(goals));
+    localStorage.setItem(scopedName(GOALS_KEY), JSON.stringify(goals));
   } catch {
     // ignore
   }

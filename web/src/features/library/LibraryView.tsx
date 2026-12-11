@@ -35,6 +35,10 @@ type FilterTab = 'all' | 'reading' | 'unread' | 'finished' | 'offline';
 const itemKey = (item: LibraryItem) => (item.kind === 'folder' ? `f:${item.path}` : `b:${item.id}`);
 
 interface Props {
+  /** Set once there is more than one account, so destructive actions can say which. */
+  accountName?: string;
+  /** Which cloud this is, as a quiet link by the heading. Only given once there is more than one. */
+  accountSwitcher?: React.ReactNode;
   books: BookCatalogEntry[];
   progressByBook: Record<string, ProgressRecord>;
   offlineBookIds: Set<string>;
@@ -51,6 +55,8 @@ interface Props {
 }
 
 export const LibraryView: React.FC<Props> = ({
+  accountName,
+  accountSwitcher,
   books,
   progressByBook,
   offlineBookIds,
@@ -195,8 +201,12 @@ export const LibraryView: React.FC<Props> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">Cloud Library</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            {books.length} book{books.length === 1 ? '' : 's'} synced across your cloud storage
+          <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-slate-500 dark:text-slate-400">
+            {accountSwitcher}
+            {accountSwitcher && <span aria-hidden="true">&middot;</span>}
+            <span>
+              {books.length} book{books.length === 1 ? '' : 's'} synced across your cloud storage
+            </span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -600,7 +610,7 @@ export const LibraryView: React.FC<Props> = ({
       )}
 
       {deleting && (
-        <Modal title="Delete from Cloud">
+        <Modal title={accountName ? `Delete from ${accountName}` : 'Delete from Cloud'}>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
             Permanently delete{' '}
             {describeItems(
@@ -631,7 +641,7 @@ export const LibraryView: React.FC<Props> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
             <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-              Delete from Cloud
+              {accountName ? `Delete from ${accountName}` : 'Delete from Cloud'}
             </h3>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
               Delete <span className="font-medium text-slate-900 dark:text-slate-200">{confirmDeleteBook.title}</span> from Nimbus Cloud? This will remove it from your cloud storage and synced devices.

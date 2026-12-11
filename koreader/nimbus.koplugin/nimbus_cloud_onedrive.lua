@@ -128,7 +128,7 @@ function OneDrive.testConnection(creds, cb)
         if code == 200 then
             local data = Http.jsonDecode(body)
             local owner = data and data.owner and data.owner.user and data.owner.user.displayName or "OneDrive"
-            return cb(true, owner)
+            return cb(true, owner, data and data.id and ("onedrive:" .. data.id))
         end
         cb(false, failure("OneDrive connection failed", code))
     end)

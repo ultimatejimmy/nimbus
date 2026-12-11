@@ -34,4 +34,40 @@ describe("nimbus_matcher", function()
         assert.are.equal(1, #candidates)
         assert.are.equal("a1b2c3d4", candidates[1].id)
     end)
+
+    it("matches a differing copy only when exactly one cloud book has the key", function()
+        local books = {
+            one = { title = "Dune", authors = { "Frank Herbert" }, isbn = "978-0-441-17271-9" },
+            two = { title = "Emma", authors = { "Jane Austen" } },
+            three = { title = "Emma", authors = { "Austen, Jane" } },
+            gone = { title = "Persuasion", authors = { "Jane Austen" }, deleted = true },
+        }
+        local cat = { books = books }
+        assert.are.equal("one", (Matcher.autoMatch(cat, { title = "dune", authors = "Herbert Frank" })))
+        assert.are.equal("one", (Matcher.autoMatch(cat, { isbn = "9780441172719" })))
+        -- Two cloud books have this title and author, so neither is guessed.
+        assert.is_nil(Matcher.autoMatch(cat, { title = "Emma", authors = "Jane Austen" }))
+        assert.is_nil(Matcher.autoMatch(cat, { title = "Persuasion", authors = "Jane Austen" }))
+
+        -- The same table changing is noticed.
+        books.four = { title = "Persuasion", authors = { "Jane Austen" } }
+        assert.are.equal("four", (Matcher.autoMatch(cat, { title = "Persuasion", authors = "Jane Austen" })))
+        books.one.deleted = true
+        assert.is_nil(Matcher.autoMatch(cat, { title = "Dune", authors = "Frank Herbert" }))
+    end)
+
+    it("finds a cloud book by partial_md5", function()
+        local cat = { books = { a = { hashes = { partial_md5 = "abc" } }, b = { hashes = { partial_md5 = "def" }, deleted = true } } }
+        assert.are.equal("a", Matcher.idByPartialMd5(cat, "abc"))
+        assert.is_nil(Matcher.idByPartialMd5(cat, "def"))
+        assert.is_nil(Matcher.idByPartialMd5(cat, "zzz"))
+    end)
+
+    it("only asks for Calibre's own records when the catalog could use them", function()
+        assert.is_false(Matcher.usesCalibreRecords({ books = { a = { title = "Dune" } } }))
+        assert.is_true(Matcher.usesCalibreRecords({ books = { a = { calibre_uuid = "u-1" } } }))
+        assert.is_true(Matcher.usesCalibreRecords({ books = { a = { isbn = "9780441172719" } } }))
+        assert.is_false(Matcher.usesCalibreRecords({ books = { a = { calibre_uuid = "u-1", deleted = true } } }))
+        assert.is_false(Matcher.usesCalibreRecords(nil))
+    end)
 end)

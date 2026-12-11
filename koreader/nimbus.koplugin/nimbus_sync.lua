@@ -17,6 +17,7 @@ local Constants = require("nimbus_constants")
 local Conductor = require("nimbus_conductor")
 local Logger = require("nimbus_logger")
 local Settings = require("nimbus_settings")
+local Accounts = require("nimbus_accounts")
 local Http = require("nimbus_http")
 local Cloud = require("nimbus_cloud")
 local Hash = require("nimbus_hash")
@@ -29,11 +30,11 @@ local _ = (ok_loc and Localization and Localization.getHelper) and Localization:
 local Sync = {}
 
 local function getQueuePath()
-    return Settings.getNimbusDir() .. "/queue.lua"
+    return Settings.getAccountDir() .. "/queue.lua"
 end
 
 local function getLocalStatePath()
-    return Settings.getNimbusDir() .. "/local_state.lua"
+    return Settings.getAccountDir() .. "/local_state.lua"
 end
 
 function Sync.loadQueue()
@@ -62,14 +63,38 @@ function Sync.saveLocalState(st)
 end
 
 local function getCatalogCachePaths()
-    local dir = Settings.getNimbusDir()
+    local dir = Settings.getAccountDir()
     return dir .. "/catalog_cache.json", dir .. "/catalog_cache.lua"
+end
+
+-- The catalog is read several times for one sync or account switch, and decoding it is slow
+-- on an e-reader. The decoded copy is kept until the file changes, whoever changes it.
+local _catalog_memo = {}
+
+local function fileSignature(path)
+    local a = lfs and lfs.attributes(path)
+    return a and string.format("%s:%s:%s", tostring(a.modification), tostring(a.size), tostring(a.ino)) or nil
+end
+
+--- Forgets decoded catalogs, for when something is known to have rewritten them.
+function Sync.forgetCatalogMemo()
+    _catalog_memo = {}
 end
 
 function Sync.loadCachedCatalogMeta()
     local json_p, lua_p = getCatalogCachePaths()
+    local sig = fileSignature(json_p)
+    local memo = sig and _catalog_memo[json_p]
+    if memo and memo.sig == sig then return memo.value end
     local cached = Settings.readJsonCache(json_p, lua_p)
     if type(cached) == "table" and type(cached.catalog) == "table" then
+        if sig then
+            -- Only the last few accounts' catalogs are worth the memory.
+            local n = 0
+            for _ in pairs(_catalog_memo) do n = n + 1 end
+            if n >= 3 then _catalog_memo = {} end
+            _catalog_memo[json_p] = { sig = sig, value = cached }
+        end
         return cached
     end
     return {
@@ -131,12 +156,20 @@ function Sync.saveCachedCatalog(catalog, merged_progress, meta_updates)
             or prev.last_uploaded_bookinfo_sig,
     }
     local json_p = getCatalogCachePaths()
+    _catalog_memo[json_p] = nil
     return Settings.writeJsonCache(json_p, payload)
 end
+
+-- A library sync started for the account just left would hold up the new one's.
+Accounts.onSwitch("sync", function()
+    Sync._last_bg_sync_ts = nil
+    if Sync._bg_cancel then Sync._bg_cancel() end
+end)
 
 function Sync.clearCachedCatalog()
     Sync._last_bg_sync_ts = nil
     local json_p, lua_p = getCatalogCachePaths()
+    _catalog_memo[json_p] = nil
     pcall(os.remove, json_p)
     pcall(os.remove, lua_p)
 end
@@ -1573,7 +1606,8 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
         return false
     end
 
-    local function runCatalogSyncBody()
+    local account_id = Accounts.currentId()
+    local runCatalogSyncBody = Accounts.bind(function()
         local prev_cat, _, prev_saved_at = Sync.loadCachedCatalog()
         Sync.yield()
         local ok_cat, cat_or_err = false, nil
@@ -1648,7 +1682,7 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
 
         Sync.saveCachedCatalog(cat_or_err, merged)
         return true, 0
-    end
+    end)
 
     Sync._last_bg_sync_ts = now
     Sync._bg_slot_pending = true
@@ -1673,11 +1707,12 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
         end
     end
 
-    local function finishComplete(ok_res, val)
+    local finishComplete = Accounts.bind(function(ok_res, val)
         if completed then return end
         completed = true
         finishSlot()
         Settings.clearBookLinksCache()
+        Sync.forgetCatalogMemo()
         if ok_res then
             require("nimbus_organizer").runAfterSync((Sync.loadCachedCatalog()), function(_moved, notice)
                 if notice then
@@ -1694,15 +1729,15 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
             if not ok_pub then Logger.warn("Could not collect existing highlights: " .. tostring(err)) end
         end
         if on_complete then on_complete(ok_res, val) end
-    end
+    end)
 
     local function cancel()
         if canceled or completed then return end
         canceled = true
         if active_pid and ffiUtil then
             if ffiUtil.terminateSubProcess then pcall(ffiUtil.terminateSubProcess, active_pid) end
-            if ffiUtil.isSubProcessDone then pcall(ffiUtil.isSubProcessDone, active_pid, false) end
-            if active_read_fd and ffiUtil.readAllFromFD then pcall(ffiUtil.readAllFromFD, active_read_fd) end
+            -- Waiting for the process here would hold the screen still, so it is collected later.
+            Sync._reapSubProcessAsync(ffiUtil, UIManager, active_pid, active_read_fd, {})
         end
         finishComplete(false, "canceled")
     end
@@ -1713,7 +1748,7 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
         plugin = "nimbus",
         task = "catalog_sync",
         priority = force and "interactive_bg" or "idle_bg",
-        dedupe_key = "nimbus:catalog_sync",
+        dedupe_key = "nimbus:catalog_sync" .. (account_id and (":" .. account_id) or ""),
         subprocess = use_subprocess,
         cancel = cancel,
         on_rejected = function(reason)
@@ -1995,11 +2030,22 @@ local function reapSubProcessAsync(ffiUtil, UIManager, pid, read_fd, extra_paths
     end
 end
 
+Sync._reapSubProcessAsync = reapSubProcessAsync
+
 --- Runs a blocking sync function in a background subprocess and delivers its JSON result on the UI thread.
 -- Uses file-backed IPC to avoid OS pipe buffer deadlocks on large payloads (e.g. catalog.json).
 function Sync.runInBackground(worker_fn, on_complete, opts)
     if type(worker_fn) ~= "function" then return false end
-    opts = opts or {}
+    local given = opts or {}
+    opts = {}
+    for k, v in pairs(given) do opts[k] = v end
+    -- The job stays with the account it was queued for, even if another is selected meanwhile.
+    local account_id = Accounts.currentId()
+    worker_fn = Accounts.bind(worker_fn)
+    on_complete = Accounts.bind(on_complete)
+    opts.on_progress = Accounts.bind(opts.on_progress)
+    opts.on_rejected = Accounts.bind(opts.on_rejected)
+    if opts.dedupe_key and account_id then opts.dedupe_key = opts.dedupe_key .. ":" .. account_id end
     local ok_ui, UIManager = pcall(require, "ui/uimanager")
     if not ok_ui or not UIManager then
         local function direct_progress(pct, sub, det)
@@ -2039,6 +2085,7 @@ function Sync.runInBackground(worker_fn, on_complete, opts)
         finish_slot()
         -- The job may have linked books in its own process.
         Settings.clearBookLinksCache()
+        Sync.forgetCatalogMemo()
         if on_complete then on_complete(ok_res, res) end
     end
 

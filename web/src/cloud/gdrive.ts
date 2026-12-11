@@ -1,5 +1,5 @@
 import { WebTokenManager } from './oauth';
-import { CloudDriver, CloudEntry, CloudNotFoundError } from './types';
+import { CloudDriver, CloudEntry, CloudIdentity, CloudNotFoundError } from './types';
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
@@ -95,12 +95,20 @@ export class GDriveWebDriver implements CloudDriver {
   }
 
   async testConnection(): Promise<string> {
-    const resp = await fetch(`${DRIVE_API}/about?fields=user(displayName,emailAddress)`, {
+    return (await this.identify()).label;
+  }
+
+  async identify(): Promise<CloudIdentity> {
+    const resp = await fetch(`${DRIVE_API}/about?fields=user(displayName,emailAddress,permissionId)`, {
       headers: await this.headers(),
     });
     if (!resp.ok) throw new Error(`Google Drive connection failed (${resp.status})`);
     const data = await resp.json();
-    return data.user?.emailAddress || data.user?.displayName || 'Google Drive';
+    const id = data.user?.permissionId || data.user?.emailAddress;
+    return {
+      label: data.user?.emailAddress || data.user?.displayName || 'Google Drive',
+      key: id ? `gdrive:${id}` : undefined,
+    };
   }
 
   async ensurePath(remoteDir: string): Promise<string> {

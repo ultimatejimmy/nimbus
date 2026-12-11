@@ -2,7 +2,7 @@ import { DropboxWebDriver } from './dropbox';
 import { GDriveWebDriver } from './gdrive';
 import { OAuthProvider, WebTokenManager } from './oauth';
 import { OneDriveWebDriver } from './onedrive';
-import { CloudDriver, CloudEntry, CloudProviderId, OAuthTokens, WebDAVCreds } from './types';
+import { CloudDriver, CloudEntry, CloudIdentity, CloudProviderId, OAuthTokens, WebDAVCreds } from './types';
 import { WebDAVWebDriver } from './webdav';
 
 function normPath(p: string): string {
@@ -63,6 +63,24 @@ export class RootPrefixedCloudFS {
 
   testConnection(): Promise<string> {
     return this.driver.testConnection();
+  }
+
+  identify(): Promise<CloudIdentity> {
+    return this.driver.identify();
+  }
+
+  /** The name another device gave the library in this folder, if any. */
+  async readLibraryName(): Promise<string | null> {
+    try {
+      const data = await this.downloadJson<{ name?: unknown }>('_sync/library.json');
+      return typeof data.name === 'string' && data.name ? data.name : null;
+    } catch {
+      return null;
+    }
+  }
+
+  writeLibraryName(name: string): Promise<void> {
+    return this.uploadJson('_sync/library.json', { name, updated_at: Math.floor(Date.now() / 1000) });
   }
 
   uploadBytes(relPath: string, data: Uint8Array | Blob, contentType?: string): Promise<void> {

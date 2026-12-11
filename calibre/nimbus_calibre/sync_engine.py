@@ -5,6 +5,7 @@ import hashlib
 import html
 import os
 import re
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from .cloud import RootPrefixedFS
@@ -25,6 +26,20 @@ def sanitize_folder_part(val: str, fallback: str = "Unknown") -> str:
     s = re.sub(r'[\\/:*?"<>|]', "_", str(val or fallback))
     s = re.sub(r"\s+", " ", s).strip()
     return (s or fallback)[:60]
+
+
+def read_library_name(fs: RootPrefixedFS) -> str:
+    """The name another device gave the library in this folder, or an empty string."""
+    try:
+        data = fs.download_json("_sync/library.json")
+        name = data.get("name") if isinstance(data, dict) else None
+        return name.strip() if isinstance(name, str) else ""
+    except Exception:
+        return ""
+
+
+def write_library_name(fs: RootPrefixedFS, name: str) -> None:
+    fs.upload_json("_sync/library.json", {"name": name, "updated_at": int(time.time())})
 
 
 def load_or_init_catalog(fs: RootPrefixedFS, device_id: str) -> Dict[str, Any]:

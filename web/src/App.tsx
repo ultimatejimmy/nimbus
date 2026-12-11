@@ -1,6 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, BookOpen, CloudLightning, Highlighter, Moon, RefreshCw, Settings, Sun } from 'lucide-react';
-import { buildWebCloudFS, NimbusWebConfig } from './cloud';
+import { buildWebCloudFS } from './cloud';
+import {
+  Account,
+  configFor,
+  currentAccount,
+  findAccount,
+  loadStore,
+  loginFor,
+  saveTokens,
+  setAccountRoot,
+} from './cloud/accounts';
 import { OAuthProvider } from './cloud/oauth';
 import {
   AnnotationRecord,
@@ -10,6 +20,7 @@ import {
   ReadingGoals,
   ReadingSession,
 } from './cloud/types';
+import { AccountSwitcher } from './features/auth/AccountSwitcher';
 import { ConnectModal } from './features/auth/ConnectModal';
 import { HighlightsView } from './features/highlights/HighlightsView';
 import { LibraryView } from './features/library/LibraryView';
@@ -18,6 +29,7 @@ import { ReaderView } from './features/reader/ReaderView';
 import { upsertAnnotation } from './features/reader/highlights';
 import { SettingsView } from './features/settings/SettingsView';
 import { StatsView } from './features/stats/StatsView';
+import { deleteAccountData } from './sync/accountData';
 import { db } from './sync/db';
 import { upsertSession } from './sync/sessionOutbox';
 import { fetchGoals, loadLocalGoals, newestGoals, pushDeviceGoals, storeLocalGoals } from './sync/goals';
@@ -48,7 +60,6 @@ const IMPORT_REQUESTED = takeImportRequest();
 
 type TabId = 'library' | 'highlights' | 'stats' | 'settings';
 
-const CONFIG_KEY = 'nimbus_web_config_v1';
 const THEME_KEY = 'nimbus_web_theme_v1';
 
 function loadTheme(): 'light' | 'dark' {
@@ -61,28 +72,18 @@ function loadTheme(): 'light' | 'dark' {
   return 'dark';
 }
 
-function loadConfig(): NimbusWebConfig {
-  try {
-    const raw = localStorage.getItem(CONFIG_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch {
-    // ignore
-  }
-  const id = `Web-Browser_${Math.random().toString(16).slice(2, 6)}`;
-  const initial: NimbusWebConfig = { provider: 'none', remoteRoot: 'Nimbus', deviceId: id, oauthTokens: {} };
-  localStorage.setItem(CONFIG_KEY, JSON.stringify(initial));
-  return initial;
-}
-
 export function App() {
-  const [config, setConfig] = useState<NimbusWebConfig>(() => loadConfig());
+  // Fixed for the life of the page: changing accounts or folders reloads it.
+  const [account] = useState(() => currentAccount());
+  const [config] = useState(() => configFor(account));
   const [theme, setTheme] = useState<'light' | 'dark'>(() => loadTheme());
   const importRequested = IMPORT_REQUESTED;
   const [importFolder, setImportFolder] = useState<string | null>(null);
   /** Bumped to scroll the import card into view. */
   const [importFocus, setImportFocus] = useState(IMPORT_REQUESTED ? 1 : 0);
   const [tab, setTab] = useState<TabId>(importRequested ? 'settings' : 'library');
-  const [showConnect, setShowConnect] = useState(() => importRequested && loadConfig().provider === 'none');
+  const [showConnect, setShowConnect] = useState(() => importRequested && config.provider === 'none');
+  const [reauth, setReauth] = useState<Account | undefined>(undefined);
   const [syncing, setSyncing] = useState(false);
 
   const [books, setBooks] = useState<BookCatalogEntry[]>([]);
@@ -100,16 +101,12 @@ export function App() {
   const [syncError, setSyncError] = useState<string | null>(null);
   const syncSeqRef = useRef(0);
 
-  const saveConfig = (next: NimbusWebConfig) => {
-    setConfig(next);
-    localStorage.setItem(CONFIG_KEY, JSON.stringify(next));
-  };
-
   const fs = useMemo(() => {
     if (config.provider === 'none') return null;
     try {
-      return buildWebCloudFS(config, (prov: OAuthProvider, tok: OAuthTokens) => {
-        saveConfig({ ...config, oauthTokens: { ...config.oauthTokens, [prov]: tok } });
+      const login = account && loginFor(account);
+      return buildWebCloudFS(config, (_: OAuthProvider, tok: OAuthTokens) => {
+        if (login) saveTokens(login.id, tok);
       });
     } catch {
       return null;
@@ -299,17 +296,24 @@ export function App() {
     books,
     fs,
     deviceId: config.deviceId,
-    libraryKey: `${config.provider}:${config.remoteRoot}`,
+    libraryKey: `${account?.suffix || config.provider}:${config.remoteRoot}`,
     syncing,
     onNeedConnect: () => setShowConnect(true),
     onChanged: loadFromIndexedDB,
   });
 
+  const store = loadStore();
+  const accountName = store.accounts.length > 1 ? account?.name : undefined;
+  const addAccount = () => {
+    setReauth(undefined);
+    setShowConnect(true);
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
       <nav className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800/80 dark:bg-slate-950/90">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-2 sm:gap-6">
             <div className="flex items-center gap-2 font-semibold tracking-tight text-emerald-600 dark:text-emerald-400">
               <CloudLightning className="h-5 w-5" />
               <span className="text-slate-900 dark:text-slate-100">Nimbus</span>
@@ -326,7 +330,7 @@ export function App() {
                 <button
                   key={id}
                   onClick={() => setTab(id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium transition sm:px-3 ${
                     tab === id
                       ? 'bg-emerald-50 text-emerald-700 dark:bg-slate-800 dark:text-emerald-300'
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
@@ -393,6 +397,12 @@ export function App() {
         )}
         {tab === 'library' && (
           <LibraryView
+            accountName={accountName}
+            accountSwitcher={
+              store.accounts.length > 1 ? (
+                <AccountSwitcher store={store} currentId={account?.id ?? ''} onAdd={addAccount} />
+              ) : undefined
+            }
             books={books}
             progressByBook={progressByBook}
             offlineBookIds={offlineIds}
@@ -464,11 +474,23 @@ export function App() {
           <SettingsView
             config={config}
             devices={devices}
-            onOpenConnect={() => setShowConnect(true)}
+            store={store}
+            accountId={account?.id ?? ''}
+            onAddAccount={addAccount}
+            onSignInAgain={(target) => {
+              setReauth(target);
+              setShowConnect(true);
+            }}
             onChangeRemoteRoot={async (nextRoot) => {
-              await db.covers.clear();
-              setCoverUrls({});
-              saveConfig({ ...config, remoteRoot: nextRoot });
+              if (!account) return;
+              const taken = findAccount(loginFor(account)?.identityKey, nextRoot);
+              if (taken && taken.id !== account.id) {
+                throw new Error(`${taken.name} already uses this account and folder.`);
+              }
+              // Another folder is another library, so nothing cached or unsent carries over.
+              setAccountRoot(account.id, nextRoot);
+              await deleteAccountData(account);
+              window.location.reload();
             }}
             onSyncNow={runSync}
             importBooks={{
@@ -497,9 +519,11 @@ export function App() {
 
       {showConnect && (
         <ConnectModal
-          config={config}
-          onSaveConfig={saveConfig}
-          onClose={() => setShowConnect(false)}
+          reauth={reauth}
+          onClose={() => {
+            setShowConnect(false);
+            setReauth(undefined);
+          }}
         />
       )}
 

@@ -1,13 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Folder, Laptop, RefreshCw, Trash2 } from 'lucide-react';
 import { NimbusWebConfig } from '../../cloud';
+import { Account, AccountStore } from '../../cloud/accounts';
 import { PrivacyNote } from '../auth/PrivacyNote';
+import { AccountsCard } from './AccountsCard';
 import { ImportBooks, ImportBooksProps } from './ImportBooks';
 
 interface Props {
   config: NimbusWebConfig;
   devices: string[];
-  onOpenConnect: () => void;
+  store: AccountStore;
+  accountId: string;
+  onAddAccount: () => void;
+  onSignInAgain: (account: Account) => void;
   onChangeRemoteRoot: (nextRoot: string) => Promise<void>;
   onSyncNow: () => Promise<void>;
   onClearCache: () => Promise<void>;
@@ -19,7 +24,10 @@ interface Props {
 export const SettingsView: React.FC<Props> = ({
   config,
   devices,
-  onOpenConnect,
+  store,
+  accountId,
+  onAddAccount,
+  onSignInAgain,
   onChangeRemoteRoot,
   onSyncNow,
   onClearCache,
@@ -29,6 +37,7 @@ export const SettingsView: React.FC<Props> = ({
   const [rootInput, setRootInput] = useState(config.remoteRoot || 'Nimbus');
   const [savedFolder, setSavedFolder] = useState(false);
   const [libraryAsk, setLibraryAsk] = useState<string | null>(null);
+  const [folderError, setFolderError] = useState('');
 
   useEffect(() => {
     setRootInput(config.remoteRoot || 'Nimbus');
@@ -55,7 +64,13 @@ export const SettingsView: React.FC<Props> = ({
   };
 
   const saveRoot = async (root: string) => {
-    await onChangeRemoteRoot(root);
+    setFolderError('');
+    try {
+      await onChangeRemoteRoot(root);
+    } catch (e: any) {
+      setFolderError(e?.message || String(e));
+      return;
+    }
     setSavedFolder(true);
     setTimeout(() => setSavedFolder(false), 2000);
   };
@@ -64,32 +79,21 @@ export const SettingsView: React.FC<Props> = ({
       <div>
         <h2 className="text-2xl font-semibold tracking-tight">Settings & Connected Devices</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Manage your cloud provider, device identity, and offline IndexedDB cache.
+          Manage your accounts, device identity, and offline IndexedDB cache.
         </p>
       </div>
 
+      <AccountsCard store={store} currentId={accountId} onAdd={onAddAccount} onSignInAgain={onSignInAgain} />
+
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/70">
         <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium">Cloud Provider</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {config.provider === 'none' ? 'Not connected' : `${config.provider.toUpperCase()} · Root: /${config.remoteRoot}`}
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={onSyncNow}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              <RefreshCw className="h-3.5 w-3.5" /> Sync Now
-            </button>
-            <button
-              onClick={onOpenConnect}
-              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
-            >
-              Change Provider
-            </button>
-          </div>
+          <p className="text-sm font-medium">This Library</p>
+          <button
+            onClick={onSyncNow}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Sync Now
+          </button>
         </div>
         <form onSubmit={handleSaveRoot} className="border-t border-slate-200 pt-3 dark:border-slate-800">
           <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -120,6 +124,7 @@ export const SettingsView: React.FC<Props> = ({
         <p className="text-xs text-slate-500 dark:text-slate-400">
           Where Nimbus keeps its own books and data. To bring in books you already have, use Import Books from Your Cloud below.
         </p>
+        {folderError && <p className="text-xs text-rose-600 dark:text-rose-300">{folderError}</p>}
         {libraryAsk && (
           <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
             <p className="text-slate-700 dark:text-slate-200">

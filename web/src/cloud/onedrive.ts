@@ -1,5 +1,5 @@
 import { WebTokenManager } from './oauth';
-import { CloudDriver, CloudEntry, CloudNotFoundError, rangeBody } from './types';
+import { CloudDriver, CloudEntry, CloudIdentity, CloudNotFoundError, rangeBody } from './types';
 
 const GRAPH_API = 'https://graph.microsoft.com/v1.0/me/drive';
 
@@ -23,10 +23,14 @@ export class OneDriveWebDriver implements CloudDriver {
   }
 
   async testConnection(): Promise<string> {
+    return (await this.identify()).label;
+  }
+
+  async identify(): Promise<CloudIdentity> {
     const resp = await fetch(GRAPH_API, { headers: await this.headers() });
     if (!resp.ok) throw new Error(`OneDrive connection failed (${resp.status})`);
     const data = await resp.json();
-    return data.owner?.user?.displayName || 'OneDrive';
+    return { label: data.owner?.user?.displayName || 'OneDrive', key: data.id ? `onedrive:${data.id}` : undefined };
   }
 
   async ensurePath(remoteDir: string): Promise<string> {

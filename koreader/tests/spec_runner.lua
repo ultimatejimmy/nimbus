@@ -177,6 +177,7 @@ local test_files = {
     "tests/nimbus_annotations_test.lua",
     "tests/nimbus_bookinfo_test.lua",
     "tests/nimbus_catalog_load_test.lua",
+    "tests/nimbus_accounts_test.lua",
 }
 
 for _, tf in ipairs(test_files) do

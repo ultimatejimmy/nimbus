@@ -51,7 +51,8 @@ local function downloadFolderBooks(folder_name, books, ctx)
         if not b.local_path and b.folder and fname then
             local rel = Scanner.safeRelativeDir(b.relative_dir)
             local target_dir = (rel ~= "") and (base_dir .. "/" .. rel) or base_dir
-            local dest = target_dir .. "/" .. fname
+            local dest = require("nimbus_accounts").downloadPath(target_dir .. "/" .. fname, b.cloud_id or b.id,
+                b.hashes and b.hashes.partial_md5)
             table.insert(specs, {
                 book = b,
                 id = b.cloud_id or b.id,

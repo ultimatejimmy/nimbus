@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import 'fake-indexeddb/auto';
 import { RootPrefixedCloudFS } from '../src/cloud';
 import { CloudDriver, CloudEntry, CloudNotFoundError } from '../src/cloud/types';
+import { selectSourceBooks } from '../src/sync/folderBooks';
 import { planImport, runImport } from '../src/sync/importFolder';
 
 /** A cloud held in memory, with paths from the account root. */
@@ -98,5 +99,19 @@ describe('importing a cloud folder', () => {
     await runImport(fs, 'Web-Test', await planImport(fs, 'Web-Test', 'Old'));
     const result = await runImport(fs, 'Web-Test', await planImport(fs, 'Web-Test', 'New'));
     expect(result).toMatchObject({ imported: 0, alreadyInNimbus: 1 });
+  });
+});
+
+describe('importing an old Nimbus library', () => {
+  it('does not turn its book folders into shelves', () => {
+    const file = (path: string) => ({ path, size: 1, mtime: '' });
+    const books = selectSourceBooks(
+      [
+        file('Old/Books/C. S. Lewis - Mere Christianity [d65a1ca4]/Mere Christianity.epub'),
+        file('Old/Books/My Shelf/Emma.epub'),
+      ],
+      'Old',
+    );
+    expect(books.map((b) => b.relative_dir)).toEqual(['', 'Books/My Shelf']);
   });
 });

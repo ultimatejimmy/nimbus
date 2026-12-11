@@ -445,4 +445,13 @@ describe("covers decoded ahead of a page turn", function()
         Covers.invalidateMemoryCacheForPath(path)
         assert.is_nil(Covers.getCachedCoverPath(book))
     end)
+
+    it("gives a book on the device the same cover file whichever account it is in", function()
+        local Covers = require("nimbus_covers")
+        local one = { cloud_id = "a0000001", id = "a0000001", cover_key = "file_abc", local_path = "/b/Dune.epub", cover_etag = "v2_1" }
+        local other = { cloud_id = "b0000009", id = "b0000009", cover_key = "file_abc", local_path = "/b/Dune.epub", cover_etag = "v2_9" }
+        local no_etag = { cloud_id = "b0000009", cover_key = "file_abc", local_path = "/b/Dune.epub" }
+        assert.are.equal(Covers.getCoverFilePath(one):gsub("_v2", ""), Covers.getCoverFilePath(no_etag))
+        assert.is_true(Covers.getCoverFilePath(other) == Covers.getCoverFilePath(one))
+    end)
 end)

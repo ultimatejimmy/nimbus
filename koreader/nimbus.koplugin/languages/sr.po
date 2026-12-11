@@ -13,13 +13,61 @@ msgstr "%d %s у овој фасцикли"
 msgid "%d Selected"
 msgstr "%d izabrano"
 
+# en-hash: 2ba280d8c0c1b6bc35e330a8f15e3616
+msgid "%d book(s)"
+msgstr "Knjige: %d"
+
+# en-hash: a6fe5d974051ae6a1a84f1c4b8562900
+msgid "%d book(s) could not be imported:"
+msgstr "Није могуће увести књига: %d."
+
+# en-hash: 35de0ae9e763fa580aff671135d30f43
+msgid "%d book(s) to import, about %s."
+msgstr "Књига за увоз: %d, око %s."
+
 # en-hash: 192850198e76ee48c8b178f525202842
 msgid "%d book(s) were already in Nimbus Cloud and were not uploaded again. Their cloud folders have not changed."
 msgstr "Књиге које су већ у Nimbus Cloud-у: %d. Нису поново отпремљене и њихове фасцикле у облаку нису промењене."
 
+# en-hash: 0f33cb91d2d379d97b717304eac6f70b
+msgid "%d book(s) were already in Nimbus and were skipped."
+msgstr "Већ су били у Nimbus-у и прескочени су: %d."
+
+# en-hash: 94c1e7b64c76ce7012f1a1659cc52a14
+msgid "%d book(s) were imported before and will be skipped."
+msgstr "Већ увезено раније, биће прескочено: %d."
+
+# en-hash: 1373f1eef6f0db671efac316d7c186d8
+msgid "%d book(s) were imported before."
+msgstr "Већ увезено раније: %d."
+
+# en-hash: 07cf868c1eca4c8760166820ccb3c12f
+msgid "%d change(s) that have not been uploaded will be lost."
+msgstr "Биће изгубљене неотпремљене измене (%d)."
+
+# en-hash: 8d85d2c4392cfbc4d5444bd8aec6eeee
+msgid "%d folder(s)"
+msgstr "Fascikle: %d"
+
+# en-hash: 1a0e6ff89646449cd2a5f852e5e43a7c
+msgid "%d folder(s) so far"
+msgstr "Фасцикли до сада: %d"
+
+# en-hash: 070578f3f39b7112bf64fdbdae856e04
+msgid "%d of %d in cloud"
+msgstr "%d od %d u oblaku"
+
+# en-hash: 453d3d4edd05d1734b5056bb0c18ade7
+msgid "%d of %d on this device"
+msgstr "%d od %d na ovom uređaju"
+
 # en-hash: 2c466ae7a056d4f4726b1c146b45a046
 msgid "%d selected"
 msgstr "%d izabrano"
+
+# en-hash: cb6d53220b70a1e10222dface8c87d87
+msgid "%d%% read"
+msgstr "Pročitano %d%%"
 
 # en-hash: 2c19d5fed88c659e85c74a2086723398
 msgid "%s (Backup)"
@@ -29,9 +77,9 @@ msgstr "%s (Резервна копија)"
 msgid "%s (Device Backup and Restore)"
 msgstr "%s (Резервна копија и опоравак уређаја)"
 
-# en-hash: eb15c8258912980aa6eebaf6c597a474
-msgid "%s Account"
-msgstr "%s nalog"
+# en-hash: fbedbe624a250090ee4a7dedf138cb38
+msgid "%s already uses this account and folder. Choose another folder."
+msgstr "%s већ користи овај налог и фасциклу. Изаберите другу фасциклу."
 
 # en-hash: 7b38b9877bc86f04028c230ce2efd977
 msgid "%s authentication error: %s"
@@ -45,6 +93,10 @@ msgstr "Autorizacija nije uspela za %s: %s"
 msgid "%s authorization was denied."
 msgstr "Autorizacija za %s je odbijena."
 
+# en-hash: d204fac351a34f1ddb760a37095381e2
+msgid "%s has something with the same name."
+msgstr "%s već sadrži stavku sa istim imenom."
+
 # en-hash: 0b878ae59833791f435e399293b90050
 msgid "'%s' is already in the cloud."
 msgstr "'%s' је већ у облаку."
@@ -57,17 +109,49 @@ msgstr "+ Нова"
 msgid "0 of %d books"
 msgstr "0 od %d knjiga"
 
-# en-hash: 08bd40c7543007ad06e4fce31618f6ec
-msgid "Account"
-msgstr "Nalog"
+# en-hash: 6d927d63ac66ec974b0b8f4d4353323e
+msgid "A folder cannot be pasted into itself."
+msgstr "Fascikla ne može da se nalepi u samu sebe."
 
-# en-hash: 42ff290cc493367f85539a0905e6b872
-msgid "Actions…"
-msgstr "Akcije…"
+# en-hash: 9b945efebb006547a94415eadaa12921
+msgid "Accounts"
+msgstr "Налози"
 
-# en-hash: b1c94ca2fbc3e78fc30069c8d0f01680
-msgid "All"
-msgstr "Sve"
+# en-hash: 1a8f778604c8a784b1b7894a43c08d4b
+msgid "Accounts..."
+msgstr "Налози..."
+
+# en-hash: ec211f7c20af43e742bf2570c3cb84f9
+msgid "Add"
+msgstr "Додај"
+
+# en-hash: 1f78ae0500c549603a85262981982518
+msgid "Add Account"
+msgstr "Додај налог"
+
+# en-hash: f9a7ed1ba69c5bb70b8cb9042c25a66c
+msgid "Add Reading From Other Devices"
+msgstr "Додај читање са других уређаја"
+
+# en-hash: ea60dd0dd5e4278aa90a3f4905f77a19
+msgid "Add account"
+msgstr "Додај налог"
+
+# en-hash: e12edf791c841dc045954fdd39ed31d2
+msgid "Added %d h of reading from other devices"
+msgstr "Додато %d ч читања са других уређаја"
+
+# en-hash: 7c18a82ac622b9e10d466afa9b1c7fb2
+msgid "Added %d min of reading from other devices"
+msgstr "Додато %d мин читања са других уређаја"
+
+# en-hash: f28ed3e60068050f2019f1b88fc9da9c
+msgid "Added %s."
+msgstr "Додато: %s."
+
+# en-hash: 1685f86db4dfda5b616146e42aaf3451
+msgid "Added more books later? Import again; ones already imported are skipped."
+msgstr "Касније сте додали још књига? Поново увезите; већ увезене се прескачу."
 
 # en-hash: 71aeed4dbcaef45a2f508e7949c01ba6
 msgid "All Books"
@@ -81,6 +165,10 @@ msgstr "Sve knjige u ovoj fascikli su već preuzete."
 msgid "All device books are already synced to Nimbus Cloud."
 msgstr "Sve knjige sa uređaja su već sinhronizovane sa Nimbus Cloud."
 
+# en-hash: 43e22fa3bc47ba5a3c5d9ab3cfff2b10
+msgid "Already have books in this cloud storage, such as a Calibre library? Nimbus can import them into your library. You can also do this later from ⋯ → Import from Cloud Folder."
+msgstr "Већ имате књиге у овом складишту у облаку, на пример Calibre библиотеку? Nimbus може да их увезе у вашу библиотеку. То можете урадити и касније преко ⋯ → Увези из фасцикле у облаку."
+
 # en-hash: 76a8ddf1df5330151ef0e59706bf4cf0
 msgid "Already in Cloud"
 msgstr "Već u oblaku"
@@ -89,9 +177,25 @@ msgstr "Već u oblaku"
 msgid "Already in the cloud"
 msgstr "Већ је у облаку"
 
+# en-hash: 58bede4a7735521978693943a044a600
+msgid "Already there"
+msgstr "Postojeće"
+
+# en-hash: e12c6e75585c0f1c0835aeed96aa8911
+msgid "Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."
+msgstr "Unutra su i druge stavke (%d), kao što su podaci o čitanju, skriveni fajlovi ili fajlovi koje Nimbus ne prikazuje. I one će biti obrisane."
+
+# en-hash: 3aaa90dcf4785061303c19138584623d
+msgid "Always move"
+msgstr "Увек премештај"
+
 # en-hash: 336f879eec1bf390db4fa65586734c78
 msgid "And enter this code:"
 msgstr "I unesite ovaj kod:"
+
+# en-hash: e5e1e42f3f6418fda35d98d24d224aa6
+msgid "Another folder"
+msgstr "Друга фасцикла"
 
 # en-hash: e5faeb6f171222cac35905b7c3e5a3a6
 msgid "Author: %s"
@@ -141,13 +245,57 @@ msgstr "Uparivanje knjiga"
 msgid "Book is not in Nimbus Cloud yet. Use 'Upload Current Book to Cloud'."
 msgstr "Knjiga još uvek nije u Nimbus Cloud. Koristite „Otpremite trenutnu knjigu u oblak“."
 
+# en-hash: 10cac8f0402bfea1b1007d875a9467ec
+msgid "Books Nimbus already has are skipped. Keep the device awake and connected until it finishes."
+msgstr "Књиге које Nimbus већ има се прескачу. Држите уређај будним и повезаним до краја."
+
+# en-hash: cb9f59c4d336fcd84089064eddfd195e
+msgid "Books in a Calibre library get their titles, authors, series and covers from Calibre."
+msgstr "Књиге из Calibre библиотеке добијају наслов, аутора, серијал и корицу из Calibre-а."
+
+# en-hash: 9b5f06fe9ecfbdd846f6f1a0d8812557
+msgid "Books to move into their cloud library folders: %d"
+msgstr "Књиге за премештање у фасцикле библиотеке у облаку: %d"
+
+# en-hash: a51b1ad8bfa5207b7eb5c2ca7bfc5a3c
+msgid "CLOUD"
+msgstr "OBLAK"
+
+# en-hash: 81460f4c84627965e6c83daca7f00037
+msgid "Calibre Library?"
+msgstr "Calibre библиотека?"
+
 # en-hash: ea4788705e6873b424c65e91c2846b19
 msgid "Cancel"
 msgstr "Otkaži"
 
+# en-hash: 9163cf7885482dc2c95177ee7cca2192
+msgid "Cancel paste"
+msgstr "Otkaži lepljenje"
+
 # en-hash: ba9adecf9a948664724f010fe9ffd733
 msgid "Canceling..."
 msgstr "Otkazivanje..."
+
+# en-hash: 279d070288eb6597fe9ebf2aa7a11b4b
+msgid "Checking account..."
+msgstr "Провера налога..."
+
+# en-hash: b3cf439cb860fd9053546a415fa25fe1
+msgid "Checking folder..."
+msgstr "Провера фасцикле..."
+
+# en-hash: 2fc2e582f134130b1a812c06ac39615f
+msgid "Choose a Folder to Import"
+msgstr "Изаберите фасциклу за увоз"
+
+# en-hash: 284e8cc8807b09336f9742478fb3506b
+msgid "Choose a folder"
+msgstr "Изабери фасциклу"
+
+# en-hash: be30518d7b4d6919ae5db123cb286d32
+msgid "Choose a folder that does not hold, and is not inside, your Nimbus folder."
+msgstr "Изаберите фасциклу која не садржи фасциклу Nimbus и није унутар ње."
 
 # en-hash: dc30bc0c7914db5918da4263fce93ad2
 msgid "Clear"
@@ -169,10 +317,6 @@ msgstr "Oblak (%d)"
 msgid "Cloud Only"
 msgstr "Samo u oblaku"
 
-# en-hash: 5928c3e44960a9a5a42f9bc9303998af
-msgid "Cloud Storage"
-msgstr "Skladište u oblaku"
-
 # en-hash: 451e121e65fafff63bcbd15002500747
 msgid "Cloud storage is not connected yet.\n\nTap ⋯ → Nimbus Settings to connect Google Drive, OneDrive, Dropbox, or WebDAV."
 msgstr "Skladište u oblaku još nije povezano.\n\nDodirnite ⋯ → Nimbus podešavanja da povežete Google Drive, OneDrive, Dropbox ili WebDAV."
@@ -189,33 +333,13 @@ msgstr "Cloudflare Worker URL ili KOSync server:"
 msgid "Configuration"
 msgstr "Konfiguracija"
 
-# en-hash: 66fe5475a73859a22a0ae5700bef42bc
-msgid "Configure %s..."
-msgstr "Konfiguriši %s..."
-
 # en-hash: 70d9be9b139893aa6c69b5e77e614311
 msgid "Confirm"
 msgstr "Potvrdi"
 
-# en-hash: 49ab28040dfa07f53544970c6d147e1e
-msgid "Connect"
-msgstr "Poveži se"
-
 # en-hash: 211bafda79e78cb41c9603b58bef5a55
 msgid "Connect %s"
 msgstr "Poveži %s"
-
-# en-hash: c3f550ab4e1569992f931ccc143b2036
-msgid "Connect %s..."
-msgstr "Poveži %s..."
-
-# en-hash: 2ec0d16e4ca169baedb9b2d50ec5c6d7
-msgid "Connected"
-msgstr "Povezano"
-
-# en-hash: a0d751dcebdc3dfa81b875be960fb184
-msgid "Connected to %s successfully!"
-msgstr "Uspešno povezano sa %s!"
 
 # en-hash: 042909a8044ec8e1a97069bfdde2fe58
 msgid "Connected: %s"
@@ -237,13 +361,37 @@ msgstr "Isteklo je vreme za povezivanje"
 msgid "Contacting %s..."
 msgstr "Kontaktiranje %s..."
 
-# en-hash: d1de4b573af164a165cef4710d30fa8f
-msgid "Copied %d book(s) to clipboard."
-msgstr "Kopirano %d knjig(a) u klipbord."
+# en-hash: 3e549bdef9f7c195e55e14c752701712
+msgid "Copied %d item(s)."
+msgstr "Kopirano stavki: %d."
 
-# en-hash: 8914d68b7fb989a991317d0ac8b87201
-msgid "Copied book to clipboard."
-msgstr "Kopirana knjiga u klipbord."
+# en-hash: 8d40eddbc1784c17cec0d7d04407e092
+msgid "Copy books that are already in your cloud storage, such as a Calibre library, into Nimbus."
+msgstr "Копирајте у Nimbus књиге које већ имате у облаку, на пример Calibre библиотеку."
+
+# en-hash: f36c49a5cda0da2277a1288bfd71b42a
+msgid "Copying %s"
+msgstr "Kopiranje: %s"
+
+# en-hash: 0228302b63871ad1a52b13981f2956fe
+msgid "Could not delete folder '%s'."
+msgstr "Nije moguće obrisati fasciklu „%s“."
+
+# en-hash: 6ba6b7c1720742f7b3616e3ebc7bd2a5
+msgid "Could not look through the folder: %s"
+msgstr "Није могуће прегледати фасциклу: %s"
+
+# en-hash: a7d59aa98e1ca947721e95d0a11b4e8b
+msgid "Could not paste %d item(s)."
+msgstr "Nije moguće nalepiti stavki: %d."
+
+# en-hash: b82228e068e45cfda03794c864703ddd
+msgid "Could not remove %d file(s)."
+msgstr "Nije moguće ukloniti datoteka: %d."
+
+# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
+msgid "Couldn't reach %s. Check your connection."
+msgstr "Није могуће приступити услузи %s. Проверите везу."
 
 # en-hash: 686e697538050e4664636337cc3b834f
 msgid "Create"
@@ -269,17 +417,13 @@ msgstr "Trenutna knjiga"
 msgid "Currently Reading"
 msgstr "Trenutno se čita"
 
-# en-hash: 5a569485830cef23a74dcd8f07926f30
-msgid "Cut %d book(s) to clipboard."
-msgstr "Isečeno %d knjig(a) u klipbord."
-
-# en-hash: 8e3b841315923888ef822558296658a9
-msgid "Cut book to clipboard."
-msgstr "Isečena knjiga u klipbord."
-
 # en-hash: f2a6c498fb90ee345d997f888fce3b18
 msgid "Delete"
 msgstr "Обриши"
+
+# en-hash: 4763f97ec3865cf22c95f9276d740d46
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "Obrisati sa uređaja fascikle (%d) i knjige (%d)?"
 
 # en-hash: 48e8475d31cf2f4379c1e07ecb5a916c
 msgid "Delete %d local book file(s) from this device? Cloud copies and progress remain safe."
@@ -297,10 +441,6 @@ msgstr "Obriši (%d)"
 msgid "Delete Cloud (%d)"
 msgstr "Obriši iz oblaka (%d)"
 
-# en-hash: 991e322cd8225c369a963bb60b0a9688
-msgid "Delete Folder"
-msgstr "Obriši fasciklu"
-
 # en-hash: 4f996be85ade1bbe68a8c82e1f5bc732
 msgid "Delete Folder from Cloud"
 msgstr "Obriši fasciklu iz oblaka"
@@ -317,9 +457,21 @@ msgstr "Obriši lokalne knjige"
 msgid "Delete folder '%s' and all %d book(s) inside it from this device?"
 msgstr "Obrisati fasciklu '%s' i svih %d knjigu/a u njoj sa ovog uređaja?"
 
+# en-hash: 8553818358be8a53db3f00656c1c07d3
+msgid "Delete folder…"
+msgstr "Obriši fasciklu…"
+
 # en-hash: 39f8bfbc450dad78e48627bbeab8db01
 msgid "Delete from Cloud"
 msgstr "Обриши из облака"
+
+# en-hash: 01e9cdeb4bd3f5df06a68abff389bfdd
+msgid "Delete from Nimbus"
+msgstr "Обриши из Nimbus-а"
+
+# en-hash: 4cb7ee7ed1b2d08979eabe008adbf04d
+msgid "Delete from cloud…"
+msgstr "Obriši iz oblaka…"
 
 # en-hash: 067c9daf5725fdabb83883ab066a528c
 msgid "Delete the local file from this device? Your book, progress, and highlights remain safe in Nimbus Cloud."
@@ -369,25 +521,9 @@ msgstr "ID uređaja"
 msgid "Device: %s"
 msgstr "Uređaj: %s"
 
-# en-hash: 42ae25231906c83927831e0ef7c317ac
-msgid "Disconnect"
-msgstr "Прекини везу"
-
-# en-hash: b709067b60f71eaebcff374f38749fcc
-msgid "Disconnect %s from Nimbus? Your Device Backup and Restore setup, local books, and cloud files will not be affected."
-msgstr "Искључити %s из Nimbus-а? Ваша поставка Резервне копије и опоравка уређаја, локалне књиге и фајлови у облаку неће бити промењени."
-
-# en-hash: fd456a63260bc8f43e73094f0d826863
-msgid "Disconnect Account"
-msgstr "Искључи налог"
-
-# en-hash: 085c04284f55557544a0fb03abb889ab
-msgid "Disconnect from %s? Saved credentials will be removed from Nimbus. Your local books and cloud files will remain untouched."
-msgstr "Искључити се са %s? Сачувани акредитиви биће уклоњени из Nimbus-а. Ваше локалне књиге и фајлови у облаку остаће нетакнути."
-
-# en-hash: b29490bf0f9a9dd9f84439ee1b9e5c74
-msgid "Disconnected from %s."
-msgstr "Prekinuta veza sa %s."
+# en-hash: 12b5165bf78c80aa0c6537f2c48bb6f9
+msgid "Do the same for the other %d"
+msgstr "Isto za preostale: %d"
 
 # en-hash: f92965e2c8a7afb3c1b9a5c09a263636
 msgid "Done"
@@ -453,6 +589,14 @@ msgstr "Преузимање фасцикле"
 msgid "Dropbox"
 msgstr "Dropbox"
 
+# en-hash: af9a733a0c4ffcf0e9154246056e7102
+msgid "Dropbox: put the books inside Nimbus's own folder (under Apps) first."
+msgstr "Dropbox: прво ставите књиге у Nimbus-ову фасциклу (у Apps)."
+
+# en-hash: 7d75950268a9b42baec8b8515383f057
+msgid "Each book keeps its title, author and cover."
+msgstr "Свака књига задржава наслов, аутора и корицу."
+
 # en-hash: bb649aceb3fd6ba2c79b0aa341af0bb2
 msgid "Edit Server Settings"
 msgstr "Измени подешавања сервера"
@@ -468,6 +612,10 @@ msgstr "Unesite novo ime fascikle:"
 # en-hash: 167a6fa049b82879c03bcd16f4f253b9
 msgid "Enter search term..."
 msgstr "Unesite pojam za pretragu..."
+
+# en-hash: 80dc13242b57656668e67c9ca779ccb3
+msgid "FOLDER"
+msgstr "FASCIKLA"
 
 # en-hash: 96310b2cf48706c28110688622ac2cf2
 msgid "Failed to create folder."
@@ -537,21 +685,89 @@ msgstr "Име фасцикле:"
 msgid "Folder · %d %s"
 msgstr "Fascikla · %d %s"
 
+# en-hash: 68779da6166622ecbbbe137e132c1bd8
+msgid "Folders left empty by the move are removed."
+msgstr "Фасцикле које премештање испразни биће уклоњене."
+
+# en-hash: c14bad0730b78a52b68a95b20348639b
+msgid "For a library this size, the web app is much faster."
+msgstr "За библиотеку ове величине веб апликација је много бржа."
+
 # en-hash: ce5dc4eed1d7d6ed6c15877ef50f4783
 msgid "Format: %s"
 msgstr "Format: %s"
+
+# en-hash: 708e54dbb02e46889fae63d9c6416c06
+msgid "From %s: %s"
+msgstr "Iz %s: %s"
+
+# en-hash: fb5c8ce6102e70cd774edfd2edd10fc7
+msgid "Go into the folder that holds your books, then choose Import from here."
+msgstr "Уђите у фасциклу с књигама, па изаберите „Увези одавде“."
 
 # en-hash: e0daf39823ec1a1a7878c9718f063d5f
 msgid "Google Drive"
 msgstr "Google Drive"
 
+# en-hash: 3f5d39486bdc26ee74b5f75a72bbe159
+msgid "Google Drive doesn't let Nimbus see books you added yourself. Upload them through Nimbus instead."
+msgstr "Google Drive не дозвољава да Nimbus види књиге које сте сами додали. Отпремите их преко Nimbus-а."
+
+# en-hash: e6a83b780cbd5ae66d0ea9f57a091d57
+msgid "Import %d"
+msgstr "Увези %d"
+
+# en-hash: 83d6a7ba54c507b2ccb7d14d0ca96f5b
+msgid "Import Books from Your Cloud"
+msgstr "Увези књиге из облака"
+
+# en-hash: a8dc333952949096e2a8650768798fa4
+msgid "Import books"
+msgstr "Увези књиге"
+
+# en-hash: d4f8087727396e798438b0c3aaef2233
+msgid "Import finished. %d book(s) imported."
+msgstr "Увоз завршен. Увезено књига: %d."
+
+# en-hash: 4a646437d1093083ba5b465111cb57a3
+msgid "Import from Cloud Folder"
+msgstr "Увези из фасцикле у облаку"
+
+# en-hash: 513d56727c72275cf14e9a62fd78f073
+msgid "Import from Cloud Folder..."
+msgstr "Увези из фасцикле у облаку..."
+
+# en-hash: 26398e509cfcb6dffc0f6f697dd320cb
+msgid "Import from here"
+msgstr "Увези одавде"
+
+# en-hash: c0c5605265b666c73b3f68fa673cbb68
+msgid "Import stopped. %d book(s) imported."
+msgstr "Увоз заустављен. Увезено књига: %d."
+
+# en-hash: fb48f8cfe7e40d9dc39cd81aa88bee96
+msgid "Import the folder again to carry on."
+msgstr "Поново увезите фасциклу да бисте наставили."
+
+# en-hash: fbe27155a791c5f01254c3c3c5060540
+msgid "Import these books"
+msgstr "Увези ове књиге"
+
 # en-hash: 0604c1173fb3b6cccc5527085d251515
 msgid "Imported %s settings!"
 msgstr "Uvezeno %s podešavanja!"
 
+# en-hash: 5a11c7c3a94bb379d0594068467d3402
+msgid "Importing %d of %d..."
+msgstr "Увоз %d од %d..."
+
 # en-hash: 0831af0fc1b12bdee77b0e186de35754
 msgid "In Cloud"
 msgstr "U oblaku"
+
+# en-hash: 99e9c613fdbf4befb28830814a68fe78
+msgid "Include it in KOReader's own reading statistics"
+msgstr "Укључи га у KOReader статистику читања"
 
 # en-hash: 324118a6721dd6b8a9b9f4e327df2bf5
 msgid "Input"
@@ -577,6 +793,18 @@ msgstr "KOSync povezan (%s)"
 msgid "KOSync failed: %s"
 msgstr "KOSync nije uspeo: %s"
 
+# en-hash: 02bce93bff905887ad2233110bf9c49e
+msgid "Keep"
+msgstr "Задржи"
+
+# en-hash: 68ce0e7a94e793298b3ef0c7b63d441f
+msgid "Keep both (rename the pasted one)"
+msgstr "Zadrži oba (preimenuj nalepljenu)"
+
+# en-hash: bb56edeb39d9e621c06dc22c6eba08d6
+msgid "Large library?"
+msgstr "Велика библиотека?"
+
 # en-hash: 4d70254b3a8e2bc38b6147fa6ee813be
 msgid "Library"
 msgstr "Библиотека"
@@ -584,6 +812,10 @@ msgstr "Библиотека"
 # en-hash: 962720e9fdf82d2d1592c5158351f2b2
 msgid "Library Menu"
 msgstr "Meni biblioteke"
+
+# en-hash: eed63f5e6c0eed3660954f4db33c341d
+msgid "Loading folders..."
+msgstr "Учитавање фасцикли..."
 
 # en-hash: 2e2df25e9e39fd01f00f5d0bbbb29c8e
 msgid "Loading library catalog..."
@@ -597,33 +829,21 @@ msgstr "Lokalno"
 msgid "Local Only"
 msgstr "Samo lokalno"
 
+# en-hash: 371eba382c5c3933fdae745b78a00e7a
+msgid "Looking through the folder..."
+msgstr "Прегледање фасцикле..."
+
 # en-hash: e1ba155a9f2e8c3be94020eef32a0301
 msgid "Manual"
 msgstr "Ručno"
 
+# en-hash: 618f63199c9299fd16e1ac5815cd000e
+msgid "Match Cloud Folders"
+msgstr "Усклади фасцикле са облаком"
+
 # en-hash: e372d48647a9a1a850c43938ce2e6ae3
 msgid "Merge bookmarks, highlights, and notes across devices"
 msgstr "Spoji obeleživače, istaknuto tekst i beleške na uređajima"
-
-# en-hash: b53d9754cd99db841a884a6ba65380b6
-msgid "Send reading time and session history to your cloud library"
-msgstr "Шаљи време читања и историју сесија у библиотеку у облаку"
-
-# en-hash: f9a7ed1ba69c5bb70b8cb9042c25a66c
-msgid "Add Reading From Other Devices"
-msgstr "Додај читање са других уређаја"
-
-# en-hash: 99e9c613fdbf4befb28830814a68fe78
-msgid "Include it in KOReader's own reading statistics"
-msgstr "Укључи га у KOReader статистику читања"
-
-# en-hash: e12edf791c841dc045954fdd39ed31d2
-msgid "Added %d h of reading from other devices"
-msgstr "Додато %d ч читања са других уређаја"
-
-# en-hash: 7c18a82ac622b9e10d466afa9b1c7fb2
-msgid "Added %d min of reading from other devices"
-msgstr "Додато %d мин читања са других уређаја"
 
 # en-hash: c51da2367ad7f55bbc0b222c8b48b104
 msgid "Merging reading progress..."
@@ -633,9 +853,58 @@ msgstr "Spajanje napretka čitanja..."
 msgid "Microsoft OneDrive"
 msgstr "Microsoft OneDrive"
 
+# en-hash: d3da97e2d9aee5c8fbe03156ad051c99
+msgid "More"
+msgstr "Više"
+
+# en-hash: 135a400eb9fcf8e4e14bf662186915da
+msgid "More folders: %d"
+msgstr "Још фасцикли: %d"
+
+# en-hash: 6bc362dbf494c61ea117fe3c71ca48a5
+msgid "Move"
+msgstr "Премести"
+
+# en-hash: 199c5d9ddc84303edef9b48cd69961e5
+msgid "Move Without Asking"
+msgstr "Премештај без питања"
+
+# en-hash: 1396af16f62db63036e06f5ba4707e6b
+msgid "Move books after a sync without asking first"
+msgstr "Премести књиге после синхронизације без претходног питања"
+
+# en-hash: 622eb4382eca60a7c5f6f88469c83cc8
+msgid "Move books?"
+msgstr "Преместити књиге?"
+
+# en-hash: daf26d2a2c2a8ca32a4cc55d014c25e8
+msgid "Moved %d book(s) into your cloud folders"
+msgstr "Премештено књига у фасцикле из облака: %d"
+
+# en-hash: 709217fe58de472b8b768b43b20937f5
+msgid "Moved %d item(s)."
+msgstr "Premešteno stavki: %d."
+
+# en-hash: 5858575980476e9ea36c47b0e88a7aaa
+msgid "Moving %s"
+msgstr "Premeštanje: %s"
+
+msgid "Name This Account"
+msgstr "Именујте овај налог"
+
+# en-hash: 956bcf647871639e2f5cf69d9fbb067e
+msgid "New folder inside"
+msgstr "Nova fascikla unutra"
+
 # en-hash: 2d688f4d101a8d1fcb5672e879ffed68
 msgid "Next ›"
 msgstr "Sledeće ›"
+
+msgid "Nickname"
+msgstr "Надимак"
+
+msgid "Nickname (shown when you switch accounts)"
+msgstr "Надимак (приказује се при промени налога)"
 
 # en-hash: 9c7f8bae25e1e6455c1ffa40db880b7d
 msgid "Nimbus"
@@ -644,6 +913,10 @@ msgstr "Nimbus"
 # en-hash: d4b030c2b768119b8dc84dcc5446bb0f
 msgid "Nimbus Cloud"
 msgstr "Nimbus Cloud"
+
+# en-hash: d50a0a1ade018633b7c3deb8ca3a16b1
+msgid "Nimbus Folder"
+msgstr "Фасцикла Nimbus"
 
 # en-hash: 37a3785334a9a2b45c00556b1dd9e82e
 msgid "Nimbus Library"
@@ -673,6 +946,10 @@ msgstr "Početni ekran Nimbus nije mogao da se učita (dijagnostika %s)."
 msgid "Nimbus: Open Cloud Library"
 msgstr "Nimbus: Otvori biblioteku u klaudu"
 
+# en-hash: eb09cbf404992b65f907070b251bd4a3
+msgid "Nimbus: Switch Account"
+msgstr "Nimbus: промени налог"
+
 # en-hash: 07d5f5665feedd2b1ed4073ea1434cdb
 msgid "Nimbus: Sync Current Book"
 msgstr "Nimbus: Sinhronizuj trenutnu knjigu"
@@ -689,9 +966,9 @@ msgstr "Nema knjiga u ovoj fascikli.\n\nPodesite fasciklu sa knjigama u podešav
 msgid "No books in Cloud yet.\n\nSwitch to On Device or tap ⋯ → Upload Books to add books."
 msgstr "Još uvek nema knjiga u klaudu.\n\nPrebacite se na \"Na uređaju\" ili dodirnite ⋯ → Otpremi knjige da biste ih dodali."
 
-# en-hash: ae6dd906215622053056b3ede1c85dcd
-msgid "No books in this folder to select."
-msgstr "Nema knjiga u ovoj fascikli za izbor."
+# en-hash: 13d75f7f3914e0340a3f1b73e9e9c582
+msgid "No books in Cloud yet.\n\nUpload books from this device with ⋯ → Upload Books, or import books that are already in your cloud storage, such as a Calibre library."
+msgstr "У облаку још нема књига.\n\nОтпремите књиге са овог уређаја преко ⋯ → Otpremi knjige или увезите књиге које већ имате у облаку, на пример Calibre библиотеку."
 
 # en-hash: 2000948676d3acb2b4d43f97d2a4955a
 msgid "No books match your search or filter.\n\nTap ✕ in the search bar or change the filter above."
@@ -709,9 +986,9 @@ msgstr "Nema knjiga u oblaku za preimenovanje."
 msgid "No cloud provider configured."
 msgstr "Nema podešenog provajdera klauda."
 
-# en-hash: 1618e2204d5324766a6565aabcfb43ac
-msgid "No local books in this folder are linked to cloud."
-msgstr "Nema lokalnih knjiga u ovoj fascikli povezanih sa oblakom."
+# en-hash: 7111e98685dd96d38bef1eaf4c8898dc
+msgid "No new books to import."
+msgstr "Нема нових књига за увоз."
 
 # en-hash: b1b5db31436fc2fc2caba1c898fbdfbb
 msgid "No saved account found for this provider in backup.koplugin."
@@ -737,9 +1014,17 @@ msgstr "Nije podešeno"
 msgid "Not Connected"
 msgstr "Nije povezano"
 
+# en-hash: 3049dacdbd8857b7f0d88d05364916bd
+msgid "Not now"
+msgstr "Не сада"
+
 # en-hash: 3eaa8bc1bce7130778228b01714853bb
 msgid "Not signed in to "
 msgstr "Niste prijavljeni na "
+
+# en-hash: ace1d137a73af7e93d57d9896c1c4fbb
+msgid "Not started"
+msgstr "Nije započeto"
 
 # en-hash: e0aa021e21dddbd6d8cecec71e9cf564
 msgid "OK"
@@ -748,6 +1033,10 @@ msgstr "U redu"
 # en-hash: d15305d7a4e34e02489c74a5ef542f36
 msgid "Off"
 msgstr "Isključeno"
+
+# en-hash: 8b4ab6ac3d4ebded4632111cb23f6383
+msgid "Offer to move books into their cloud library folders"
+msgstr "Понуди премештање књига у њихове фасцикле библиотеке у облаку"
 
 # en-hash: 7c6790f71ce936245f553eec1bcd6f40
 msgid "Offload"
@@ -777,6 +1066,10 @@ msgstr "Ukloni lokalnu knjigu"
 msgid "Offload Local Books"
 msgstr "Prebaci lokalne knjige"
 
+# en-hash: babc549eba9d7d60376ee90b11e593f8
+msgid "Offload to Nimbus"
+msgstr "Пребаци у Nimbus"
+
 # en-hash: 8df0542c78f062f0a08ca45767c2710f
 msgid "Offloaded %d book(s)."
 msgstr "Prebačeno %d knjiga."
@@ -789,6 +1082,10 @@ msgstr "Uklonjeno sa uređaja."
 msgid "On"
 msgstr "Uključeno"
 
+# en-hash: 10930ce429ea1482693f0428a421fcf2
+msgid "On Device"
+msgstr "Na uređaju"
+
 # en-hash: ead869257ebac5c2740cd3956a76b8f8
 msgid "On Device (%d)"
 msgstr "Na uređaju (%d)"
@@ -797,6 +1094,10 @@ msgstr "Na uređaju (%d)"
 msgid "On your phone or computer, open:"
 msgstr "Na telefonu ili računaru otvorite:"
 
+# en-hash: aa54b94e88f44f49728fd1b8e6b1f0aa
+msgid "Only folders inside Nimbus's own Dropbox folder (under Apps) are shown."
+msgstr "Приказују се само фасцикле унутар Nimbus-ове фасцикле у Dropbox-у (у Apps)."
+
 # en-hash: f5ac36a6d8af47f34aeedf97baf66fed
 msgid "Open Book"
 msgstr "Otvori knjigu"
@@ -804,10 +1105,6 @@ msgstr "Otvori knjigu"
 # en-hash: 056b231b369befb1926062db6b8918e7
 msgid "Open File Browser"
 msgstr "Otvori pretraživač datoteka"
-
-# en-hash: 49f9895dcd7b66149ea6e813d4d49fd8
-msgid "Open Folder"
-msgstr "Otvori fasciklu"
 
 # en-hash: d11334638cf7c636a72da22cae9d6373
 msgid "Operation in Progress"
@@ -828,6 +1125,14 @@ msgstr "Lozinka"
 # en-hash: 5ba75bed6252ebe2fc1cd59ee5cf6558
 msgid "Password or App Token"
 msgstr "Lozinka ili token aplikacije"
+
+# en-hash: 9abc4e897fab5ece9d9f50bbc8d77801
+msgid "Paste here"
+msgstr "Nalepi ovde"
+
+# en-hash: bf31839708af191b3a9209181a600c10
+msgid "Pasting"
+msgstr "Za lepljenje"
 
 # en-hash: edaa19da8074b64c72c804cb5e00b59a
 msgid "Permanently delete %d book(s) in '%s' from Nimbus Cloud? Local copies will stay on device."
@@ -869,17 +1174,41 @@ msgstr "Pročitaj"
 msgid "Reading Sync"
 msgstr "Синхронизација читања"
 
+# en-hash: a22289dcd6e43d01eb8dab797891481d
+msgid "Reading progress and highlights move with them."
+msgstr "Напредак читања и истицања премештају се заједно са њима."
+
 # en-hash: af7f69c980573c303441c63bd3fcc4d5
 msgid "Reading sync complete."
 msgstr "Синхронизација читања је завршена."
+
+# en-hash: 1063e38cb53d94d386f21227fcd84717
+msgid "Remove"
+msgstr "Уклони"
+
+# en-hash: 4a3738a27cad3f278fc465593b0ffd4a
+msgid "Remove %s from this device? Your downloaded books and the files in the cloud stay."
+msgstr "Уклонити %s са овог уређаја? Преузете књиге и датотеке у облаку остају."
+
+# en-hash: 7dd1e45011a1a0abf0fdd8eb848e1c72
+msgid "Remove Account"
+msgstr "Уклони налог"
+
+# en-hash: 70c84fa8d6f3f48fc6ef48bc75d7e964
+msgid "Remove leftover folders?"
+msgstr "Уклонити преостале фасцикле?"
 
 # en-hash: 737891046a39e9d0a26cd9903a100207
 msgid "Remove local files for %d book(s) in '%s'? They remain safe in Nimbus Cloud."
 msgstr "Ukloniti lokalne datoteke za %d knjigu/a u '%s'? One ostaju bezbedne u Nimbus Cloud-u."
 
-# en-hash: 904a8304056d77e4547744781b7ceb50
-msgid "Rename"
-msgstr "Preimenuj"
+# en-hash: 930c425405fe4a944784c4514b29252d
+msgid "Removed %s."
+msgstr "Уклоњено: %s."
+
+# en-hash: f06bf9a8153e2e4ea56519aeaca76622
+msgid "Removing them can't be undone."
+msgstr "Уклањање се не може опозвати."
 
 # en-hash: a3d3b0f787c52a984af61085c577bff2
 msgid "Rename Folder"
@@ -897,6 +1226,10 @@ msgstr "Preimenovano u '%s' u oblaku."
 msgid "Renamed to '%s'."
 msgstr "Preimenovano u '%s'."
 
+# en-hash: 0ebe6df8a3ac338e0512acc741823fdb
+msgid "Replace"
+msgstr "Zameni"
+
 # en-hash: 6327b4e59f58137083214a1fec358855
 msgid "Retry"
 msgstr "Покушај поново"
@@ -904,6 +1237,10 @@ msgstr "Покушај поново"
 # en-hash: c5301693c4e792bcd5a479ef38fb8f8d
 msgid "Run"
 msgstr "Покрени"
+
+# en-hash: 338b12b31988965c7e59ae7d27ea90ad
+msgid "Same sign-in"
+msgstr "Иста пријава"
 
 # en-hash: c9cc8cce247e49bae79f15173ce97354
 msgid "Save"
@@ -933,10 +1270,6 @@ msgstr "Изабери све"
 msgid "Select Book Folder"
 msgstr "Изабери фасциклу књига"
 
-# en-hash: c53dd971ab41f9c1eca464557e06e80e
-msgid "Select Books in Folder"
-msgstr "Izaberi knjige u fascikli"
-
 # en-hash: 509727ceedc42df08fd636c4f099854b
 msgid "Select Books to Upload"
 msgstr "Изабери књиге за отпремање"
@@ -945,13 +1278,17 @@ msgstr "Изабери књиге за отпремање"
 msgid "Select Books to Upload... (%d on device)"
 msgstr "Изабери књиге за отпремање... (%d на уређају)"
 
-# en-hash: d2ff04fff76be199705af758f3bacf5c
-msgid "Select Cloud Provider"
-msgstr "Изабери провајдера у облаку"
-
 # en-hash: deffb03a57b0deaf912f04da4575848f
 msgid "Select Folder"
 msgstr "Изабери фасциклу"
+
+# en-hash: 4c41e0bd957698b58100a5c687d757d9
+msgid "Select all"
+msgstr "Izaberi sve"
+
+# en-hash: b53d9754cd99db841a884a6ba65380b6
+msgid "Send reading time and session history to your cloud library"
+msgstr "Шаљи време читања и историју сесија у библиотеку у облаку"
 
 # en-hash: f5564925140da7c0fd572d1459befd8d
 msgid "Series: %s"
@@ -973,29 +1310,57 @@ msgstr "Postavi '%s' za primarnu fasciklu knjiga."
 msgid "Set as HOME folder"
 msgstr "Postavi kao POČETNU fasciklu"
 
+# en-hash: b4083d0d4e2ea2dd232c3859e42bbb32
+msgid "Share ratings, reviews, covers and book edits"
+msgstr "Дели оцене, рецензије, прилагођене корице и податке о књигама између уређаја"
+
 # en-hash: 3d3884120ae09d9e512f6e1b41a5bb46
 msgid "Show Nimbus library instead of KOReader's file list"
 msgstr "Прикажи Nimbus библиотеку уместо KOReader листе фајлова"
+
+# en-hash: eb92025cb8c66f1850c13a9b602a1856
+msgid "Show all"
+msgstr "Прикажи све"
 
 # en-hash: d95acce2b337705a56b9da51948f2883
 msgid "Show in Files"
 msgstr "Prikaži u datotekama"
 
+# en-hash: 8b30787be0c060c50f987df85a65e425
+msgid "Show: %s"
+msgstr "Прикажи: %s"
+
+# en-hash: 113ca1062a7920ff6a259cbf07b68e90
+msgid "Sign In Again"
+msgstr "Пријави се поново"
+
+# en-hash: c366794d7e3aaf6a1c426e3f04326c00
+msgid "Signed in as %s"
+msgstr "Пријављени сте као %s"
+
+# en-hash: 18a9f70f666433066c4154a7158c974a
+msgid "Signed in to %s."
+msgstr "Пријављени сте на %s."
+
 # en-hash: 52e1b8c7bccf297b773cfb345260eb6c
 msgid "Sink / KOSync Server URL"
 msgstr "Sink / KOSync URL адреса сервера"
 
-# en-hash: 8e46c7dd86ece88b71f31be142dc7232
-msgid "Storage Provider"
-msgstr "Провајдер складишта"
+# en-hash: 72ef2b9b6965d078e3c7f95487a82d1c
+msgid "Skip"
+msgstr "Preskoči"
 
-# en-hash: 2b6c445ab31410669df98214429beeab
-msgid "Storage Provider: %s"
-msgstr "Провајдер складишта: %s"
+# en-hash: 11a755d598c0c417f9a36758c3da7481
+msgid "Stop"
+msgstr "Заустави"
 
 # en-hash: 48aa6a443b0430375e157f8ddd878a42
 msgid "Stored locally as MD5 key (compatible with Sink/CrossPoint):"
 msgstr "Складиштено локално као MD5 кључ (компатибилно са Sink/CrossPoint):"
+
+# en-hash: 20f1a868f980ed24dfbfe5c19ea05c28
+msgid "Switched to %s"
+msgstr "Пребачено на %s"
 
 # en-hash: 1c9cf71fa83434fe5849300af9fab9d9
 msgid "Sync Highlights & Notes"
@@ -1004,6 +1369,10 @@ msgstr "Синхронизуј истицања и белешке"
 # en-hash: 82f471dfcbb411d1c20036220106b39b
 msgid "Sync Now"
 msgstr "Синхронизуј сада"
+
+# en-hash: 8233a9875b3afc611dd987cc0beed267
+msgid "Sync Ratings & Covers"
+msgstr "Синхронизуј оцене и корице"
 
 # en-hash: 47e91bb42b51a674052daf5b2df2a05a
 msgid "Sync Reading Statistics"
@@ -1069,9 +1438,41 @@ msgstr "Тестирање KOSync везе..."
 msgid "Testing WebDAV connection..."
 msgstr "Тестирање WebDAV везе..."
 
-# en-hash: 7087abe92c13bbc4e9be44c29abbd193
-msgid "Testing cloud connection..."
-msgstr "Тестирање везе са облаком..."
+# en-hash: 836ec137cb5b9e2a37d0d426dbcf6d1e
+msgid "That is a different account (%s). Add it as a new account instead."
+msgstr "То је други налог (%s). Додајте га као нови налог."
+
+# en-hash: 9d26563e34ff023ddafe7d1ac9cb92e9
+msgid "The web app on a computer or phone is much faster. Scan the code and sign in to the same cloud account."
+msgstr "Веб апликација на рачунару или телефону је много бржа. Скенирајте код и пријавите се на исти налог."
+
+# en-hash: 48efae68284614ba4ec38b0b2a8255eb
+msgid "These are already in this folder."
+msgstr "Ove stavke su već u ovoj fascikli."
+
+# en-hash: 338d0c4f8a65d28618eb852b63d83491
+msgid "These folders only have hidden files or leftover reading data in them:"
+msgstr "У овим фасциклама су остале само скривене датотеке или подаци о читању:"
+
+# en-hash: 2ee6e06fa30f2d63edabac517f6c3d62
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "Ova fascikla je prazna.\n\nNalepite isečeno ili napravite fasciklu unutra."
+
+# en-hash: 092c6820019a5dc2ef0a562518fc211c
+msgid "This looks like a Calibre library. Nimbus would add its own files to it. To bring these books into Nimbus, import them instead."
+msgstr "Изгледа као Calibre библиотека. Nimbus би у њу додао своје датотеке. Да бисте ове књиге пренели у Nimbus, увезите их."
+
+# en-hash: 00710f176383b670b9ffa4209401e076
+msgid "To add a second account from the same provider, switch accounts on the sign-in page or use a private window."
+msgstr "Да бисте додали други налог истог добављача, промените налог на страници за пријаву или користите приватни прозор."
+
+# en-hash: 5ca7d5dd908ec79c8a1a1ff012004a45
+msgid "Top level"
+msgstr "Највиши ниво"
+
+# en-hash: 50fb75a98b8df689e11a1ffa415674af
+msgid "Top of your cloud storage"
+msgstr "Врх складишта у облаку"
 
 # en-hash: 88183b946cc5f0e8c96b2e66e1c74a7e
 msgid "Unknown"
@@ -1133,6 +1534,10 @@ msgstr "Otpremanje nije uspelo (%s): %s"
 msgid "Upload failed: "
 msgstr "Otpremanje nije uspelo: "
 
+# en-hash: 955a53588c6ff76367bf22db22f9c27e
+msgid "Upload new books"
+msgstr "Otpremi nove knjige"
+
 # en-hash: ab9d8de2743aacb5969419a2e189b84b
 msgid "Upload to Cloud"
 msgstr "Otpremi u oblak"
@@ -1169,13 +1574,25 @@ msgstr "Otpremanje u Nimbus Cloud"
 msgid "Use Nimbus as Library"
 msgstr "Користи Nimbus као библиотеку"
 
+# en-hash: a339e9d0a8d75abce9d8f40c38fe8777
+msgid "Use anyway"
+msgstr "Ипак користи"
+
 # en-hash: f6039d44b29456b20f8f373155ae4973
 msgid "Username"
 msgstr "Korisničko ime"
 
+# en-hash: b909070530f4cf2befa6d978da701cc2
+msgid "Uses extra cloud storage, about the size of the books. You'll see how much first."
+msgstr "Заузима додатни простор у облаку, отприлике колико и књиге. Видећете колико унапред."
+
 # en-hash: 34b6cd75171affba6957e308dcbd92be
 msgid "Version"
 msgstr "Verzija"
+
+# en-hash: 2e80ce22e2594ce4940f2b404d6bae7b
+msgid "Wait for the current transfer to finish, or cancel it, then switch accounts."
+msgstr "Сачекајте да се тренутни пренос заврши или га откажите, па промените налог."
 
 # en-hash: 4d65b3bed183b9aa051f4042e1036206
 msgid "Waiting for authorization..."
@@ -1193,6 +1610,22 @@ msgstr "Podešavanja WebDAV servera"
 msgid "WebDAV settings saved."
 msgstr "WebDAV podešavanja sačuvana."
 
+# en-hash: a26e126e0a0893aa32f85eebfefc6f57
+msgid "Where Nimbus keeps its own books and data. To bring in books you already have, use Import Books from Your Cloud instead."
+msgstr "Овде Nimbus чува своје књиге и податке. Књиге које већ имате пренесите преко „Увези књиге из облака“."
+
+# en-hash: 67e18fd72997293343b503f527f02651
+msgid "Which sign-in?"
+msgstr "Која пријава?"
+
+# en-hash: 78988b82ee0f1ab888c000791d68fcbe
+msgid "Your cloud storage will use about %s more."
+msgstr "Складиште у облаку ће заузети око %s више."
+
+# en-hash: 6dba515512a9d3f0f2d33a36b1511c32
+msgid "Your original folder is never changed."
+msgstr "Изворна фасцикла се никад не мења."
+
 # en-hash: ba326d9f888727bbfec79bd914b216ac
 msgid "Zero-self-hosting cloud library, Whispersync progress, highlights, and reading statistics across Google Drive, OneDrive, Dropbox, and WebDAV."
 msgstr "Oblak biblioteka bez sopstvenog hostovanja, Whispersync napredak, istaknuti delovi i statistika čitanja preko Google Drive-a, OneDrive-a, Dropbox-a i WebDAV-a."
@@ -1204,6 +1637,9 @@ msgstr "knjiga"
 # en-hash: 7d8949bcbf85067fceda9f84a6affb6b
 msgid "books"
 msgstr "knjige"
+
+msgid "e.g. Fiction or Work"
+msgstr "нпр. Романи или Посао"
 
 # en-hash: 447b7147e84be512208dcc0995d67ebc
 msgid "item"
@@ -1237,427 +1673,15 @@ msgstr "· Sinkronizacija..."
 msgid "· Uploading (%d/%d)..."
 msgstr "· Отпремање (%d/%d)..."
 
-# en-hash: 57adda7dedc1a318f3bb06fd005867dc
-msgid "‹ Prev"
-msgstr "‹ Prethodna"
-
-msgid "Could not remove %d file(s)."
-msgstr "Nije moguće ukloniti datoteka: %d."
-
-msgid "%d book(s)"
-msgstr "Knjige: %d"
-
-msgid "%d folder(s)"
-msgstr "Fascikle: %d"
-
-msgid "%d of %d in cloud"
-msgstr "%d od %d u oblaku"
-
-msgid "%d of %d on this device"
-msgstr "%d od %d na ovom uređaju"
-
-msgid "%d%% read"
-msgstr "Pročitano %d%%"
-
-msgid "%s has something with the same name."
-msgstr "%s već sadrži stavku sa istim imenom."
-
-msgid "A folder cannot be pasted into itself."
-msgstr "Fascikla ne može da se nalepi u samu sebe."
-
-msgid "Already there"
-msgstr "Postojeće"
-
-msgid "CLOUD"
-msgstr "OBLAK"
-
-msgid "Cancel paste"
-msgstr "Otkaži lepljenje"
-
-msgid "Copied %d item(s)."
-msgstr "Kopirano stavki: %d."
-
-msgid "Copying %s"
-msgstr "Kopiranje: %s"
-
-msgid "Could not paste %d item(s)."
-msgstr "Nije moguće nalepiti stavki: %d."
-
-msgid "Delete %d folder(s) and %d book(s) from this device?"
-msgstr "Obrisati sa uređaja fascikle (%d) i knjige (%d)?"
-
-msgid "Delete folder…"
-msgstr "Obriši fasciklu…"
-
-msgid "Delete from cloud…"
-msgstr "Obriši iz oblaka…"
-
-msgid "Do the same for the other %d"
-msgstr "Isto za preostale: %d"
-
-msgid "FOLDER"
-msgstr "FASCIKLA"
-
-msgid "From %s: %s"
-msgstr "Iz %s: %s"
-
-msgid "Keep both (rename the pasted one)"
-msgstr "Zadrži oba (preimenuj nalepljenu)"
-
-msgid "More"
-msgstr "Više"
-
-msgid "Moved %d item(s)."
-msgstr "Premešteno stavki: %d."
-
-msgid "Moving %s"
-msgstr "Premeštanje: %s"
-
-msgid "New folder inside"
-msgstr "Nova fascikla unutra"
-
-msgid "Not started"
-msgstr "Nije započeto"
-
-msgid "Paste here"
-msgstr "Nalepi ovde"
-
-msgid "Pasting"
-msgstr "Za lepljenje"
-
-msgid "Replace"
-msgstr "Zameni"
-
-msgid "Select all"
-msgstr "Izaberi sve"
-
-msgid "Skip"
-msgstr "Preskoči"
-
-msgid "These are already in this folder."
-msgstr "Ove stavke su već u ovoj fascikli."
-
-msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
-msgstr "Ova fascikla je prazna.\n\nNalepite isečeno ili napravite fasciklu unutra."
-
-msgid "Upload new books"
-msgstr "Otpremi nove knjige"
-
+# en-hash: 013972e7a6a4ce081f50839d7b5848e0
 msgid "“%s” is already here"
 msgstr "„%s“ je već ovde"
-
-msgid "Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."
-msgstr "Unutra su i druge stavke (%d), kao što su podaci o čitanju, skriveni fajlovi ili fajlovi koje Nimbus ne prikazuje. I one će biti obrisane."
-
-msgid "Could not delete folder '%s'."
-msgstr "Nije moguće obrisati fasciklu „%s“."
-
-
-# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
-msgid "Couldn't reach %s. Check your connection."
-msgstr "Није могуће приступити услузи %s. Проверите везу."
-
-msgid "On Device"
-msgstr "Na uređaju"
-
-msgid "Show: %s"
-msgstr "Прикажи: %s"
-
-msgid "Offload to Nimbus"
-msgstr "Пребаци у Nimbus"
-
-msgid "Delete from Nimbus"
-msgstr "Обриши из Nimbus-а"
-
-# en-hash: 618f63199c9299fd16e1ac5815cd000e
-msgid "Match Cloud Folders"
-msgstr "Усклади фасцикле са облаком"
-
-# en-hash: daf26d2a2c2a8ca32a4cc55d014c25e8
-msgid "Moved %d book(s) into your cloud folders"
-msgstr "Премештено књига у фасцикле из облака: %d"
-
-# en-hash: 8b4ab6ac3d4ebded4632111cb23f6383
-msgid "Offer to move books into their cloud library folders"
-msgstr "Понуди премештање књига у њихове фасцикле библиотеке у облаку"
-
-# en-hash: 199c5d9ddc84303edef9b48cd69961e5
-msgid "Move Without Asking"
-msgstr "Премештај без питања"
-
-# en-hash: 1396af16f62db63036e06f5ba4707e6b
-msgid "Move books after a sync without asking first"
-msgstr "Премести књиге после синхронизације без претходног питања"
-
-# en-hash: 8233a9875b3afc611dd987cc0beed267
-msgid "Sync Ratings & Covers"
-msgstr "Синхронизуј оцене и корице"
-
-# en-hash: b4083d0d4e2ea2dd232c3859e42bbb32
-msgid "Share ratings, reviews, covers and book edits"
-msgstr "Дели оцене, рецензије, прилагођене корице и податке о књигама између уређаја"
-
-# en-hash: 9b5f06fe9ecfbdd846f6f1a0d8812557
-msgid "Books to move into their cloud library folders: %d"
-msgstr "Књиге за премештање у фасцикле библиотеке у облаку: %d"
-
-# en-hash: 135a400eb9fcf8e4e14bf662186915da
-msgid "More folders: %d"
-msgstr "Још фасцикли: %d"
-
-# en-hash: 5ca7d5dd908ec79c8a1a1ff012004a45
-msgid "Top level"
-msgstr "Највиши ниво"
-
-# en-hash: a22289dcd6e43d01eb8dab797891481d
-msgid "Reading progress and highlights move with them."
-msgstr "Напредак читања и истицања премештају се заједно са њима."
-
-# en-hash: 622eb4382eca60a7c5f6f88469c83cc8
-msgid "Move books?"
-msgstr "Преместити књиге?"
-
-# en-hash: 3049dacdbd8857b7f0d88d05364916bd
-msgid "Not now"
-msgstr "Не сада"
-
-# en-hash: 3aaa90dcf4785061303c19138584623d
-msgid "Always move"
-msgstr "Увек премештај"
-
-# en-hash: 6bc362dbf494c61ea117fe3c71ca48a5
-msgid "Move"
-msgstr "Премести"
-
-# en-hash: 68779da6166622ecbbbe137e132c1bd8
-msgid "Folders left empty by the move are removed."
-msgstr "Фасцикле које премештање испразни биће уклоњене."
-
-# en-hash: 338d0c4f8a65d28618eb852b63d83491
-msgid "These folders only have hidden files or leftover reading data in them:"
-msgstr "У овим фасциклама су остале само скривене датотеке или подаци о читању:"
-
-# en-hash: f06bf9a8153e2e4ea56519aeaca76622
-msgid "Removing them can't be undone."
-msgstr "Уклањање се не може опозвати."
-
-# en-hash: 70c84fa8d6f3f48fc6ef48bc75d7e964
-msgid "Remove leftover folders?"
-msgstr "Уклонити преостале фасцикле?"
-
-# en-hash: 02bce93bff905887ad2233110bf9c49e
-msgid "Keep"
-msgstr "Задржи"
-
-# en-hash: 1063e38cb53d94d386f21227fcd84717
-msgid "Remove"
-msgstr "Уклони"
-
-# en-hash: eb92025cb8c66f1850c13a9b602a1856
-msgid "Show all"
-msgstr "Прикажи све"
-
-# en-hash: 3f5d39486bdc26ee74b5f75a72bbe159
-msgid "Google Drive doesn't let Nimbus see books you added yourself. Upload them through Nimbus instead."
-msgstr "Google Drive не дозвољава да Nimbus види књиге које сте сами додали. Отпремите их преко Nimbus-а."
-
-# en-hash: 81460f4c84627965e6c83daca7f00037
-msgid "Calibre Library?"
-msgstr "Calibre библиотека?"
-
-# en-hash: d50a0a1ade018633b7c3deb8ca3a16b1
-msgid "Nimbus Folder"
-msgstr "Фасцикла Nimbus"
-
-# en-hash: a339e9d0a8d75abce9d8f40c38fe8777
-msgid "Use anyway"
-msgstr "Ипак користи"
-
-# en-hash: b3cf439cb860fd9053546a415fa25fe1
-msgid "Checking folder..."
-msgstr "Провера фасцикле..."
-
-# en-hash: 83d6a7ba54c507b2ccb7d14d0ca96f5b
-msgid "Import Books from Your Cloud"
-msgstr "Увези књиге из облака"
-
-# en-hash: 092c6820019a5dc2ef0a562518fc211c
-msgid "This looks like a Calibre library. Nimbus would add its own files to it. To bring these books into Nimbus, import them instead."
-msgstr "Изгледа као Calibre библиотека. Nimbus би у њу додао своје датотеке. Да бисте ове књиге пренели у Nimbus, увезите их."
-
-# en-hash: a26e126e0a0893aa32f85eebfefc6f57
-msgid "Where Nimbus keeps its own books and data. To bring in books you already have, use Import Books from Your Cloud instead."
-msgstr "Овде Nimbus чува своје књиге и податке. Књиге које већ имате пренесите преко „Увези књиге из облака“."
-
-# en-hash: fbe27155a791c5f01254c3c3c5060540
-msgid "Import these books"
-msgstr "Увези ове књиге"
-
-# en-hash: 1a0e6ff89646449cd2a5f852e5e43a7c
-msgid "%d folder(s) so far"
-msgstr "Фасцикли до сада: %d"
-
-# en-hash: a6122a65eaa676f700ae68d393054a37
-msgid "Start"
-msgstr "Почни"
 
 # en-hash: 1e2f63a09beb865dca604af44d12ee00
 msgid "…and %d more"
 msgstr "…и још %d"
 
-# en-hash: fb5c8ce6102e70cd774edfd2edd10fc7
-msgid "Go into the folder that holds your books, then choose Import from here."
-msgstr "Уђите у фасциклу с књигама, па изаберите „Увези одавде“."
-
-# en-hash: 10cac8f0402bfea1b1007d875a9467ec
-msgid "Books Nimbus already has are skipped. Keep the device awake and connected until it finishes."
-msgstr "Књиге које Nimbus већ има се прескачу. Држите уређај будним и повезаним до краја."
-
-# en-hash: 94c1e7b64c76ce7012f1a1659cc52a14
-msgid "%d book(s) were imported before and will be skipped."
-msgstr "Већ увезено раније, биће прескочено: %d."
-
-# en-hash: fb48f8cfe7e40d9dc39cd81aa88bee96
-msgid "Import the folder again to carry on."
-msgstr "Поново увезите фасциклу да бисте наставили."
-
-# en-hash: 6ba6b7c1720742f7b3616e3ebc7bd2a5
-msgid "Could not look through the folder: %s"
-msgstr "Није могуће прегледати фасциклу: %s"
-
-# en-hash: c14bad0730b78a52b68a95b20348639b
-msgid "For a library this size, the web app is much faster."
-msgstr "За библиотеку ове величине веб апликација је много бржа."
-
-# en-hash: 284e8cc8807b09336f9742478fb3506b
-msgid "Choose a folder"
-msgstr "Изабери фасциклу"
-
-# en-hash: c0c5605265b666c73b3f68fa673cbb68
-msgid "Import stopped. %d book(s) imported."
-msgstr "Увоз заустављен. Увезено књига: %d."
-
-# en-hash: aa54b94e88f44f49728fd1b8e6b1f0aa
-msgid "Only folders inside Nimbus's own Dropbox folder (under Apps) are shown."
-msgstr "Приказују се само фасцикле унутар Nimbus-ове фасцикле у Dropbox-у (у Apps)."
-
-# en-hash: 78988b82ee0f1ab888c000791d68fcbe
-msgid "Your cloud storage will use about %s more."
-msgstr "Складиште у облаку ће заузети око %s више."
-
-# en-hash: 26398e509cfcb6dffc0f6f697dd320cb
-msgid "Import from here"
-msgstr "Увези одавде"
-
-# en-hash: 2fc2e582f134130b1a812c06ac39615f
-msgid "Choose a Folder to Import"
-msgstr "Изаберите фасциклу за увоз"
-
-# en-hash: a6fe5d974051ae6a1a84f1c4b8562900
-msgid "%d book(s) could not be imported:"
-msgstr "Није могуће увести књига: %d."
-
-# en-hash: eed63f5e6c0eed3660954f4db33c341d
-msgid "Loading folders..."
-msgstr "Учитавање фасцикли..."
-
-# en-hash: 371eba382c5c3933fdae745b78a00e7a
-msgid "Looking through the folder..."
-msgstr "Прегледање фасцикле..."
-
-# en-hash: d4f8087727396e798438b0c3aaef2233
-msgid "Import finished. %d book(s) imported."
-msgstr "Увоз завршен. Увезено књига: %d."
-
-# en-hash: 35de0ae9e763fa580aff671135d30f43
-msgid "%d book(s) to import, about %s."
-msgstr "Књига за увоз: %d, око %s."
-
-# en-hash: 5a11c7c3a94bb379d0594068467d3402
-msgid "Importing %d of %d..."
-msgstr "Увоз %d од %d..."
-
-# en-hash: e6a83b780cbd5ae66d0ea9f57a091d57
-msgid "Import %d"
-msgstr "Увези %d"
-
-# en-hash: 11a755d598c0c417f9a36758c3da7481
-msgid "Stop"
-msgstr "Заустави"
-
-# en-hash: 0f33cb91d2d379d97b717304eac6f70b
-msgid "%d book(s) were already in Nimbus and were skipped."
-msgstr "Већ су били у Nimbus-у и прескочени су: %d."
-
-# en-hash: cb9f59c4d336fcd84089064eddfd195e
-msgid "Books in a Calibre library get their titles, authors, series and covers from Calibre."
-msgstr "Књиге из Calibre библиотеке добијају наслов, аутора, серијал и корицу из Calibre-а."
-
-# en-hash: 50fb75a98b8df689e11a1ffa415674af
-msgid "Top of your cloud storage"
-msgstr "Врх складишта у облаку"
-
-# en-hash: be30518d7b4d6919ae5db123cb286d32
-msgid "Choose a folder that does not hold, and is not inside, your Nimbus folder."
-msgstr "Изаберите фасциклу која не садржи фасциклу Nimbus и није унутар ње."
-
-# en-hash: 7111e98685dd96d38bef1eaf4c8898dc
-msgid "No new books to import."
-msgstr "Нема нових књига за увоз."
-
-# en-hash: 1373f1eef6f0db671efac316d7c186d8
-msgid "%d book(s) were imported before."
-msgstr "Већ увезено раније: %d."
-
-# en-hash: 13d75f7f3914e0340a3f1b73e9e9c582
-msgid "No books in Cloud yet.\n\nUpload books from this device with ⋯ → Upload Books, or import books that are already in your cloud storage, such as a Calibre library."
-msgstr "У облаку још нема књига.\n\nОтпремите књиге са овог уређаја преко ⋯ → Otpremi knjige или увезите књиге које већ имате у облаку, на пример Calibre библиотеку."
-
-# en-hash: a8dc333952949096e2a8650768798fa4
-msgid "Import books"
-msgstr "Увези књиге"
-
-# en-hash: 43e22fa3bc47ba5a3c5d9ab3cfff2b10
-msgid "Already have books in this cloud storage, such as a Calibre library? Nimbus can import them into your library. You can also do this later from ⋯ → Import from Cloud Folder."
-msgstr "Већ имате књиге у овом складишту у облаку, на пример Calibre библиотеку? Nimbus може да их увезе у вашу библиотеку. То можете урадити и касније преко ⋯ → Увези из фасцикле у облаку."
-
-# en-hash: 4a646437d1093083ba5b465111cb57a3
-msgid "Import from Cloud Folder"
-msgstr "Увези из фасцикле у облаку"
-
-# en-hash: 513d56727c72275cf14e9a62fd78f073
-msgid "Import from Cloud Folder..."
-msgstr "Увези из фасцикле у облаку..."
-
-# en-hash: 8d40eddbc1784c17cec0d7d04407e092
-msgid "Copy books that are already in your cloud storage, such as a Calibre library, into Nimbus."
-msgstr "Копирајте у Nimbus књиге које већ имате у облаку, на пример Calibre библиотеку."
-
-# en-hash: 7d75950268a9b42baec8b8515383f057
-msgid "Each book keeps its title, author and cover."
-msgstr "Свака књига задржава наслов, аутора и корицу."
-
-# en-hash: 6dba515512a9d3f0f2d33a36b1511c32
-msgid "Your original folder is never changed."
-msgstr "Изворна фасцикла се никад не мења."
-
-# en-hash: b909070530f4cf2befa6d978da701cc2
-msgid "Uses extra cloud storage, about the size of the books. You'll see how much first."
-msgstr "Заузима додатни простор у облаку, отприлике колико и књиге. Видећете колико унапред."
-
-# en-hash: 1685f86db4dfda5b616146e42aaf3451
-msgid "Added more books later? Import again; ones already imported are skipped."
-msgstr "Касније сте додали још књига? Поново увезите; већ увезене се прескачу."
-
-# en-hash: af9a733a0c4ffcf0e9154246056e7102
-msgid "Dropbox: put the books inside Nimbus's own folder (under Apps) first."
-msgstr "Dropbox: прво ставите књиге у Nimbus-ову фасциклу (у Apps)."
-
-# en-hash: bb56edeb39d9e621c06dc22c6eba08d6
-msgid "Large library?"
-msgstr "Велика библиотека?"
-
-# en-hash: 9d26563e34ff023ddafe7d1ac9cb92e9
-msgid "The web app on a computer or phone is much faster. Scan the code and sign in to the same cloud account."
-msgstr "Веб апликација на рачунару или телефону је много бржа. Скенирајте код и пријавите се на исти налог."
+# en-hash: 57adda7dedc1a318f3bb06fd005867dc
+msgid "‹ Prev"
+msgstr "‹ Prethodna"
 

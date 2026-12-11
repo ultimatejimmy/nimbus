@@ -68,9 +68,10 @@ end
 -- ---------------------------------------------------------------------------
 
 local function cacheKey()
-    local dir = Settings.getNimbusDir()
+    local dir = Settings.getAccountDir()
     return table.concat({
         _generation,
+        dir,
         mtime(dir .. "/catalog_cache.json"),
         mtime(dir .. "/book_links.lua"),
         mtime(dir .. "/local_state.lua"),

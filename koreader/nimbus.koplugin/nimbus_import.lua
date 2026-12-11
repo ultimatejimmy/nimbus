@@ -94,6 +94,10 @@ function Scan.selectBooks(files, folder)
         local opf = sidecars[dir .. "/metadata.opf"]
         -- A Calibre book folder is not a shelf of its own.
         local shelf = opf and dirOf(dir) or dir
+        -- Nor is a book folder from a Nimbus library ("Books/Author - Title [1a2b3c4d]").
+        if not opf and nameOf(dir):match(" %[%x%x%x%x%x%x%x%x%x*%]$") and nameOf(dirOf(dir)) == "Books" then
+            shelf = dirOf(dirOf(dir))
+        end
         local relative = ""
         if within(shelf, root) then relative = shelf:sub(#root + 1):gsub("^/", "") end
         books[#books + 1] = {
@@ -368,11 +372,14 @@ local function readFileProps(path)
 end
 
 --- Imports one book. known is a set of partial_md5 values Nimbus already has.
+-- on_step(fraction) follows how far through the book it is.
 -- @return entry; or nil, "already" for a book Nimbus already has; or nil and an error
-function Import.importBook(book, plan, known)
+function Import.importBook(book, plan, known, on_step)
+    on_step = on_step or function() end
     local md5, err = remotePartialMd5(book)
     if not md5 then return nil, "could not read: " .. tostring(err) end
     if known[md5] then return nil, "already" end
+    on_step(0.2)
 
     local details = Scan.detailsFromPath(book.path)
     local source = "filename"
@@ -427,6 +434,8 @@ function Import.importBook(book, plan, known)
         end
     end
 
+    on_step(0.5)
+
     -- The folder is named once the real title and author are known.
     local id = Hash.generateBookId()
     local folder = string.format("Books/%s - %s [%s]", folderPart(authors[1], "Unknown"), folderPart(title, "Untitled"), id)
@@ -445,6 +454,8 @@ function Import.importBook(book, plan, known)
         Cloud.copyIntoNimbus(book.path, folder .. "/" .. filename, tmpPath("copy"), function(ok, e) ok_cp, cp_err = ok, e end)
         if not ok_cp then return nil, "could not copy: " .. tostring(cp_err) end
     end
+
+    on_step(0.9)
 
     local now = nowIso()
     local entry = {
@@ -479,8 +490,9 @@ function Import.importBook(book, plan, known)
 end
 
 --- Imports some of a plan's books and saves them to the catalog in one write.
+-- on_progress(i, fraction) says how far through book i of the plan it is.
 -- @return { imported = n, already = n, failed = { {path, error} }, entries = {...} }
-function Import.importBatch(plan, first, last)
+function Import.importBatch(plan, first, last, on_progress)
     local result = { imported = 0, already = 0, failed = {}, entries = {} }
     local catalog, err = loadCatalog()
     if not catalog then
@@ -493,7 +505,12 @@ function Import.importBatch(plan, first, last)
     end
     for i = first, last do
         local book = plan.books[i]
-        local ok, entry, why = pcall(Import.importBook, book, plan, known)
+        local function step(fraction)
+            if on_progress then on_progress(i, fraction) end
+        end
+        step(0)
+        local ok, entry, why = pcall(Import.importBook, book, plan, known, step)
+        step(1)
         if ok and entry then
             result.entries[#result.entries + 1] = entry
             result.imported = result.imported + 1

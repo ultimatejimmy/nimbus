@@ -1,10 +1,11 @@
+import { scopedName } from '../cloud/accounts';
 import { ReadingSession } from '../cloud/types';
 
 /**
  * Sessions waiting to be uploaded. localStorage is written synchronously, so a session saved
  * while the tab is closing survives even though the upload is cut off.
  */
-const OUTBOX_KEY = 'nimbus_session_outbox_v1';
+export const OUTBOX_KEY = 'nimbus_session_outbox_v1';
 
 export interface OutboxEntry {
   deviceId: string;
@@ -29,7 +30,7 @@ export function upsertSession(list: ReadingSession[], session: ReadingSession): 
 export function readOutbox(): OutboxEntry[] {
   if (memory) return memory;
   try {
-    const parsed = JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]');
+    const parsed = JSON.parse(localStorage.getItem(scopedName(OUTBOX_KEY)) || '[]');
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
@@ -38,7 +39,7 @@ export function readOutbox(): OutboxEntry[] {
 
 function writeOutbox(entries: OutboxEntry[]): void {
   try {
-    localStorage.setItem(OUTBOX_KEY, JSON.stringify(entries));
+    localStorage.setItem(scopedName(OUTBOX_KEY), JSON.stringify(entries));
     memory = null;
   } catch {
     memory = entries;

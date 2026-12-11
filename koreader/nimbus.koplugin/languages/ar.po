@@ -13,13 +13,61 @@ msgstr "%d %s في هذا المجلد"
 msgid "%d Selected"
 msgstr "%d محدد"
 
+# en-hash: 2ba280d8c0c1b6bc35e330a8f15e3616
+msgid "%d book(s)"
+msgstr "%d كتاب"
+
+# en-hash: a6fe5d974051ae6a1a84f1c4b8562900
+msgid "%d book(s) could not be imported:"
+msgstr "تعذّر استيراد كتب: %d."
+
+# en-hash: 35de0ae9e763fa580aff671135d30f43
+msgid "%d book(s) to import, about %s."
+msgstr "كتب للاستيراد: %d، نحو %s."
+
 # en-hash: 192850198e76ee48c8b178f525202842
 msgid "%d book(s) were already in Nimbus Cloud and were not uploaded again. Their cloud folders have not changed."
 msgstr "%d من الكتب موجودة بالفعل في Nimbus Cloud ولم تُرفع مرة أخرى. لم تتغير مجلداتها السحابية."
 
+# en-hash: 0f33cb91d2d379d97b717304eac6f70b
+msgid "%d book(s) were already in Nimbus and were skipped."
+msgstr "كتب كانت في Nimbus وتم تخطيها: %d."
+
+# en-hash: 94c1e7b64c76ce7012f1a1659cc52a14
+msgid "%d book(s) were imported before and will be skipped."
+msgstr "كتب مستوردة سابقًا وستُتخطى: %d."
+
+# en-hash: 1373f1eef6f0db671efac316d7c186d8
+msgid "%d book(s) were imported before."
+msgstr "كتب مستوردة سابقًا: %d."
+
+# en-hash: 07cf868c1eca4c8760166820ccb3c12f
+msgid "%d change(s) that have not been uploaded will be lost."
+msgstr "سيتم فقدان %d من التغييرات التي لم تُرفع."
+
+# en-hash: 8d85d2c4392cfbc4d5444bd8aec6eeee
+msgid "%d folder(s)"
+msgstr "%d مجلد"
+
+# en-hash: 1a0e6ff89646449cd2a5f852e5e43a7c
+msgid "%d folder(s) so far"
+msgstr "المجلدات حتى الآن: %d"
+
+# en-hash: 070578f3f39b7112bf64fdbdae856e04
+msgid "%d of %d in cloud"
+msgstr "%d من %d في السحابة"
+
+# en-hash: 453d3d4edd05d1734b5056bb0c18ade7
+msgid "%d of %d on this device"
+msgstr "%d من %d على هذا الجهاز"
+
 # en-hash: 2c466ae7a056d4f4726b1c146b45a046
 msgid "%d selected"
 msgstr "%d محددة"
+
+# en-hash: cb6d53220b70a1e10222dface8c87d87
+msgid "%d%% read"
+msgstr "قُرئ %d%%"
 
 # en-hash: 2c19d5fed88c659e85c74a2086723398
 msgid "%s (Backup)"
@@ -29,9 +77,9 @@ msgstr "%s (النسخ الاحتياطي)"
 msgid "%s (Device Backup and Restore)"
 msgstr "%s (النسخ الاحتياطي والاستعادة للجهاز)"
 
-# en-hash: eb15c8258912980aa6eebaf6c597a474
-msgid "%s Account"
-msgstr "حساب %s"
+# en-hash: fbedbe624a250090ee4a7dedf138cb38
+msgid "%s already uses this account and folder. Choose another folder."
+msgstr "%s يستخدم هذا الحساب والمجلد بالفعل. اختر مجلدًا آخر."
 
 # en-hash: 7b38b9877bc86f04028c230ce2efd977
 msgid "%s authentication error: %s"
@@ -45,6 +93,10 @@ msgstr "فشل ترخيص %s: %s"
 msgid "%s authorization was denied."
 msgstr "تم رفض ترخيص %s."
 
+# en-hash: d204fac351a34f1ddb760a37095381e2
+msgid "%s has something with the same name."
+msgstr "يحتوي %s على عنصر بالاسم نفسه."
+
 # en-hash: 0b878ae59833791f435e399293b90050
 msgid "'%s' is already in the cloud."
 msgstr "'%s' موجود بالفعل في السحابة."
@@ -57,17 +109,49 @@ msgstr "+ جديد"
 msgid "0 of %d books"
 msgstr "0 من %d كتب"
 
-# en-hash: 08bd40c7543007ad06e4fce31618f6ec
-msgid "Account"
-msgstr "الحساب"
+# en-hash: 6d927d63ac66ec974b0b8f4d4353323e
+msgid "A folder cannot be pasted into itself."
+msgstr "لا يمكن لصق مجلد داخل نفسه."
 
-# en-hash: 42ff290cc493367f85539a0905e6b872
-msgid "Actions…"
-msgstr "إجراءات…"
+# en-hash: 9b945efebb006547a94415eadaa12921
+msgid "Accounts"
+msgstr "الحسابات"
 
-# en-hash: b1c94ca2fbc3e78fc30069c8d0f01680
-msgid "All"
-msgstr "الكل"
+# en-hash: 1a8f778604c8a784b1b7894a43c08d4b
+msgid "Accounts..."
+msgstr "الحسابات..."
+
+# en-hash: ec211f7c20af43e742bf2570c3cb84f9
+msgid "Add"
+msgstr "إضافة"
+
+# en-hash: 1f78ae0500c549603a85262981982518
+msgid "Add Account"
+msgstr "إضافة حساب"
+
+# en-hash: f9a7ed1ba69c5bb70b8cb9042c25a66c
+msgid "Add Reading From Other Devices"
+msgstr "إضافة القراءة من الأجهزة الأخرى"
+
+# en-hash: ea60dd0dd5e4278aa90a3f4905f77a19
+msgid "Add account"
+msgstr "إضافة حساب"
+
+# en-hash: e12edf791c841dc045954fdd39ed31d2
+msgid "Added %d h of reading from other devices"
+msgstr "تمت إضافة %d ساعة من القراءة من أجهزة أخرى"
+
+# en-hash: 7c18a82ac622b9e10d466afa9b1c7fb2
+msgid "Added %d min of reading from other devices"
+msgstr "تمت إضافة %d دقيقة من القراءة من أجهزة أخرى"
+
+# en-hash: f28ed3e60068050f2019f1b88fc9da9c
+msgid "Added %s."
+msgstr "تمت إضافة %s."
+
+# en-hash: 1685f86db4dfda5b616146e42aaf3451
+msgid "Added more books later? Import again; ones already imported are skipped."
+msgstr "أضفت كتبًا لاحقًا؟ استورد مرة أخرى؛ وتُتخطى الكتب المستوردة سابقًا."
 
 # en-hash: 71aeed4dbcaef45a2f508e7949c01ba6
 msgid "All Books"
@@ -81,6 +165,10 @@ msgstr "جميع الكتب في هذا المجلد مُحمّلة مسبقاً
 msgid "All device books are already synced to Nimbus Cloud."
 msgstr "تمت مزامنة جميع كتب الجهاز مع Nimbus Cloud بالفعل."
 
+# en-hash: 43e22fa3bc47ba5a3c5d9ab3cfff2b10
+msgid "Already have books in this cloud storage, such as a Calibre library? Nimbus can import them into your library. You can also do this later from ⋯ → Import from Cloud Folder."
+msgstr "هل لديك كتب في هذا التخزين السحابي، مثل مكتبة Calibre؟ يمكن لـ Nimbus استيرادها إلى مكتبتك. يمكنك فعل ذلك لاحقًا أيضًا من ⋯ ← استيراد من مجلد سحابي."
+
 # en-hash: 76a8ddf1df5330151ef0e59706bf4cf0
 msgid "Already in Cloud"
 msgstr "موجود في السحابة بالفعل"
@@ -89,9 +177,25 @@ msgstr "موجود في السحابة بالفعل"
 msgid "Already in the cloud"
 msgstr "موجودة بالفعل في السحابة"
 
+# en-hash: 58bede4a7735521978693943a044a600
+msgid "Already there"
+msgstr "الموجود"
+
+# en-hash: e12c6e75585c0f1c0835aeed96aa8911
+msgid "Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."
+msgstr "يوجد أيضًا: %d عنصر آخر، مثل بيانات القراءة أو الملفات المخفية أو ملفات لا يعرضها Nimbus. سيتم حذفها كذلك."
+
+# en-hash: 3aaa90dcf4785061303c19138584623d
+msgid "Always move"
+msgstr "النقل دائماً"
+
 # en-hash: 336f879eec1bf390db4fa65586734c78
 msgid "And enter this code:"
 msgstr "وأدخل هذا الرمز:"
+
+# en-hash: e5e1e42f3f6418fda35d98d24d224aa6
+msgid "Another folder"
+msgstr "مجلد آخر"
 
 # en-hash: e5faeb6f171222cac35905b7c3e5a3a6
 msgid "Author: %s"
@@ -141,13 +245,57 @@ msgstr "مطابقة الكتب"
 msgid "Book is not in Nimbus Cloud yet. Use 'Upload Current Book to Cloud'."
 msgstr "الكتاب ليس في Nimbus Cloud بعد. استخدم \"رفع الكتاب الحالي إلى السحابة\"."
 
+# en-hash: 10cac8f0402bfea1b1007d875a9467ec
+msgid "Books Nimbus already has are skipped. Keep the device awake and connected until it finishes."
+msgstr "تُتخطى الكتب الموجودة في Nimbus. أبقِ الجهاز مستيقظًا ومتصلًا حتى الانتهاء."
+
+# en-hash: cb9f59c4d336fcd84089064eddfd195e
+msgid "Books in a Calibre library get their titles, authors, series and covers from Calibre."
+msgstr "كتب مكتبة Calibre تأخذ العنوان والمؤلف والسلسلة والغلاف من Calibre."
+
+# en-hash: 9b5f06fe9ecfbdd846f6f1a0d8812557
+msgid "Books to move into their cloud library folders: %d"
+msgstr "كتب ستُنقل إلى مجلداتها في المكتبة السحابية: %d"
+
+# en-hash: a51b1ad8bfa5207b7eb5c2ca7bfc5a3c
+msgid "CLOUD"
+msgstr "السحابة"
+
+# en-hash: 81460f4c84627965e6c83daca7f00037
+msgid "Calibre Library?"
+msgstr "مكتبة Calibre؟"
+
 # en-hash: ea4788705e6873b424c65e91c2846b19
 msgid "Cancel"
 msgstr "إلغاء"
 
+# en-hash: 9163cf7885482dc2c95177ee7cca2192
+msgid "Cancel paste"
+msgstr "إلغاء اللصق"
+
 # en-hash: ba9adecf9a948664724f010fe9ffd733
 msgid "Canceling..."
 msgstr "جاري الإلغاء..."
+
+# en-hash: 279d070288eb6597fe9ebf2aa7a11b4b
+msgid "Checking account..."
+msgstr "جارٍ التحقق من الحساب..."
+
+# en-hash: b3cf439cb860fd9053546a415fa25fe1
+msgid "Checking folder..."
+msgstr "جارٍ فحص المجلد..."
+
+# en-hash: 2fc2e582f134130b1a812c06ac39615f
+msgid "Choose a Folder to Import"
+msgstr "اختيار مجلد للاستيراد"
+
+# en-hash: 284e8cc8807b09336f9742478fb3506b
+msgid "Choose a folder"
+msgstr "اختيار مجلد"
+
+# en-hash: be30518d7b4d6919ae5db123cb286d32
+msgid "Choose a folder that does not hold, and is not inside, your Nimbus folder."
+msgstr "اختر مجلدًا لا يحتوي على مجلد Nimbus ولا يقع داخله."
 
 # en-hash: dc30bc0c7914db5918da4263fce93ad2
 msgid "Clear"
@@ -169,10 +317,6 @@ msgstr "السحابة (%d)"
 msgid "Cloud Only"
 msgstr "السحابة فقط"
 
-# en-hash: 5928c3e44960a9a5a42f9bc9303998af
-msgid "Cloud Storage"
-msgstr "التخزين السحابي"
-
 # en-hash: 451e121e65fafff63bcbd15002500747
 msgid "Cloud storage is not connected yet.\n\nTap ⋯ → Nimbus Settings to connect Google Drive, OneDrive, Dropbox, or WebDAV."
 msgstr "التخزين السحابي غير متصل بعد.\n\nانقر على ⋯ ← إعدادات Nimbus لربط Google Drive أو OneDrive أو Dropbox أو WebDAV."
@@ -189,33 +333,13 @@ msgstr "رابط Cloudflare Worker أو خادم KOSync:"
 msgid "Configuration"
 msgstr "التكوين"
 
-# en-hash: 66fe5475a73859a22a0ae5700bef42bc
-msgid "Configure %s..."
-msgstr "تكوين %s..."
-
 # en-hash: 70d9be9b139893aa6c69b5e77e614311
 msgid "Confirm"
 msgstr "تأكيد"
 
-# en-hash: 49ab28040dfa07f53544970c6d147e1e
-msgid "Connect"
-msgstr "اتصال"
-
 # en-hash: 211bafda79e78cb41c9603b58bef5a55
 msgid "Connect %s"
 msgstr "اتصال بـ %s"
-
-# en-hash: c3f550ab4e1569992f931ccc143b2036
-msgid "Connect %s..."
-msgstr "جاري الاتصال بـ %s..."
-
-# en-hash: 2ec0d16e4ca169baedb9b2d50ec5c6d7
-msgid "Connected"
-msgstr "متصل"
-
-# en-hash: a0d751dcebdc3dfa81b875be960fb184
-msgid "Connected to %s successfully!"
-msgstr "تم الاتصال بـ %s بنجاح!"
 
 # en-hash: 042909a8044ec8e1a97069bfdde2fe58
 msgid "Connected: %s"
@@ -237,13 +361,37 @@ msgstr "انانتهت مهلة الاتصال"
 msgid "Contacting %s..."
 msgstr "جاري الاتصال بـ %s..."
 
-# en-hash: d1de4b573af164a165cef4710d30fa8f
-msgid "Copied %d book(s) to clipboard."
-msgstr "تم نسخ %d كتاب (كتب) إلى الحافظة."
+# en-hash: 3e549bdef9f7c195e55e14c752701712
+msgid "Copied %d item(s)."
+msgstr "تم نسخ %d عنصر."
 
-# en-hash: 8914d68b7fb989a991317d0ac8b87201
-msgid "Copied book to clipboard."
-msgstr "تم نسخ الكتاب إلى الحافظة."
+# en-hash: 8d40eddbc1784c17cec0d7d04407e092
+msgid "Copy books that are already in your cloud storage, such as a Calibre library, into Nimbus."
+msgstr "انسخ إلى Nimbus الكتب الموجودة في تخزينك السحابي، مثل مكتبة Calibre."
+
+# en-hash: f36c49a5cda0da2277a1288bfd71b42a
+msgid "Copying %s"
+msgstr "جارٍ نسخ %s"
+
+# en-hash: 0228302b63871ad1a52b13981f2956fe
+msgid "Could not delete folder '%s'."
+msgstr "تعذر حذف المجلد '%s'."
+
+# en-hash: 6ba6b7c1720742f7b3616e3ebc7bd2a5
+msgid "Could not look through the folder: %s"
+msgstr "تعذّر فحص المجلد: %s"
+
+# en-hash: a7d59aa98e1ca947721e95d0a11b4e8b
+msgid "Could not paste %d item(s)."
+msgstr "تعذر لصق %d عنصر."
+
+# en-hash: b82228e068e45cfda03794c864703ddd
+msgid "Could not remove %d file(s)."
+msgstr "تعذرت إزالة %d من الملفات."
+
+# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
+msgid "Couldn't reach %s. Check your connection."
+msgstr "تعذر الوصول إلى %s. تحقق من اتصالك."
 
 # en-hash: 686e697538050e4664636337cc3b834f
 msgid "Create"
@@ -269,17 +417,13 @@ msgstr "الكتاب الحالي"
 msgid "Currently Reading"
 msgstr "قيد القراءة حالياً"
 
-# en-hash: 5a569485830cef23a74dcd8f07926f30
-msgid "Cut %d book(s) to clipboard."
-msgstr "تم قص %d كتاب (كتب) إلى الحافظة."
-
-# en-hash: 8e3b841315923888ef822558296658a9
-msgid "Cut book to clipboard."
-msgstr "تم قص الكتاب إلى الحافظة."
-
 # en-hash: f2a6c498fb90ee345d997f888fce3b18
 msgid "Delete"
 msgstr "حذف"
+
+# en-hash: 4763f97ec3865cf22c95f9276d740d46
+msgid "Delete %d folder(s) and %d book(s) from this device?"
+msgstr "حذف %d مجلد و%d كتاب من هذا الجهاز؟"
 
 # en-hash: 48e8475d31cf2f4379c1e07ecb5a916c
 msgid "Delete %d local book file(s) from this device? Cloud copies and progress remain safe."
@@ -297,10 +441,6 @@ msgstr "حذف (%d)"
 msgid "Delete Cloud (%d)"
 msgstr "حذف السحابة (%d)"
 
-# en-hash: 991e322cd8225c369a963bb60b0a9688
-msgid "Delete Folder"
-msgstr "حذف المجلد"
-
 # en-hash: 4f996be85ade1bbe68a8c82e1f5bc732
 msgid "Delete Folder from Cloud"
 msgstr "حذف المجلد من السحابة"
@@ -317,9 +457,21 @@ msgstr "حذف الكتب المحلية"
 msgid "Delete folder '%s' and all %d book(s) inside it from this device?"
 msgstr "هل تريد حذف المجلد '%s' وجميع الكتب الـ %d بداخله من هذا الجهاز؟"
 
+# en-hash: 8553818358be8a53db3f00656c1c07d3
+msgid "Delete folder…"
+msgstr "حذف المجلد…"
+
 # en-hash: 39f8bfbc450dad78e48627bbeab8db01
 msgid "Delete from Cloud"
 msgstr "حذف من السحابة"
+
+# en-hash: 01e9cdeb4bd3f5df06a68abff389bfdd
+msgid "Delete from Nimbus"
+msgstr "حذف من Nimbus"
+
+# en-hash: 4cb7ee7ed1b2d08979eabe008adbf04d
+msgid "Delete from cloud…"
+msgstr "الحذف من السحابة…"
 
 # en-hash: 067c9daf5725fdabb83883ab066a528c
 msgid "Delete the local file from this device? Your book, progress, and highlights remain safe in Nimbus Cloud."
@@ -369,25 +521,9 @@ msgstr "معرف الجهاز"
 msgid "Device: %s"
 msgstr "الجهاز: %s"
 
-# en-hash: 42ae25231906c83927831e0ef7c317ac
-msgid "Disconnect"
-msgstr "قطع الاتصال"
-
-# en-hash: b709067b60f71eaebcff374f38749fcc
-msgid "Disconnect %s from Nimbus? Your Device Backup and Restore setup, local books, and cloud files will not be affected."
-msgstr "هل تريد قطع اتصال %s من Nimbus؟ لن يتأثر إعداد النسخ الاحتياطي والاستعادة أو كتبك المحلية أو ملفاتك السحابية."
-
-# en-hash: fd456a63260bc8f43e73094f0d826863
-msgid "Disconnect Account"
-msgstr "قطع اتصال الحساب"
-
-# en-hash: 085c04284f55557544a0fb03abb889ab
-msgid "Disconnect from %s? Saved credentials will be removed from Nimbus. Your local books and cloud files will remain untouched."
-msgstr "هل تريد قطع الاتصال من %s؟ ستتم إزالة بيانات الاعتماد المحفوظة من Nimbus. ستبقى كتبك المحلية وملفاتك السحابية كما هي."
-
-# en-hash: b29490bf0f9a9dd9f84439ee1b9e5c74
-msgid "Disconnected from %s."
-msgstr "تم قطع الاتصال من %s."
+# en-hash: 12b5165bf78c80aa0c6537f2c48bb6f9
+msgid "Do the same for the other %d"
+msgstr "تطبيق ذلك على %d المتبقية"
 
 # en-hash: f92965e2c8a7afb3c1b9a5c09a263636
 msgid "Done"
@@ -453,6 +589,14 @@ msgstr "جاري تنزيل المجلد"
 msgid "Dropbox"
 msgstr "Dropbox"
 
+# en-hash: af9a733a0c4ffcf0e9154246056e7102
+msgid "Dropbox: put the books inside Nimbus's own folder (under Apps) first."
+msgstr "Dropbox: ضع الكتب أولًا داخل مجلد Nimbus الخاص (ضمن Apps)."
+
+# en-hash: 7d75950268a9b42baec8b8515383f057
+msgid "Each book keeps its title, author and cover."
+msgstr "يحتفظ كل كتاب بعنوانه ومؤلفه وغلافه."
+
 # en-hash: bb649aceb3fd6ba2c79b0aa341af0bb2
 msgid "Edit Server Settings"
 msgstr "تعديل إعدادات الخادم"
@@ -468,6 +612,10 @@ msgstr "أدخل اسم المجلد الجديد:"
 # en-hash: 167a6fa049b82879c03bcd16f4f253b9
 msgid "Enter search term..."
 msgstr "أدخل مصطلح البحث..."
+
+# en-hash: 80dc13242b57656668e67c9ca779ccb3
+msgid "FOLDER"
+msgstr "المجلد"
 
 # en-hash: 96310b2cf48706c28110688622ac2cf2
 msgid "Failed to create folder."
@@ -537,21 +685,89 @@ msgstr "اسم المجلد:"
 msgid "Folder · %d %s"
 msgstr "مجلد · %d %s"
 
+# en-hash: 68779da6166622ecbbbe137e132c1bd8
+msgid "Folders left empty by the move are removed."
+msgstr "تُحذف المجلدات التي يتركها النقل فارغة."
+
+# en-hash: c14bad0730b78a52b68a95b20348639b
+msgid "For a library this size, the web app is much faster."
+msgstr "لمكتبة بهذا الحجم، تطبيق الويب أسرع بكثير."
+
 # en-hash: ce5dc4eed1d7d6ed6c15877ef50f4783
 msgid "Format: %s"
 msgstr "التنسيق: %s"
+
+# en-hash: 708e54dbb02e46889fae63d9c6416c06
+msgid "From %s: %s"
+msgstr "من %s: ‏%s"
+
+# en-hash: fb5c8ce6102e70cd774edfd2edd10fc7
+msgid "Go into the folder that holds your books, then choose Import from here."
+msgstr "ادخل إلى المجلد الذي يحتوي كتبك، ثم اختر «استيراد من هنا»."
 
 # en-hash: e0daf39823ec1a1a7878c9718f063d5f
 msgid "Google Drive"
 msgstr "Google Drive"
 
+# en-hash: 3f5d39486bdc26ee74b5f75a72bbe159
+msgid "Google Drive doesn't let Nimbus see books you added yourself. Upload them through Nimbus instead."
+msgstr "لا يسمح Google Drive لـ Nimbus برؤية الكتب التي أضفتها بنفسك. ارفعها عبر Nimbus بدلًا من ذلك."
+
+# en-hash: e6a83b780cbd5ae66d0ea9f57a091d57
+msgid "Import %d"
+msgstr "استيراد %d"
+
+# en-hash: 83d6a7ba54c507b2ccb7d14d0ca96f5b
+msgid "Import Books from Your Cloud"
+msgstr "استيراد الكتب من سحابتك"
+
+# en-hash: a8dc333952949096e2a8650768798fa4
+msgid "Import books"
+msgstr "استيراد الكتب"
+
+# en-hash: d4f8087727396e798438b0c3aaef2233
+msgid "Import finished. %d book(s) imported."
+msgstr "انتهى الاستيراد. الكتب المستوردة: %d."
+
+# en-hash: 4a646437d1093083ba5b465111cb57a3
+msgid "Import from Cloud Folder"
+msgstr "استيراد من مجلد سحابي"
+
+# en-hash: 513d56727c72275cf14e9a62fd78f073
+msgid "Import from Cloud Folder..."
+msgstr "استيراد من مجلد سحابي..."
+
+# en-hash: 26398e509cfcb6dffc0f6f697dd320cb
+msgid "Import from here"
+msgstr "استيراد من هنا"
+
+# en-hash: c0c5605265b666c73b3f68fa673cbb68
+msgid "Import stopped. %d book(s) imported."
+msgstr "توقف الاستيراد. الكتب المستوردة: %d."
+
+# en-hash: fb48f8cfe7e40d9dc39cd81aa88bee96
+msgid "Import the folder again to carry on."
+msgstr "استورد المجلد مرة أخرى للمتابعة."
+
+# en-hash: fbe27155a791c5f01254c3c3c5060540
+msgid "Import these books"
+msgstr "استيراد هذه الكتب"
+
 # en-hash: 0604c1173fb3b6cccc5527085d251515
 msgid "Imported %s settings!"
 msgstr "تم استيراد إعدادات %s!"
 
+# en-hash: 5a11c7c3a94bb379d0594068467d3402
+msgid "Importing %d of %d..."
+msgstr "جارٍ استيراد %d من %d..."
+
 # en-hash: 0831af0fc1b12bdee77b0e186de35754
 msgid "In Cloud"
 msgstr "في السحابة"
+
+# en-hash: 99e9c613fdbf4befb28830814a68fe78
+msgid "Include it in KOReader's own reading statistics"
+msgstr "تضمينها في إحصاءات القراءة الخاصة بـ KOReader"
 
 # en-hash: 324118a6721dd6b8a9b9f4e327df2bf5
 msgid "Input"
@@ -577,6 +793,18 @@ msgstr "تم اتصال KOSync (%s)"
 msgid "KOSync failed: %s"
 msgstr "فشل KOSync: %s"
 
+# en-hash: 02bce93bff905887ad2233110bf9c49e
+msgid "Keep"
+msgstr "إبقاء"
+
+# en-hash: 68ce0e7a94e793298b3ef0c7b63d441f
+msgid "Keep both (rename the pasted one)"
+msgstr "الاحتفاظ بكليهما (إعادة تسمية الملصق)"
+
+# en-hash: bb56edeb39d9e621c06dc22c6eba08d6
+msgid "Large library?"
+msgstr "مكتبة كبيرة؟"
+
 # en-hash: 4d70254b3a8e2bc38b6147fa6ee813be
 msgid "Library"
 msgstr "المكتبة"
@@ -584,6 +812,10 @@ msgstr "المكتبة"
 # en-hash: 962720e9fdf82d2d1592c5158351f2b2
 msgid "Library Menu"
 msgstr "قائمة المكتبة"
+
+# en-hash: eed63f5e6c0eed3660954f4db33c341d
+msgid "Loading folders..."
+msgstr "جارٍ تحميل المجلدات..."
 
 # en-hash: 2e2df25e9e39fd01f00f5d0bbbb29c8e
 msgid "Loading library catalog..."
@@ -597,33 +829,21 @@ msgstr "محلي"
 msgid "Local Only"
 msgstr "محلي فقط"
 
+# en-hash: 371eba382c5c3933fdae745b78a00e7a
+msgid "Looking through the folder..."
+msgstr "جارٍ فحص المجلد..."
+
 # en-hash: e1ba155a9f2e8c3be94020eef32a0301
 msgid "Manual"
 msgstr "يدوي"
 
+# en-hash: 618f63199c9299fd16e1ac5815cd000e
+msgid "Match Cloud Folders"
+msgstr "مطابقة مجلدات السحابة"
+
 # en-hash: e372d48647a9a1a850c43938ce2e6ae3
 msgid "Merge bookmarks, highlights, and notes across devices"
 msgstr "دمج الإشارات المرجعية والتمييزات والملاحظات عبر الأجهزة"
-
-# en-hash: b53d9754cd99db841a884a6ba65380b6
-msgid "Send reading time and session history to your cloud library"
-msgstr "إرسال وقت القراءة وسجل الجلسات إلى مكتبتك السحابية"
-
-# en-hash: f9a7ed1ba69c5bb70b8cb9042c25a66c
-msgid "Add Reading From Other Devices"
-msgstr "إضافة القراءة من الأجهزة الأخرى"
-
-# en-hash: 99e9c613fdbf4befb28830814a68fe78
-msgid "Include it in KOReader's own reading statistics"
-msgstr "تضمينها في إحصاءات القراءة الخاصة بـ KOReader"
-
-# en-hash: e12edf791c841dc045954fdd39ed31d2
-msgid "Added %d h of reading from other devices"
-msgstr "تمت إضافة %d ساعة من القراءة من أجهزة أخرى"
-
-# en-hash: 7c18a82ac622b9e10d466afa9b1c7fb2
-msgid "Added %d min of reading from other devices"
-msgstr "تمت إضافة %d دقيقة من القراءة من أجهزة أخرى"
 
 # en-hash: c51da2367ad7f55bbc0b222c8b48b104
 msgid "Merging reading progress..."
@@ -633,9 +853,58 @@ msgstr "جارٍ دمج تقدم القراءة..."
 msgid "Microsoft OneDrive"
 msgstr "Microsoft OneDrive"
 
+# en-hash: d3da97e2d9aee5c8fbe03156ad051c99
+msgid "More"
+msgstr "المزيد"
+
+# en-hash: 135a400eb9fcf8e4e14bf662186915da
+msgid "More folders: %d"
+msgstr "مجلدات أخرى: %d"
+
+# en-hash: 6bc362dbf494c61ea117fe3c71ca48a5
+msgid "Move"
+msgstr "نقل"
+
+# en-hash: 199c5d9ddc84303edef9b48cd69961e5
+msgid "Move Without Asking"
+msgstr "النقل دون سؤال"
+
+# en-hash: 1396af16f62db63036e06f5ba4707e6b
+msgid "Move books after a sync without asking first"
+msgstr "نقل الكتب بعد المزامنة دون السؤال أولاً"
+
+# en-hash: 622eb4382eca60a7c5f6f88469c83cc8
+msgid "Move books?"
+msgstr "نقل الكتب؟"
+
+# en-hash: daf26d2a2c2a8ca32a4cc55d014c25e8
+msgid "Moved %d book(s) into your cloud folders"
+msgstr "تم نقل %d كتاب إلى مجلداتك السحابية"
+
+# en-hash: 709217fe58de472b8b768b43b20937f5
+msgid "Moved %d item(s)."
+msgstr "تم نقل %d عنصر."
+
+# en-hash: 5858575980476e9ea36c47b0e88a7aaa
+msgid "Moving %s"
+msgstr "جارٍ نقل %s"
+
+msgid "Name This Account"
+msgstr "سمِّ هذا الحساب"
+
+# en-hash: 956bcf647871639e2f5cf69d9fbb067e
+msgid "New folder inside"
+msgstr "مجلد جديد بالداخل"
+
 # en-hash: 2d688f4d101a8d1fcb5672e879ffed68
 msgid "Next ›"
 msgstr "التالي ›"
+
+msgid "Nickname"
+msgstr "اللقب"
+
+msgid "Nickname (shown when you switch accounts)"
+msgstr "اللقب (يظهر عند تبديل الحسابات)"
 
 # en-hash: 9c7f8bae25e1e6455c1ffa40db880b7d
 msgid "Nimbus"
@@ -644,6 +913,10 @@ msgstr "Nimbus"
 # en-hash: d4b030c2b768119b8dc84dcc5446bb0f
 msgid "Nimbus Cloud"
 msgstr "سحابة Nimbus"
+
+# en-hash: d50a0a1ade018633b7c3deb8ca3a16b1
+msgid "Nimbus Folder"
+msgstr "مجلد Nimbus"
 
 # en-hash: 37a3785334a9a2b45c00556b1dd9e82e
 msgid "Nimbus Library"
@@ -673,6 +946,10 @@ msgstr "تعذر تحميل الشاشة الرئيسية لـ Nimbus (تشخي�
 msgid "Nimbus: Open Cloud Library"
 msgstr "Nimbus: فتح المكتبة السحابية"
 
+# en-hash: eb09cbf404992b65f907070b251bd4a3
+msgid "Nimbus: Switch Account"
+msgstr "Nimbus: تبديل الحساب"
+
 # en-hash: 07d5f5665feedd2b1ed4073ea1434cdb
 msgid "Nimbus: Sync Current Book"
 msgstr "Nimbus: مزامنة الكتاب الحالي"
@@ -689,9 +966,9 @@ msgstr "لم يتم العثور على كتب في هذا المجلد.\n\nعي
 msgid "No books in Cloud yet.\n\nSwitch to On Device or tap ⋯ → Upload Books to add books."
 msgstr "لا توجد كتب في السحابة بعد.\n\nبدّل إلى «على الجهاز» أو انقر على ⋯ ← رفع الكتب لإضافة كتب."
 
-# en-hash: ae6dd906215622053056b3ede1c85dcd
-msgid "No books in this folder to select."
-msgstr "لا توجد كتب في هذا المجلد للتحديد."
+# en-hash: 13d75f7f3914e0340a3f1b73e9e9c582
+msgid "No books in Cloud yet.\n\nUpload books from this device with ⋯ → Upload Books, or import books that are already in your cloud storage, such as a Calibre library."
+msgstr "لا توجد كتب في السحابة بعد.\n\nارفع كتبًا من هذا الجهاز عبر ⋯ ← رفع الكتب، أو استورد كتبًا موجودة في تخزينك السحابي، مثل مكتبة Calibre."
 
 # en-hash: 2000948676d3acb2b4d43f97d2a4955a
 msgid "No books match your search or filter.\n\nTap ✕ in the search bar or change the filter above."
@@ -709,9 +986,9 @@ msgstr "لا توجد كتب سحابية لإعادة تسميتها."
 msgid "No cloud provider configured."
 msgstr "لم يتم تكوين أي مزود سحابي."
 
-# en-hash: 1618e2204d5324766a6565aabcfb43ac
-msgid "No local books in this folder are linked to cloud."
-msgstr "لا توجد كتب محلية في هذا المجلد مرتبطة بالسحابة."
+# en-hash: 7111e98685dd96d38bef1eaf4c8898dc
+msgid "No new books to import."
+msgstr "لا توجد كتب جديدة للاستيراد."
 
 # en-hash: b1b5db31436fc2fc2caba1c898fbdfbb
 msgid "No saved account found for this provider in backup.koplugin."
@@ -737,9 +1014,17 @@ msgstr "غير مُكوّن"
 msgid "Not Connected"
 msgstr "غير متصل"
 
+# en-hash: 3049dacdbd8857b7f0d88d05364916bd
+msgid "Not now"
+msgstr "ليس الآن"
+
 # en-hash: 3eaa8bc1bce7130778228b01714853bb
 msgid "Not signed in to "
 msgstr "غير مسجل الدخول إلى "
+
+# en-hash: ace1d137a73af7e93d57d9896c1c4fbb
+msgid "Not started"
+msgstr "لم تبدأ"
 
 # en-hash: e0aa021e21dddbd6d8cecec71e9cf564
 msgid "OK"
@@ -748,6 +1033,10 @@ msgstr "موافق"
 # en-hash: d15305d7a4e34e02489c74a5ef542f36
 msgid "Off"
 msgstr "إيقاف"
+
+# en-hash: 8b4ab6ac3d4ebded4632111cb23f6383
+msgid "Offer to move books into their cloud library folders"
+msgstr "اقتراح نقل الكتب إلى مجلداتها في المكتبة السحابية"
 
 # en-hash: 7c6790f71ce936245f553eec1bcd6f40
 msgid "Offload"
@@ -777,6 +1066,10 @@ msgstr "تفريغ كتاب محلي"
 msgid "Offload Local Books"
 msgstr "إفريغ الكتب المحلية"
 
+# en-hash: babc549eba9d7d60376ee90b11e593f8
+msgid "Offload to Nimbus"
+msgstr "إخلاء إلى Nimbus"
+
 # en-hash: 8df0542c78f062f0a08ca45767c2710f
 msgid "Offloaded %d book(s)."
 msgstr "تم إفريغ %d كتاب (كتب)."
@@ -789,6 +1082,10 @@ msgstr "تم التفريغ من الجهاز."
 msgid "On"
 msgstr "تشغيل"
 
+# en-hash: 10930ce429ea1482693f0428a421fcf2
+msgid "On Device"
+msgstr "على الجهاز"
+
 # en-hash: ead869257ebac5c2740cd3956a76b8f8
 msgid "On Device (%d)"
 msgstr "على الجهاز (%d)"
@@ -797,6 +1094,10 @@ msgstr "على الجهاز (%d)"
 msgid "On your phone or computer, open:"
 msgstr "على هاتفك أو حاسوبك، افتح:"
 
+# en-hash: aa54b94e88f44f49728fd1b8e6b1f0aa
+msgid "Only folders inside Nimbus's own Dropbox folder (under Apps) are shown."
+msgstr "تُعرض فقط المجلدات داخل مجلد Nimbus الخاص في Dropbox (ضمن Apps)."
+
 # en-hash: f5ac36a6d8af47f34aeedf97baf66fed
 msgid "Open Book"
 msgstr "فتح الكتاب"
@@ -804,10 +1105,6 @@ msgstr "فتح الكتاب"
 # en-hash: 056b231b369befb1926062db6b8918e7
 msgid "Open File Browser"
 msgstr "فتح متصفح الملفات"
-
-# en-hash: 49f9895dcd7b66149ea6e813d4d49fd8
-msgid "Open Folder"
-msgstr "فتح المجلد"
 
 # en-hash: d11334638cf7c636a72da22cae9d6373
 msgid "Operation in Progress"
@@ -828,6 +1125,14 @@ msgstr "كلمة المرور"
 # en-hash: 5ba75bed6252ebe2fc1cd59ee5cf6558
 msgid "Password or App Token"
 msgstr "كلمة المرور أو رمز التطبيق"
+
+# en-hash: 9abc4e897fab5ece9d9f50bbc8d77801
+msgid "Paste here"
+msgstr "الصق هنا"
+
+# en-hash: bf31839708af191b3a9209181a600c10
+msgid "Pasting"
+msgstr "الملصق"
 
 # en-hash: edaa19da8074b64c72c804cb5e00b59a
 msgid "Permanently delete %d book(s) in '%s' from Nimbus Cloud? Local copies will stay on device."
@@ -869,17 +1174,41 @@ msgstr "مقروء"
 msgid "Reading Sync"
 msgstr "مزامنة القراءة"
 
+# en-hash: a22289dcd6e43d01eb8dab797891481d
+msgid "Reading progress and highlights move with them."
+msgstr "سينتقل معها تقدم القراءة والتظليلات."
+
 # en-hash: af7f69c980573c303441c63bd3fcc4d5
 msgid "Reading sync complete."
 msgstr "اكتملت مزامنة القراءة."
+
+# en-hash: 1063e38cb53d94d386f21227fcd84717
+msgid "Remove"
+msgstr "إزالة"
+
+# en-hash: 4a3738a27cad3f278fc465593b0ffd4a
+msgid "Remove %s from this device? Your downloaded books and the files in the cloud stay."
+msgstr "هل تريد إزالة %s من هذا الجهاز؟ ستبقى الكتب المنزّلة والملفات في السحابة."
+
+# en-hash: 7dd1e45011a1a0abf0fdd8eb848e1c72
+msgid "Remove Account"
+msgstr "إزالة الحساب"
+
+# en-hash: 70c84fa8d6f3f48fc6ef48bc75d7e964
+msgid "Remove leftover folders?"
+msgstr "إزالة المجلدات المتبقية؟"
 
 # en-hash: 737891046a39e9d0a26cd9903a100207
 msgid "Remove local files for %d book(s) in '%s'? They remain safe in Nimbus Cloud."
 msgstr "إزالة الملفات المحلية لـ %d كتاب (كتب) في '%s'؟ ستظل آمنة في سحابة Nimbus."
 
-# en-hash: 904a8304056d77e4547744781b7ceb50
-msgid "Rename"
-msgstr "إعادة تسمية"
+# en-hash: 930c425405fe4a944784c4514b29252d
+msgid "Removed %s."
+msgstr "تمت إزالة %s."
+
+# en-hash: f06bf9a8153e2e4ea56519aeaca76622
+msgid "Removing them can't be undone."
+msgstr "لا يمكن التراجع عن إزالتها."
 
 # en-hash: a3d3b0f787c52a984af61085c577bff2
 msgid "Rename Folder"
@@ -897,6 +1226,10 @@ msgstr "تمت إعادة التسمية إلى '%s' في السحابة."
 msgid "Renamed to '%s'."
 msgstr "تمت إعادة التسمية إلى '%s'."
 
+# en-hash: 0ebe6df8a3ac338e0512acc741823fdb
+msgid "Replace"
+msgstr "استبدال"
+
 # en-hash: 6327b4e59f58137083214a1fec358855
 msgid "Retry"
 msgstr "إعادة المحاولة"
@@ -904,6 +1237,10 @@ msgstr "إعادة المحاولة"
 # en-hash: c5301693c4e792bcd5a479ef38fb8f8d
 msgid "Run"
 msgstr "تشغيل"
+
+# en-hash: 338b12b31988965c7e59ae7d27ea90ad
+msgid "Same sign-in"
+msgstr "تسجيل الدخول نفسه"
 
 # en-hash: c9cc8cce247e49bae79f15173ce97354
 msgid "Save"
@@ -933,10 +1270,6 @@ msgstr "تحديد الكل"
 msgid "Select Book Folder"
 msgstr "اختر مجلد الكتب"
 
-# en-hash: c53dd971ab41f9c1eca464557e06e80e
-msgid "Select Books in Folder"
-msgstr "تحديد الكتب في المجلد"
-
 # en-hash: 509727ceedc42df08fd636c4f099854b
 msgid "Select Books to Upload"
 msgstr "تحديد الكتب للتحميل"
@@ -945,13 +1278,17 @@ msgstr "تحديد الكتب للتحميل"
 msgid "Select Books to Upload... (%d on device)"
 msgstr "تحديد الكتب للتحميل... (%d على الجهاز)"
 
-# en-hash: d2ff04fff76be199705af758f3bacf5c
-msgid "Select Cloud Provider"
-msgstr "اختر مزود السحابة"
-
 # en-hash: deffb03a57b0deaf912f04da4575848f
 msgid "Select Folder"
 msgstr "اختر مجلداً"
+
+# en-hash: 4c41e0bd957698b58100a5c687d757d9
+msgid "Select all"
+msgstr "تحديد الكل"
+
+# en-hash: b53d9754cd99db841a884a6ba65380b6
+msgid "Send reading time and session history to your cloud library"
+msgstr "إرسال وقت القراءة وسجل الجلسات إلى مكتبتك السحابية"
 
 # en-hash: f5564925140da7c0fd572d1459befd8d
 msgid "Series: %s"
@@ -973,29 +1310,57 @@ msgstr "تعيين '%s' كمجلد الكتب الأساسي."
 msgid "Set as HOME folder"
 msgstr "تعيين كمجلد رئيسي"
 
+# en-hash: b4083d0d4e2ea2dd232c3859e42bbb32
+msgid "Share ratings, reviews, covers and book edits"
+msgstr "مشاركة التقييمات والمراجعات والأغلفة المخصصة وتفاصيل الكتب بين الأجهزة"
+
 # en-hash: 3d3884120ae09d9e512f6e1b41a5bb46
 msgid "Show Nimbus library instead of KOReader's file list"
 msgstr "عرض مكتبة Nimbus بدلاً من قائمة ملفات KOReader"
+
+# en-hash: eb92025cb8c66f1850c13a9b602a1856
+msgid "Show all"
+msgstr "عرض الكل"
 
 # en-hash: d95acce2b337705a56b9da51948f2883
 msgid "Show in Files"
 msgstr "عرض في الملفات"
 
+# en-hash: 8b30787be0c060c50f987df85a65e425
+msgid "Show: %s"
+msgstr "عرض: %s"
+
+# en-hash: 113ca1062a7920ff6a259cbf07b68e90
+msgid "Sign In Again"
+msgstr "تسجيل الدخول مجددًا"
+
+# en-hash: c366794d7e3aaf6a1c426e3f04326c00
+msgid "Signed in as %s"
+msgstr "تم تسجيل الدخول باسم %s"
+
+# en-hash: 18a9f70f666433066c4154a7158c974a
+msgid "Signed in to %s."
+msgstr "تم تسجيل الدخول إلى %s."
+
 # en-hash: 52e1b8c7bccf297b773cfb345260eb6c
 msgid "Sink / KOSync Server URL"
 msgstr "رابط خادم Sink / KOSync"
 
-# en-hash: 8e46c7dd86ece88b71f31be142dc7232
-msgid "Storage Provider"
-msgstr "مزود التخزين"
+# en-hash: 72ef2b9b6965d078e3c7f95487a82d1c
+msgid "Skip"
+msgstr "تخطي"
 
-# en-hash: 2b6c445ab31410669df98214429beeab
-msgid "Storage Provider: %s"
-msgstr "مزود التخزين: %s"
+# en-hash: 11a755d598c0c417f9a36758c3da7481
+msgid "Stop"
+msgstr "إيقاف"
 
 # en-hash: 48aa6a443b0430375e157f8ddd878a42
 msgid "Stored locally as MD5 key (compatible with Sink/CrossPoint):"
 msgstr "مخزن محلياً كـ مفتاح MD5 (متوافق مع Sink/CrossPoint):"
+
+# en-hash: 20f1a868f980ed24dfbfe5c19ea05c28
+msgid "Switched to %s"
+msgstr "تم التبديل إلى %s"
 
 # en-hash: 1c9cf71fa83434fe5849300af9fab9d9
 msgid "Sync Highlights & Notes"
@@ -1004,6 +1369,10 @@ msgstr "مزامنة التحديدات والملاحظات"
 # en-hash: 82f471dfcbb411d1c20036220106b39b
 msgid "Sync Now"
 msgstr "مزامنة الآن"
+
+# en-hash: 8233a9875b3afc611dd987cc0beed267
+msgid "Sync Ratings & Covers"
+msgstr "مزامنة التقييمات والأغلفة"
 
 # en-hash: 47e91bb42b51a674052daf5b2df2a05a
 msgid "Sync Reading Statistics"
@@ -1069,9 +1438,41 @@ msgstr "جاري اختبار اتصال KOSync..."
 msgid "Testing WebDAV connection..."
 msgstr "جاري اختبار اتصال WebDAV..."
 
-# en-hash: 7087abe92c13bbc4e9be44c29abbd193
-msgid "Testing cloud connection..."
-msgstr "جاري اختبار الاتصال السحابي..."
+# en-hash: 836ec137cb5b9e2a37d0d426dbcf6d1e
+msgid "That is a different account (%s). Add it as a new account instead."
+msgstr "هذا حساب مختلف (%s). أضفه كحساب جديد بدلاً من ذلك."
+
+# en-hash: 9d26563e34ff023ddafe7d1ac9cb92e9
+msgid "The web app on a computer or phone is much faster. Scan the code and sign in to the same cloud account."
+msgstr "تطبيق الويب على حاسوب أو هاتف أسرع بكثير. امسح الرمز وسجّل الدخول إلى الحساب السحابي نفسه."
+
+# en-hash: 48efae68284614ba4ec38b0b2a8255eb
+msgid "These are already in this folder."
+msgstr "هذه العناصر موجودة في هذا المجلد بالفعل."
+
+# en-hash: 338d0c4f8a65d28618eb852b63d83491
+msgid "These folders only have hidden files or leftover reading data in them:"
+msgstr "هذه المجلدات لا تحتوي إلا على ملفات مخفية أو بيانات قراءة متبقية:"
+
+# en-hash: 2ee6e06fa30f2d63edabac517f6c3d62
+msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
+msgstr "هذا المجلد فارغ.\n\nالصق ما قصصته، أو أنشئ مجلدًا بداخله."
+
+# en-hash: 092c6820019a5dc2ef0a562518fc211c
+msgid "This looks like a Calibre library. Nimbus would add its own files to it. To bring these books into Nimbus, import them instead."
+msgstr "يبدو أن هذه مكتبة Calibre. سيضيف Nimbus ملفاته الخاصة إليها. لإدخال هذه الكتب إلى Nimbus، استوردها بدلًا من ذلك."
+
+# en-hash: 00710f176383b670b9ffa4209401e076
+msgid "To add a second account from the same provider, switch accounts on the sign-in page or use a private window."
+msgstr "لإضافة حساب ثانٍ من المزود نفسه، بدّل الحساب في صفحة تسجيل الدخول أو استخدم نافذة خاصة."
+
+# en-hash: 5ca7d5dd908ec79c8a1a1ff012004a45
+msgid "Top level"
+msgstr "المستوى الأعلى"
+
+# en-hash: 50fb75a98b8df689e11a1ffa415674af
+msgid "Top of your cloud storage"
+msgstr "أعلى التخزين السحابي"
 
 # en-hash: 88183b946cc5f0e8c96b2e66e1c74a7e
 msgid "Unknown"
@@ -1133,6 +1534,10 @@ msgstr "فشل الرفع (%s): %s"
 msgid "Upload failed: "
 msgstr "فشل الرفع: "
 
+# en-hash: 955a53588c6ff76367bf22db22f9c27e
+msgid "Upload new books"
+msgstr "رفع الكتب الجديدة"
+
 # en-hash: ab9d8de2743aacb5969419a2e189b84b
 msgid "Upload to Cloud"
 msgstr "الرفع إلى السحابة"
@@ -1169,13 +1574,25 @@ msgstr "جاري الرفع إلى Nimbus Cloud"
 msgid "Use Nimbus as Library"
 msgstr "استخدام Nimbus كمكتبة"
 
+# en-hash: a339e9d0a8d75abce9d8f40c38fe8777
+msgid "Use anyway"
+msgstr "استخدام على أي حال"
+
 # en-hash: f6039d44b29456b20f8f373155ae4973
 msgid "Username"
 msgstr "اسم المستخدم"
 
+# en-hash: b909070530f4cf2befa6d978da701cc2
+msgid "Uses extra cloud storage, about the size of the books. You'll see how much first."
+msgstr "يستخدم مساحة سحابية إضافية تعادل تقريبًا حجم الكتب. سترى الحجم أولًا."
+
 # en-hash: 34b6cd75171affba6957e308dcbd92be
 msgid "Version"
 msgstr "الإصدار"
+
+# en-hash: 2e80ce22e2594ce4940f2b404d6bae7b
+msgid "Wait for the current transfer to finish, or cancel it, then switch accounts."
+msgstr "انتظر حتى ينتهي النقل الحالي أو ألغِه، ثم بدّل الحساب."
 
 # en-hash: 4d65b3bed183b9aa051f4042e1036206
 msgid "Waiting for authorization..."
@@ -1193,6 +1610,22 @@ msgstr "إعدادات خادم WebDAV"
 msgid "WebDAV settings saved."
 msgstr "تم حفظ إعدادات WebDAV."
 
+# en-hash: a26e126e0a0893aa32f85eebfefc6f57
+msgid "Where Nimbus keeps its own books and data. To bring in books you already have, use Import Books from Your Cloud instead."
+msgstr "المكان الذي يحفظ فيه Nimbus كتبه وبياناته. لإدخال الكتب الموجودة لديك، استخدم «استيراد الكتب من سحابتك»."
+
+# en-hash: 67e18fd72997293343b503f527f02651
+msgid "Which sign-in?"
+msgstr "أي تسجيل دخول؟"
+
+# en-hash: 78988b82ee0f1ab888c000791d68fcbe
+msgid "Your cloud storage will use about %s more."
+msgstr "سيستخدم تخزينك السحابي نحو %s إضافية."
+
+# en-hash: 6dba515512a9d3f0f2d33a36b1511c32
+msgid "Your original folder is never changed."
+msgstr "لا يتغير مجلدك الأصلي أبدًا."
+
 # en-hash: ba326d9f888727bbfec79bd914b216ac
 msgid "Zero-self-hosting cloud library, Whispersync progress, highlights, and reading statistics across Google Drive, OneDrive, Dropbox, and WebDAV."
 msgstr "مكتبة سحابية بدون استضافة ذاتية، مزامنة التقدم عبر Whispersync، التحديدات، وإحصاءات القراءة عبر Google Drive وOneDrive وDropbox وWebDAV."
@@ -1204,6 +1637,9 @@ msgstr "كتاب"
 # en-hash: 7d8949bcbf85067fceda9f84a6affb6b
 msgid "books"
 msgstr "كتب"
+
+msgid "e.g. Fiction or Work"
+msgstr "مثلاً: روايات أو عمل"
 
 # en-hash: 447b7147e84be512208dcc0995d67ebc
 msgid "item"
@@ -1237,427 +1673,15 @@ msgstr "· جاري المزامنة..."
 msgid "· Uploading (%d/%d)..."
 msgstr "· جارٍ الرفع (%d/%d)..."
 
-# en-hash: 57adda7dedc1a318f3bb06fd005867dc
-msgid "‹ Prev"
-msgstr "‹ السابق"
-
-msgid "Could not remove %d file(s)."
-msgstr "تعذرت إزالة %d من الملفات."
-
-msgid "%d book(s)"
-msgstr "%d كتاب"
-
-msgid "%d folder(s)"
-msgstr "%d مجلد"
-
-msgid "%d of %d in cloud"
-msgstr "%d من %d في السحابة"
-
-msgid "%d of %d on this device"
-msgstr "%d من %d على هذا الجهاز"
-
-msgid "%d%% read"
-msgstr "قُرئ %d%%"
-
-msgid "%s has something with the same name."
-msgstr "يحتوي %s على عنصر بالاسم نفسه."
-
-msgid "A folder cannot be pasted into itself."
-msgstr "لا يمكن لصق مجلد داخل نفسه."
-
-msgid "Already there"
-msgstr "الموجود"
-
-msgid "CLOUD"
-msgstr "السحابة"
-
-msgid "Cancel paste"
-msgstr "إلغاء اللصق"
-
-msgid "Copied %d item(s)."
-msgstr "تم نسخ %d عنصر."
-
-msgid "Copying %s"
-msgstr "جارٍ نسخ %s"
-
-msgid "Could not paste %d item(s)."
-msgstr "تعذر لصق %d عنصر."
-
-msgid "Delete %d folder(s) and %d book(s) from this device?"
-msgstr "حذف %d مجلد و%d كتاب من هذا الجهاز؟"
-
-msgid "Delete folder…"
-msgstr "حذف المجلد…"
-
-msgid "Delete from cloud…"
-msgstr "الحذف من السحابة…"
-
-msgid "Do the same for the other %d"
-msgstr "تطبيق ذلك على %d المتبقية"
-
-msgid "FOLDER"
-msgstr "المجلد"
-
-msgid "From %s: %s"
-msgstr "من %s: ‏%s"
-
-msgid "Keep both (rename the pasted one)"
-msgstr "الاحتفاظ بكليهما (إعادة تسمية الملصق)"
-
-msgid "More"
-msgstr "المزيد"
-
-msgid "Moved %d item(s)."
-msgstr "تم نقل %d عنصر."
-
-msgid "Moving %s"
-msgstr "جارٍ نقل %s"
-
-msgid "New folder inside"
-msgstr "مجلد جديد بالداخل"
-
-msgid "Not started"
-msgstr "لم تبدأ"
-
-msgid "Paste here"
-msgstr "الصق هنا"
-
-msgid "Pasting"
-msgstr "الملصق"
-
-msgid "Replace"
-msgstr "استبدال"
-
-msgid "Select all"
-msgstr "تحديد الكل"
-
-msgid "Skip"
-msgstr "تخطي"
-
-msgid "These are already in this folder."
-msgstr "هذه العناصر موجودة في هذا المجلد بالفعل."
-
-msgid "This folder is empty.\n\nPaste what you cut, or make a folder inside it."
-msgstr "هذا المجلد فارغ.\n\nالصق ما قصصته، أو أنشئ مجلدًا بداخله."
-
-msgid "Upload new books"
-msgstr "رفع الكتب الجديدة"
-
+# en-hash: 013972e7a6a4ce081f50839d7b5848e0
 msgid "“%s” is already here"
 msgstr "“%s” موجود هنا بالفعل"
-
-msgid "Also inside: %d other item(s), such as reading data, hidden files or files Nimbus does not list. They will be deleted too."
-msgstr "يوجد أيضًا: %d عنصر آخر، مثل بيانات القراءة أو الملفات المخفية أو ملفات لا يعرضها Nimbus. سيتم حذفها كذلك."
-
-msgid "Could not delete folder '%s'."
-msgstr "تعذر حذف المجلد '%s'."
-
-
-# en-hash: 1e8d7c921133e484713ab0b2fea64d7a
-msgid "Couldn't reach %s. Check your connection."
-msgstr "تعذر الوصول إلى %s. تحقق من اتصالك."
-
-msgid "On Device"
-msgstr "على الجهاز"
-
-msgid "Show: %s"
-msgstr "عرض: %s"
-
-msgid "Offload to Nimbus"
-msgstr "إخلاء إلى Nimbus"
-
-msgid "Delete from Nimbus"
-msgstr "حذف من Nimbus"
-
-# en-hash: 618f63199c9299fd16e1ac5815cd000e
-msgid "Match Cloud Folders"
-msgstr "مطابقة مجلدات السحابة"
-
-# en-hash: daf26d2a2c2a8ca32a4cc55d014c25e8
-msgid "Moved %d book(s) into your cloud folders"
-msgstr "تم نقل %d كتاب إلى مجلداتك السحابية"
-
-# en-hash: 8b4ab6ac3d4ebded4632111cb23f6383
-msgid "Offer to move books into their cloud library folders"
-msgstr "اقتراح نقل الكتب إلى مجلداتها في المكتبة السحابية"
-
-# en-hash: 199c5d9ddc84303edef9b48cd69961e5
-msgid "Move Without Asking"
-msgstr "النقل دون سؤال"
-
-# en-hash: 1396af16f62db63036e06f5ba4707e6b
-msgid "Move books after a sync without asking first"
-msgstr "نقل الكتب بعد المزامنة دون السؤال أولاً"
-
-# en-hash: 8233a9875b3afc611dd987cc0beed267
-msgid "Sync Ratings & Covers"
-msgstr "مزامنة التقييمات والأغلفة"
-
-# en-hash: b4083d0d4e2ea2dd232c3859e42bbb32
-msgid "Share ratings, reviews, covers and book edits"
-msgstr "مشاركة التقييمات والمراجعات والأغلفة المخصصة وتفاصيل الكتب بين الأجهزة"
-
-# en-hash: 9b5f06fe9ecfbdd846f6f1a0d8812557
-msgid "Books to move into their cloud library folders: %d"
-msgstr "كتب ستُنقل إلى مجلداتها في المكتبة السحابية: %d"
-
-# en-hash: 135a400eb9fcf8e4e14bf662186915da
-msgid "More folders: %d"
-msgstr "مجلدات أخرى: %d"
-
-# en-hash: 5ca7d5dd908ec79c8a1a1ff012004a45
-msgid "Top level"
-msgstr "المستوى الأعلى"
-
-# en-hash: a22289dcd6e43d01eb8dab797891481d
-msgid "Reading progress and highlights move with them."
-msgstr "سينتقل معها تقدم القراءة والتظليلات."
-
-# en-hash: 622eb4382eca60a7c5f6f88469c83cc8
-msgid "Move books?"
-msgstr "نقل الكتب؟"
-
-# en-hash: 3049dacdbd8857b7f0d88d05364916bd
-msgid "Not now"
-msgstr "ليس الآن"
-
-# en-hash: 3aaa90dcf4785061303c19138584623d
-msgid "Always move"
-msgstr "النقل دائماً"
-
-# en-hash: 6bc362dbf494c61ea117fe3c71ca48a5
-msgid "Move"
-msgstr "نقل"
-
-# en-hash: 68779da6166622ecbbbe137e132c1bd8
-msgid "Folders left empty by the move are removed."
-msgstr "تُحذف المجلدات التي يتركها النقل فارغة."
-
-# en-hash: 338d0c4f8a65d28618eb852b63d83491
-msgid "These folders only have hidden files or leftover reading data in them:"
-msgstr "هذه المجلدات لا تحتوي إلا على ملفات مخفية أو بيانات قراءة متبقية:"
-
-# en-hash: f06bf9a8153e2e4ea56519aeaca76622
-msgid "Removing them can't be undone."
-msgstr "لا يمكن التراجع عن إزالتها."
-
-# en-hash: 70c84fa8d6f3f48fc6ef48bc75d7e964
-msgid "Remove leftover folders?"
-msgstr "إزالة المجلدات المتبقية؟"
-
-# en-hash: 02bce93bff905887ad2233110bf9c49e
-msgid "Keep"
-msgstr "إبقاء"
-
-# en-hash: 1063e38cb53d94d386f21227fcd84717
-msgid "Remove"
-msgstr "إزالة"
-
-# en-hash: eb92025cb8c66f1850c13a9b602a1856
-msgid "Show all"
-msgstr "عرض الكل"
-
-# en-hash: 3f5d39486bdc26ee74b5f75a72bbe159
-msgid "Google Drive doesn't let Nimbus see books you added yourself. Upload them through Nimbus instead."
-msgstr "لا يسمح Google Drive لـ Nimbus برؤية الكتب التي أضفتها بنفسك. ارفعها عبر Nimbus بدلًا من ذلك."
-
-# en-hash: 81460f4c84627965e6c83daca7f00037
-msgid "Calibre Library?"
-msgstr "مكتبة Calibre؟"
-
-# en-hash: d50a0a1ade018633b7c3deb8ca3a16b1
-msgid "Nimbus Folder"
-msgstr "مجلد Nimbus"
-
-# en-hash: a339e9d0a8d75abce9d8f40c38fe8777
-msgid "Use anyway"
-msgstr "استخدام على أي حال"
-
-# en-hash: b3cf439cb860fd9053546a415fa25fe1
-msgid "Checking folder..."
-msgstr "جارٍ فحص المجلد..."
-
-# en-hash: 83d6a7ba54c507b2ccb7d14d0ca96f5b
-msgid "Import Books from Your Cloud"
-msgstr "استيراد الكتب من سحابتك"
-
-# en-hash: 092c6820019a5dc2ef0a562518fc211c
-msgid "This looks like a Calibre library. Nimbus would add its own files to it. To bring these books into Nimbus, import them instead."
-msgstr "يبدو أن هذه مكتبة Calibre. سيضيف Nimbus ملفاته الخاصة إليها. لإدخال هذه الكتب إلى Nimbus، استوردها بدلًا من ذلك."
-
-# en-hash: a26e126e0a0893aa32f85eebfefc6f57
-msgid "Where Nimbus keeps its own books and data. To bring in books you already have, use Import Books from Your Cloud instead."
-msgstr "المكان الذي يحفظ فيه Nimbus كتبه وبياناته. لإدخال الكتب الموجودة لديك، استخدم «استيراد الكتب من سحابتك»."
-
-# en-hash: fbe27155a791c5f01254c3c3c5060540
-msgid "Import these books"
-msgstr "استيراد هذه الكتب"
-
-# en-hash: 1a0e6ff89646449cd2a5f852e5e43a7c
-msgid "%d folder(s) so far"
-msgstr "المجلدات حتى الآن: %d"
-
-# en-hash: a6122a65eaa676f700ae68d393054a37
-msgid "Start"
-msgstr "بدء"
 
 # en-hash: 1e2f63a09beb865dca604af44d12ee00
 msgid "…and %d more"
 msgstr "…و%d أخرى"
 
-# en-hash: fb5c8ce6102e70cd774edfd2edd10fc7
-msgid "Go into the folder that holds your books, then choose Import from here."
-msgstr "ادخل إلى المجلد الذي يحتوي كتبك، ثم اختر «استيراد من هنا»."
-
-# en-hash: 10cac8f0402bfea1b1007d875a9467ec
-msgid "Books Nimbus already has are skipped. Keep the device awake and connected until it finishes."
-msgstr "تُتخطى الكتب الموجودة في Nimbus. أبقِ الجهاز مستيقظًا ومتصلًا حتى الانتهاء."
-
-# en-hash: 94c1e7b64c76ce7012f1a1659cc52a14
-msgid "%d book(s) were imported before and will be skipped."
-msgstr "كتب مستوردة سابقًا وستُتخطى: %d."
-
-# en-hash: fb48f8cfe7e40d9dc39cd81aa88bee96
-msgid "Import the folder again to carry on."
-msgstr "استورد المجلد مرة أخرى للمتابعة."
-
-# en-hash: 6ba6b7c1720742f7b3616e3ebc7bd2a5
-msgid "Could not look through the folder: %s"
-msgstr "تعذّر فحص المجلد: %s"
-
-# en-hash: c14bad0730b78a52b68a95b20348639b
-msgid "For a library this size, the web app is much faster."
-msgstr "لمكتبة بهذا الحجم، تطبيق الويب أسرع بكثير."
-
-# en-hash: 284e8cc8807b09336f9742478fb3506b
-msgid "Choose a folder"
-msgstr "اختيار مجلد"
-
-# en-hash: c0c5605265b666c73b3f68fa673cbb68
-msgid "Import stopped. %d book(s) imported."
-msgstr "توقف الاستيراد. الكتب المستوردة: %d."
-
-# en-hash: aa54b94e88f44f49728fd1b8e6b1f0aa
-msgid "Only folders inside Nimbus's own Dropbox folder (under Apps) are shown."
-msgstr "تُعرض فقط المجلدات داخل مجلد Nimbus الخاص في Dropbox (ضمن Apps)."
-
-# en-hash: 78988b82ee0f1ab888c000791d68fcbe
-msgid "Your cloud storage will use about %s more."
-msgstr "سيستخدم تخزينك السحابي نحو %s إضافية."
-
-# en-hash: 26398e509cfcb6dffc0f6f697dd320cb
-msgid "Import from here"
-msgstr "استيراد من هنا"
-
-# en-hash: 2fc2e582f134130b1a812c06ac39615f
-msgid "Choose a Folder to Import"
-msgstr "اختيار مجلد للاستيراد"
-
-# en-hash: a6fe5d974051ae6a1a84f1c4b8562900
-msgid "%d book(s) could not be imported:"
-msgstr "تعذّر استيراد كتب: %d."
-
-# en-hash: eed63f5e6c0eed3660954f4db33c341d
-msgid "Loading folders..."
-msgstr "جارٍ تحميل المجلدات..."
-
-# en-hash: 371eba382c5c3933fdae745b78a00e7a
-msgid "Looking through the folder..."
-msgstr "جارٍ فحص المجلد..."
-
-# en-hash: d4f8087727396e798438b0c3aaef2233
-msgid "Import finished. %d book(s) imported."
-msgstr "انتهى الاستيراد. الكتب المستوردة: %d."
-
-# en-hash: 35de0ae9e763fa580aff671135d30f43
-msgid "%d book(s) to import, about %s."
-msgstr "كتب للاستيراد: %d، نحو %s."
-
-# en-hash: 5a11c7c3a94bb379d0594068467d3402
-msgid "Importing %d of %d..."
-msgstr "جارٍ استيراد %d من %d..."
-
-# en-hash: e6a83b780cbd5ae66d0ea9f57a091d57
-msgid "Import %d"
-msgstr "استيراد %d"
-
-# en-hash: 11a755d598c0c417f9a36758c3da7481
-msgid "Stop"
-msgstr "إيقاف"
-
-# en-hash: 0f33cb91d2d379d97b717304eac6f70b
-msgid "%d book(s) were already in Nimbus and were skipped."
-msgstr "كتب كانت في Nimbus وتم تخطيها: %d."
-
-# en-hash: cb9f59c4d336fcd84089064eddfd195e
-msgid "Books in a Calibre library get their titles, authors, series and covers from Calibre."
-msgstr "كتب مكتبة Calibre تأخذ العنوان والمؤلف والسلسلة والغلاف من Calibre."
-
-# en-hash: 50fb75a98b8df689e11a1ffa415674af
-msgid "Top of your cloud storage"
-msgstr "أعلى التخزين السحابي"
-
-# en-hash: be30518d7b4d6919ae5db123cb286d32
-msgid "Choose a folder that does not hold, and is not inside, your Nimbus folder."
-msgstr "اختر مجلدًا لا يحتوي على مجلد Nimbus ولا يقع داخله."
-
-# en-hash: 7111e98685dd96d38bef1eaf4c8898dc
-msgid "No new books to import."
-msgstr "لا توجد كتب جديدة للاستيراد."
-
-# en-hash: 1373f1eef6f0db671efac316d7c186d8
-msgid "%d book(s) were imported before."
-msgstr "كتب مستوردة سابقًا: %d."
-
-# en-hash: 13d75f7f3914e0340a3f1b73e9e9c582
-msgid "No books in Cloud yet.\n\nUpload books from this device with ⋯ → Upload Books, or import books that are already in your cloud storage, such as a Calibre library."
-msgstr "لا توجد كتب في السحابة بعد.\n\nارفع كتبًا من هذا الجهاز عبر ⋯ ← رفع الكتب، أو استورد كتبًا موجودة في تخزينك السحابي، مثل مكتبة Calibre."
-
-# en-hash: a8dc333952949096e2a8650768798fa4
-msgid "Import books"
-msgstr "استيراد الكتب"
-
-# en-hash: 43e22fa3bc47ba5a3c5d9ab3cfff2b10
-msgid "Already have books in this cloud storage, such as a Calibre library? Nimbus can import them into your library. You can also do this later from ⋯ → Import from Cloud Folder."
-msgstr "هل لديك كتب في هذا التخزين السحابي، مثل مكتبة Calibre؟ يمكن لـ Nimbus استيرادها إلى مكتبتك. يمكنك فعل ذلك لاحقًا أيضًا من ⋯ ← استيراد من مجلد سحابي."
-
-# en-hash: 4a646437d1093083ba5b465111cb57a3
-msgid "Import from Cloud Folder"
-msgstr "استيراد من مجلد سحابي"
-
-# en-hash: 513d56727c72275cf14e9a62fd78f073
-msgid "Import from Cloud Folder..."
-msgstr "استيراد من مجلد سحابي..."
-
-# en-hash: 8d40eddbc1784c17cec0d7d04407e092
-msgid "Copy books that are already in your cloud storage, such as a Calibre library, into Nimbus."
-msgstr "انسخ إلى Nimbus الكتب الموجودة في تخزينك السحابي، مثل مكتبة Calibre."
-
-# en-hash: 7d75950268a9b42baec8b8515383f057
-msgid "Each book keeps its title, author and cover."
-msgstr "يحتفظ كل كتاب بعنوانه ومؤلفه وغلافه."
-
-# en-hash: 6dba515512a9d3f0f2d33a36b1511c32
-msgid "Your original folder is never changed."
-msgstr "لا يتغير مجلدك الأصلي أبدًا."
-
-# en-hash: b909070530f4cf2befa6d978da701cc2
-msgid "Uses extra cloud storage, about the size of the books. You'll see how much first."
-msgstr "يستخدم مساحة سحابية إضافية تعادل تقريبًا حجم الكتب. سترى الحجم أولًا."
-
-# en-hash: 1685f86db4dfda5b616146e42aaf3451
-msgid "Added more books later? Import again; ones already imported are skipped."
-msgstr "أضفت كتبًا لاحقًا؟ استورد مرة أخرى؛ وتُتخطى الكتب المستوردة سابقًا."
-
-# en-hash: af9a733a0c4ffcf0e9154246056e7102
-msgid "Dropbox: put the books inside Nimbus's own folder (under Apps) first."
-msgstr "Dropbox: ضع الكتب أولًا داخل مجلد Nimbus الخاص (ضمن Apps)."
-
-# en-hash: bb56edeb39d9e621c06dc22c6eba08d6
-msgid "Large library?"
-msgstr "مكتبة كبيرة؟"
-
-# en-hash: 9d26563e34ff023ddafe7d1ac9cb92e9
-msgid "The web app on a computer or phone is much faster. Scan the code and sign in to the same cloud account."
-msgstr "تطبيق الويب على حاسوب أو هاتف أسرع بكثير. امسح الرمز وسجّل الدخول إلى الحساب السحابي نفسه."
+# en-hash: 57adda7dedc1a318f3bb06fd005867dc
+msgid "‹ Prev"
+msgstr "‹ السابق"
 

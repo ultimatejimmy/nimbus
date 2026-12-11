@@ -18,6 +18,10 @@ local Organizer = {}
 
 local CALIBRE_NAMES = { "metadata.calibre", ".metadata.calibre" }
 local _calibre_cache = {}
+-- Whether a folder has a metadata.calibre, remembered for a while. Every device book asks about
+-- every folder above it, and on a network or Windows drive each answer takes milliseconds.
+local _calibre_folders = {}
+local FOLDER_MEMO_SECONDS = 60
 
 -- rapidjson keeps nulls intact, which matters when the file is written back.
 local function codec()
@@ -38,26 +42,40 @@ local function readCalibreFile(path)
     return (ok and type(data) == "table") and data or nil
 end
 
+local function calibreFile(path, attr)
+    local stamp = tostring(attr.modification) .. ":" .. tostring(attr.size)
+    local cached = _calibre_cache[path]
+    if not cached or cached.stamp ~= stamp then
+        cached = { path = path, stamp = stamp, books = readCalibreFile(path) or {}, by_lpath = {} }
+        for _, book in ipairs(cached.books) do
+            if type(book) == "table" and type(book.lpath) == "string" then
+                cached.by_lpath[book.lpath] = book
+            end
+        end
+        _calibre_cache[path] = cached
+    end
+    return cached
+end
+
 --- The metadata.calibre of one folder: { path, books, by_lpath }, or nil. Reread when it changes.
 local function calibreIn(dir)
+    local memo = _calibre_folders[dir]
+    local now = os.time()
+    if memo and now - memo.at < FOLDER_MEMO_SECONDS then
+        if not memo.path then return nil end
+        -- A file that is there is checked again, so an edit by Calibre is noticed.
+        local attr = lfs and lfs.attributes(memo.path)
+        if attr and attr.mode == "file" then return calibreFile(memo.path, attr) end
+    end
     for _, name in ipairs(CALIBRE_NAMES) do
         local path = dir .. "/" .. name
         local attr = lfs and lfs.attributes(path)
         if attr and attr.mode == "file" then
-            local stamp = tostring(attr.modification) .. ":" .. tostring(attr.size)
-            local cached = _calibre_cache[path]
-            if not cached or cached.stamp ~= stamp then
-                cached = { path = path, stamp = stamp, books = readCalibreFile(path) or {}, by_lpath = {} }
-                for _, book in ipairs(cached.books) do
-                    if type(book) == "table" and type(book.lpath) == "string" then
-                        cached.by_lpath[book.lpath] = book
-                    end
-                end
-                _calibre_cache[path] = cached
-            end
-            return cached
+            _calibre_folders[dir] = { at = now, path = path }
+            return calibreFile(path, attr)
         end
     end
+    _calibre_folders[dir] = { at = now }
     return nil
 end
 
@@ -85,15 +103,16 @@ local function moveCalibreRecord(from, to)
     local ok, body = pcall(json.encode, found.books)
     if ok and body then Settings.writeAtomicFile(found.path, body) end
     _calibre_cache[found.path] = nil
+    _calibre_folders = {}
 end
 
 local function statePath()
-    return Settings.getNimbusDir() .. "/organized.lua"
+    return Settings.getAccountDir() .. "/organized.lua"
 end
 
 -- Cloud folders the user answered "Not now" to: { [book_id] = relative_dir }
 local function declinedPath()
-    return Settings.getNimbusDir() .. "/organize_declined.lua"
+    return Settings.getAccountDir() .. "/organize_declined.lua"
 end
 
 local function openDocument()
@@ -263,12 +282,15 @@ function Organizer.plan(catalog)
     local declined = Settings.readLuaTable(declinedPath()) or {}
     local roots = Scanner.getEffectiveBooksDirs()
     local open_file = openDocument()
+    -- Books from another account stay where that account put them.
+    local elsewhere = require("nimbus_accounts").otherLinks()
     local moves, changed = {}, false
 
     for _, book in ipairs(books) do
         local id, from = book.cloud_id, book.local_path
         local entry = id and catalog.books[id]
-        if entry and not entry.deleted and from and from ~= open_file and copies[id] == 1 then
+        if entry and not entry.deleted and from and from ~= open_file and copies[id] == 1
+                and not elsewhere[from] then
             local rel = Scanner.safeRelativeDir(entry.relative_dir)
             local root = rootOf(from, roots)
             -- An empty folder only counts when someone chose the top level on purpose.
@@ -455,10 +477,12 @@ local function ask(moves, on_done)
     local function answered()
         _asking = false
     end
-    local function moveNow()
+    -- The question can be answered after another account was selected.
+    local Accounts = require("nimbus_accounts")
+    local moveNow = Accounts.bind(function()
         answered()
         moveAndReport(moves, on_done)
-    end
+    end)
     require("nimbus_ui_widgets").showCardDialog{
         title = _("Move books?"),
         body_text = Organizer.describe(moves),
@@ -467,19 +491,19 @@ local function ask(moves, on_done)
         buttons = {
             {
                 text = _("Not now"),
-                callback = function()
+                callback = Accounts.bind(function()
                     answered()
                     Organizer.decline(moves)
-                end,
+                end),
             },
             {
                 text = _("Always move"),
-                callback = function()
+                callback = Accounts.bind(function()
                     local cfg = Settings.load()
                     cfg.match_cloud_folders_auto = true
                     Settings.save(cfg)
                     moveNow()
-                end,
+                end),
             },
             { text = _("Move"), is_primary = true, callback = moveNow },
         },

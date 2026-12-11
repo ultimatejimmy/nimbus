@@ -119,7 +119,7 @@ local function isLiveEntry(catalog, id)
 end
 
 local function getLocalBooksCachePaths()
-    local dir = Settings.getNimbusDir()
+    local dir = Settings.getAccountDir()
     return dir .. "/local_books_cache.json", dir .. "/local_books_cache.lua"
 end
 
@@ -562,6 +562,11 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
     return books
 end
 
+-- The cached list holds the previous account's cloud matches.
+require("nimbus_accounts").onSwitch("scanner", function()
+    Scanner._mem_cache = nil
+end)
+
 function Scanner.invalidateCache()
     Scanner._mem_cache = nil
     _outdated = false
@@ -954,12 +959,7 @@ function Scanner.getCachedLocalBooks(catalog, open_doc_info)
                 cid = nil
             end
             if not cid and item.partial_md5 then
-                for id, entry in pairs(catalog.books) do
-                    if not entry.deleted and entry.hashes and entry.hashes.partial_md5 == item.partial_md5 then
-                        cid = id
-                        break
-                    end
-                end
+                cid = Matcher.idByPartialMd5(catalog, item.partial_md5)
             end
             if not cid and item.local_path then
                 cid = Matcher.autoMatchFile(catalog, item.local_path, item)

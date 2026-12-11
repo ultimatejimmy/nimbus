@@ -23,6 +23,7 @@ Under the user-configured root directory (default: `/Nimbus`):
 └── _sync/
     ├── schema_version.json                   # { "version": 1, "min_client": "0.1.0" }
     ├── catalog.json                          # Single-file library index of all books
+    ├── library.json                          # Optional: { "name": "Fiction", "updated_at": 1796400000 }
     └── devices/
         └── <device_slug>/                    # e.g., "Kobo-Libra-2_9f2a"
             ├── device.json                   # Device identity, platform, last_sync_at
@@ -37,6 +38,7 @@ Under the user-configured root directory (default: `/Nimbus`):
 ### Write-Ownership Invariant (Zero Write-Write Collisions)
 - **Device Shards (`_sync/devices/<device_slug>/...`)**: A client **only** writes to its own `<device_slug>` directory and **reads** from all sibling device directories. Offline devices can never overwrite each other's progress, annotations, or reading sessions.
 - **Book Folders (`Books/...`)**: Created/updated when a book is uploaded or its metadata/cover is updated.
+- **Library Name (`_sync/library.json`)**: The name a user gave this library, written when an account is added or renamed (newest wins). Clients only use it to suggest a name when the folder is added as an account; it never renames one.
 - **Catalog (`_sync/catalog.json`)**: Updated via read-merge-write whenever a book is added, edited, or soft-deleted (`deleted: true`).
 - **Library Folders (`relative_dir`)**: Virtual folders stored per catalog entry; moving a book rewrites only the catalog. `relative_dir_set_at` marks a folder chosen on purpose, so clients must not fill in an empty value from a local path or series name.
 

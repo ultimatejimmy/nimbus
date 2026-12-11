@@ -185,14 +185,16 @@ function GDrive.testConnection(creds, cb)
     withToken(creds, function(ok, token_or_err)
         if not ok then return cb(false, token_or_err) end
         local _, code, _, _, body = Http.request({
-            url = DRIVE_API .. "/about?fields=user(displayName,emailAddress)",
+            url = DRIVE_API .. "/about?fields=user(displayName,emailAddress,permissionId)",
             method = "GET",
             headers = { ["Authorization"] = "Bearer " .. token_or_err },
         })
         if code == 200 then
             local data = Http.jsonDecode(body)
-            local email = data and data.user and (data.user.emailAddress or data.user.displayName) or "Google Drive"
-            return cb(true, email)
+            local user = data and data.user or {}
+            local email = user.emailAddress or user.displayName or "Google Drive"
+            local id = user.permissionId or user.emailAddress
+            return cb(true, email, id and ("gdrive:" .. id))
         end
         cb(false, "Google Drive connection failed (HTTP " .. tostring(code) .. ")")
     end)

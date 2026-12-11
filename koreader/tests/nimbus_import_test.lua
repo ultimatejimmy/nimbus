@@ -25,6 +25,18 @@ describe("nimbus import from a cloud folder", function()
         assert.are.equal("Ann Leckie", d.authors[1])
     end)
 
+    it("does not turn an old Nimbus library's book folders into shelves", function()
+        local books = Scan.selectBooks({
+            { path = "Old/Books/C. S. Lewis - Mere Christianity [d65a1ca4]/Mere Christianity.epub", size = 1 },
+            { path = "Old/Books/My Shelf/Emma.epub", size = 1 },
+        }, "Old")
+        assert.are.equal("", books[1].relative_dir)
+        assert.are.equal("Books/My Shelf", books[2].relative_dir)
+        local inside = Scan.selectBooks(
+            { { path = "Old/Books/Frank Herbert - Dune [0a1b2c3d]/Dune.epub", size = 1 } }, "Old/Books")
+        assert.are.equal("", inside[1].relative_dir)
+    end)
+
     it("reads Calibre's details, with or without a series", function()
         local opf = Scan.parseOpf('<dc:title>Dune &amp; More</dc:title><dc:creator opf:role="aut">Frank Herbert</dc:creator>'
             .. '<meta name="calibre:series" content="Dune"/><meta name="calibre:series_index" content="2"/>')
