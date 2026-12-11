@@ -1,4 +1,5 @@
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from nimbus_calibre.indicator import (
     add_emblem_rule,
     clean_names,
     emblem_template,
+    install_icon,
     is_our_rule,
     only_changed,
     pick_label,
@@ -62,6 +64,13 @@ class EmblemRuleTests(unittest.TestCase):
     def test_bad_rule_shapes_do_not_crash(self):
         self.assertFalse(is_our_rule("cloud"))
         self.assertFalse(is_our_rule(None))
+
+
+class InstallIconTests(unittest.TestCase):
+    def test_writes_icon_into_cc_icons(self):
+        with tempfile.TemporaryDirectory() as config_dir:
+            install_icon(b"png", config_dir)
+            self.assertEqual((Path(config_dir) / "cc_icons" / "cloud.png").read_bytes(), b"png")
 
 
 class ValueHelperTests(unittest.TestCase):

@@ -11,7 +11,7 @@ from typing import Any, Callable, Dict, Iterable, List, Sequence, Tuple
 COLUMN_LABEL = "nimbus"
 COLUMN_HEADING = "In Nimbus"
 FALLBACK_LABEL = "nimbus_cloud"
-ICON_FILE = "cloud.svg"
+ICON_FILE = "cloud.png"
 EMBLEM_KIND = "icon_only"
 
 # Calibre's cover grid evaluates this template per book and looks the result up in
@@ -73,10 +73,6 @@ def only_changed(new: Dict[int, List[str]], current_for: Callable[[int], Any]) -
     return out
 
 
-def icon_source_path() -> str:
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "images", ICON_FILE)
-
-
 # ---- Calibre side ----------------------------------------------------------------------
 # Everything below needs a running Calibre. Imports are local to keep the helpers above
 # importable in tests.
@@ -127,22 +123,25 @@ def column_ready(db: Any, label: str) -> bool:
     return bool(label) and label in custom_labels(db)
 
 
-def install_icon() -> None:
-    """Copy the emblem icon into Calibre's cc_icons folder, where cover emblems read from."""
-    import shutil
+def install_icon(data: bytes, config_dir: str) -> None:
+    """Write the emblem icon into Calibre's cc_icons folder, where cover emblems read from.
 
-    from calibre.constants import config_dir
-
+    Takes the file's contents: the plugin runs from inside a zip, so the bundled icon
+    has no path on disk to copy from.
+    """
     dest_dir = os.path.join(config_dir, "cc_icons")
     os.makedirs(dest_dir, exist_ok=True)
-    shutil.copyfile(icon_source_path(), os.path.join(dest_dir, ICON_FILE))
+    with open(os.path.join(dest_dir, ICON_FILE), "wb") as f:
+        f.write(data)
 
 
-def set_emblem(db: Any, label: str, enabled: bool) -> None:
+def set_emblem(db: Any, label: str, enabled: bool, icon_data: bytes = b"") -> None:
     """Add or remove our cover grid emblem rule for the indicator column."""
     rules = tuple(db.new_api.pref("cover_grid_icon_rules", ()) or ())
     if enabled:
-        install_icon()
+        from calibre.constants import config_dir
+
+        install_icon(icon_data, config_dir)
         new_rules = add_emblem_rule(rules, label)
     else:
         new_rules = remove_emblem_rule(rules)

@@ -39,7 +39,7 @@ from .config import (
     update_account_tokens,
 )
 from .dialogs import NimbusConfigDialog, SelectAccountsDialog
-from .indicator import clean_names, column_ready, ensure_column, indicator_label, only_changed, set_emblem
+from .indicator import ICON_FILE, clean_names, column_ready, ensure_column, indicator_label, only_changed, set_emblem
 from .sync_engine import (
     PREFERRED_FORMATS,
     compute_indicator_values,
@@ -279,7 +279,9 @@ class NimbusAction(InterfaceAction):
         ldb = db if db is not None else self.gui.current_db
         try:
             if self._indicator_on():
-                set_emblem(ldb, ensure_column(ldb), True)
+                icon_path = f"images/{ICON_FILE}"
+                icon_data = self.load_resources([icon_path])[icon_path]
+                set_emblem(ldb, ensure_column(ldb), True, icon_data)
             else:
                 set_emblem(ldb, indicator_label(ldb.new_api), False)
         except Exception:
