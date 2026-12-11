@@ -28,6 +28,7 @@ DEFAULTS: Dict[str, Any] = {
     "integrate_context_menu": True,
     "auto_check_updates": True,
     "show_in_nimbus": True,
+    "turned_on_emblems": False,
     "notified_update_version": "",
     "col_percent": "",
     "col_status": "",

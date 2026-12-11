@@ -54,6 +54,22 @@ def is_our_rule(rule: Any) -> bool:
         return False
 
 
+def emblem_style_for(current: str, enabled: bool, turned_on_by_us: bool) -> Tuple[str, bool]:
+    """What Calibre's cover grid `emblem_style` should be, and whether we are the one who turned it on.
+
+    Emblems are off ("none") by default in Calibre. We turn them on once; if the user then
+    turns them off in Calibre, that choice is respected. Turning the Nimbus setting off
+    only undoes a change we made ourselves.
+    """
+    if enabled:
+        if current == "none" and not turned_on_by_us:
+            return "emboss", True
+        return current, turned_on_by_us
+    if turned_on_by_us and current == "emboss":
+        return "none", False
+    return current, False
+
+
 def clean_names(names: Iterable[str]) -> List[str]:
     """Account names in order, without blanks or duplicates."""
     out: List[str] = []

@@ -589,7 +589,7 @@ class NimbusConfigDialog(QDialog):
         self.chk_auto_update = QCheckBox("Check for plugin updates when Calibre starts")
         self.chk_auto_update.setChecked(bool(prefs.get("auto_check_updates", True)))
         int_layout.addWidget(self.chk_auto_update)
-        self.chk_show_in_nimbus = QCheckBox("Show which books are in Nimbus (In Nimbus column and cover emblem)")
+        self.chk_show_in_nimbus = QCheckBox("Show a Nimbus icon on the covers of books that are in Nimbus")
         self.chk_show_in_nimbus.setChecked(bool(prefs.get("show_in_nimbus", True)))
         int_layout.addWidget(self.chk_show_in_nimbus)
         layout.addWidget(int_group)

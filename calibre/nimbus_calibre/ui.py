@@ -39,7 +39,16 @@ from .config import (
     update_account_tokens,
 )
 from .dialogs import NimbusConfigDialog, SelectAccountsDialog
-from .indicator import ICON_FILE, clean_names, column_ready, ensure_column, indicator_label, only_changed, set_emblem
+from .indicator import (
+    ICON_FILE,
+    clean_names,
+    column_ready,
+    emblem_style_for,
+    ensure_column,
+    indicator_label,
+    only_changed,
+    set_emblem,
+)
 from .sync_engine import (
     PREFERRED_FORMATS,
     compute_indicator_values,
@@ -284,10 +293,24 @@ class NimbusAction(InterfaceAction):
                 set_emblem(ldb, ensure_column(ldb), True, icon_data)
             else:
                 set_emblem(ldb, indicator_label(ldb.new_api), False)
+            self._apply_emblem_style()
         except Exception:
             import traceback
 
             traceback.print_exc()
+
+    def _apply_emblem_style(self):
+        """Turn Calibre's cover emblems on for the indicator, or back off if we turned them on."""
+        from calibre.gui2 import gprefs
+
+        current = gprefs["emblem_style"]
+        style, ours = emblem_style_for(current, self._indicator_on(), bool(prefs.get("turned_on_emblems")))
+        prefs["turned_on_emblems"] = ours
+        if style != current:
+            gprefs["emblem_style"] = style
+        grid = getattr(self.gui, "grid_view", None)
+        if grid is not None:
+            grid.refresh_settings()
 
     def _add_indicator_names(self, pairs):
         """Right after a send, add the account name to the In Nimbus column for each book."""

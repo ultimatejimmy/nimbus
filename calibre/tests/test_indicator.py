@@ -10,6 +10,7 @@ if str(CALIBRE_DIR) not in sys.path:
 from nimbus_calibre.indicator import (
     add_emblem_rule,
     clean_names,
+    emblem_style_for,
     emblem_template,
     install_icon,
     is_our_rule,
@@ -71,6 +72,22 @@ class InstallIconTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as config_dir:
             install_icon(b"png", config_dir)
             self.assertEqual((Path(config_dir) / "cc_icons" / "cloud.png").read_bytes(), b"png")
+
+
+class EmblemStyleTests(unittest.TestCase):
+    def test_turns_emblems_on_when_off(self):
+        self.assertEqual(emblem_style_for("none", True, False), ("emboss", True))
+
+    def test_leaves_users_own_style_alone(self):
+        self.assertEqual(emblem_style_for("gutter", True, False), ("gutter", False))
+        self.assertEqual(emblem_style_for("gutter", False, False), ("gutter", False))
+
+    def test_does_not_override_user_turning_them_off_in_calibre(self):
+        self.assertEqual(emblem_style_for("none", True, True), ("none", True))
+
+    def test_setting_off_undoes_only_our_change(self):
+        self.assertEqual(emblem_style_for("emboss", False, True), ("none", False))
+        self.assertEqual(emblem_style_for("emboss", False, False), ("emboss", False))
 
 
 class ValueHelperTests(unittest.TestCase):
