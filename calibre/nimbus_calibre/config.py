@@ -50,6 +50,37 @@ except ImportError:
     prefs = _MemConfig(DEFAULTS)
 
 
+def clean_column(name: Any) -> str:
+    """A custom column's lookup name with exactly one leading #, or "" for none.
+
+    Earlier versions saved mapped columns as ##label, which Calibre can't find.
+    """
+    label = str(name or "").strip().lstrip("#").strip()
+    return f"#{label}" if label else ""
+
+
+def write_columns(db: Any, mapping: Dict[str, Any], updates: Dict[str, Dict[int, Any]]) -> List[str]:
+    """Write each mapped column's values; return the columns that had to be skipped.
+
+    mapping is {pref key: saved column}, updates is {pref key: {book id: value}}. A column
+    that is gone from the library, or that refuses its values, never blocks the others.
+    """
+    known = db.field_metadata.all_field_keys()
+    skipped: List[str] = []
+    for pref_key, changes in updates.items():
+        column = clean_column(mapping.get(pref_key))
+        if not column or not changes:
+            continue
+        if column not in known:
+            skipped.append(column)
+            continue
+        try:
+            db.set_field(column, changes)
+        except Exception:
+            skipped.append(column)
+    return skipped
+
+
 def get_device_id() -> str:
     dev = prefs.get("device_id")
     if not dev:

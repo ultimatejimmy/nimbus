@@ -37,6 +37,7 @@ from .config import (
     prefs,
     resolve_account_for_cloud,
     update_account_tokens,
+    write_columns,
 )
 from .dialogs import NimbusConfigDialog, SelectAccountsDialog
 from .indicator import (
@@ -977,16 +978,20 @@ class NimbusAction(InterfaceAction):
                 if active:
                     hl_updates[cid] = format_highlights_html(active)
 
-        if pct_updates and prefs.get("col_percent"):
-            db.set_field(prefs["col_percent"], pct_updates)
-        if status_updates and prefs.get("col_status"):
-            db.set_field(prefs["col_status"], status_updates)
-        if date_updates and prefs.get("col_last_read"):
-            db.set_field(prefs["col_last_read"], date_updates)
-        if rating_updates and prefs.get("col_rating"):
-            db.set_field(prefs["col_rating"], rating_updates)
-        if hl_updates and prefs.get("col_highlights"):
-            db.set_field(prefs["col_highlights"], hl_updates)
+        skipped = write_columns(
+            db,
+            prefs,
+            {
+                "col_percent": pct_updates,
+                "col_status": status_updates,
+                "col_last_read": date_updates,
+                "col_rating": rating_updates,
+                "col_highlights": hl_updates,
+            },
+        )
 
         self._sync_indicator(state)
-        self._show_status(f"Nimbus Cloud: synced reading progress & highlights for {updated} book(s).")
+        message = f"Nimbus Cloud: synced reading progress & highlights for {updated} book(s)."
+        if skipped:
+            message += " Skipped columns that could not be updated: " + ", ".join(skipped) + "."
+        self._show_status(message)

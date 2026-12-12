@@ -57,6 +57,7 @@ except ImportError:  # pragma: no cover
 from .cloud import build_cloud_fs
 from .cloud.oauth import poll_token_once, request_device_code
 from .config import (
+    clean_column,
     PROVIDER_LABELS,
     get_accounts,
     make_identifier_key,
@@ -638,8 +639,8 @@ class NimbusConfigDialog(QDialog):
         cb = QComboBox()
         cb.addItem("(None)", "")
         for key, meta in sorted(self.custom_columns.items()):
-            cb.addItem(f"{meta.get('name', key)} (#{key})", f"#{key}")
-        idx = cb.findData(current_val or "")
+            cb.addItem(f"{meta.get('name', key)} ({key})", clean_column(key))
+        idx = cb.findData(clean_column(current_val))
         if idx >= 0:
             cb.setCurrentIndex(idx)
         return cb
