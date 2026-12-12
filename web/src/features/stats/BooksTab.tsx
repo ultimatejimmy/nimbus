@@ -44,7 +44,7 @@ export const BooksTab: React.FC<Props> = ({ sessions, books, progressByBook }) =
   const current = list.find((e) => e.book.id === picked) || list[0];
   const progress = progressByBook[current.book.id];
   const stats = bookStats(current.book.id, sessions, progress, new Date());
-  const status = (id: string) => STATUS[progressByBook[id]?.status || 'reading'];
+  const status = (id: string) => STATUS[progressByBook[id]?.status || 'unread'];
 
   const dates = stats.first && stats.last
     ? `First read ${longDate(stats.first)} · last read ${longDate(stats.last)}`
