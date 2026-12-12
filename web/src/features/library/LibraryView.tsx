@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  BookMarked,
   BookOpen,
   CheckCircle2,
   CheckSquare,
@@ -28,6 +29,7 @@ import {
   secondaryButton,
   SelectMark,
 } from './FolderParts';
+import { PICKABLE_STATUSES, ReadingStatus } from '../../sync/readingStatus';
 import { LibraryFolders } from './useLibraryFolders';
 
 type FilterTab = 'all' | 'reading' | 'unread' | 'finished' | 'offline';
@@ -44,6 +46,7 @@ interface Props {
   offlineBookIds: Set<string>;
   coverUrls: Record<string, string>;
   onOpenBook: (book: BookCatalogEntry) => void;
+  onSetStatus: (bookIds: string[], status: ReadingStatus) => void;
   onDownloadOffline: (book: BookCatalogEntry) => Promise<void>;
   onRemoveOffline: (book: BookCatalogEntry) => Promise<void>;
   onDeleteFromCloud: (book: BookCatalogEntry) => Promise<void>;
@@ -62,6 +65,7 @@ export const LibraryView: React.FC<Props> = ({
   offlineBookIds,
   coverUrls,
   onOpenBook,
+  onSetStatus,
   onDownloadOffline,
   onRemoveOffline,
   onDeleteFromCloud,
@@ -72,6 +76,7 @@ export const LibraryView: React.FC<Props> = ({
 }) => {
   const [filter, setFilter] = useState<FilterTab>('all');
   const [query, setQuery] = useState('');
+  const [statusMenu, setStatusMenu] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmDeleteBook, setConfirmDeleteBook] = useState<BookCatalogEntry | null>(null);
   const [deletingCloud, setDeletingCloud] = useState(false);
@@ -184,6 +189,7 @@ export const LibraryView: React.FC<Props> = ({
   }, [books, dir, folders.emptyFolders, folderView, query, filter]);
 
   const selected = selection ? Array.from(selection.values()) : [];
+  const selectedBookIds = selected.flatMap((i) => (i.kind === 'book' ? [i.id] : []));
   const deleteIds = deleting ? folders.idsForDelete(deleting) : [];
   const crumbs: string[] = [];
   for (let p = dir; p; p = parentDir(p)) crumbs.unshift(p);
@@ -543,6 +549,33 @@ export const LibraryView: React.FC<Props> = ({
           >
             Select all
           </button>
+          <div className="relative">
+            <button
+              disabled={selectedBookIds.length === 0}
+              onClick={() => setStatusMenu((o) => !o)}
+              className={secondaryButton}
+            >
+              <BookMarked className="h-4 w-4" />
+              Set status
+            </button>
+            {statusMenu && (
+              <div className="absolute bottom-full right-0 mb-2 w-36 rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                {PICKABLE_STATUSES.map((st) => (
+                  <button
+                    key={st.id}
+                    onClick={() => {
+                      onSetStatus(selectedBookIds, st.id);
+                      setStatusMenu(false);
+                      setSelection(null);
+                    }}
+                    className="block w-full px-3 py-1.5 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <button
             disabled={folders.busy || selected.length === 0}
             onClick={() => {

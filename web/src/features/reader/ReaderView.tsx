@@ -6,6 +6,7 @@ import { HighlightPopover } from './HighlightPopover';
 import { PdfPage } from './PdfPage';
 import { useHighlights } from './useHighlights';
 import { colorCss, visibleHighlights } from './highlights';
+import { PICKABLE_STATUSES, ReadingStatus, statusForPosition } from '../../sync/readingStatus';
 
 interface ReaderPrefs {
   theme: 'dark' | 'light' | 'sepia';
@@ -113,6 +114,7 @@ interface Props {
   initialProgress?: ProgressRecord;
   annotations: AnnotationRecord[];
   onSaveProgress: (prog: ProgressRecord) => void;
+  onSetStatus: (bookIds: string[], status: ReadingStatus) => void;
   onSaveAnnotation: (ann: AnnotationRecord) => void;
   onRecordSession: (session: ReadingSession) => void;
   onClose: () => void;
@@ -124,6 +126,7 @@ export const ReaderView: React.FC<Props> = ({
   initialProgress,
   annotations,
   onSaveProgress,
+  onSetStatus,
   onSaveAnnotation,
   onRecordSession,
   onClose,
@@ -133,6 +136,10 @@ export const ReaderView: React.FC<Props> = ({
 
   const [prefs, setPrefs] = useState<ReaderPrefs>(() => loadReaderPrefs());
   const [showAppearance, setShowAppearance] = useState(false);
+  const [status, setStatus] = useState<ReadingStatus | undefined>(initialProgress?.status);
+  // The page listeners are set up once, so they read the status through a ref.
+  const statusRef = useRef(status);
+  statusRef.current = status;
   const [percent, setPercent] = useState<number>(initialProgress?.percent || 0);
   const [chapter, setChapter] = useState<string>(initialProgress?.chapter || '');
   const [toc, setToc] = useState<{ label: string; href: string }[]>([]);
@@ -285,7 +292,7 @@ export const ReaderView: React.FC<Props> = ({
             percent: frac,
             chapter: detail.tocItem?.label || chapter || null,
             cfi: detail.cfi || null,
-            status: frac >= 0.99 ? 'finished' : 'reading',
+            status: saveStatus(frac),
             updated_at: Math.floor(Date.now() / 1000),
           });
         });
@@ -327,6 +334,13 @@ export const ReaderView: React.FC<Props> = ({
     setPrefs((prev) => ({ ...prev, [key]: value }));
   };
 
+  const saveStatus = (frac: number) => {
+    const next = statusForPosition(frac, statusRef.current);
+    statusRef.current = next;
+    setStatus(next);
+    return next;
+  };
+
   const savePdfProgress = (doc: any, pageNum: number) => {
     const frac = doc.numPages > 0 ? pageNum / doc.numPages : 0;
     setPercent(frac);
@@ -337,7 +351,7 @@ export const ReaderView: React.FC<Props> = ({
       percent: frac,
       page: pageNum,
       total_pages: doc.numPages,
-      status: frac >= 0.99 ? 'finished' : 'reading',
+      status: saveStatus(frac),
       updated_at: Math.floor(Date.now() / 1000),
     });
   };
@@ -480,6 +494,28 @@ export const ReaderView: React.FC<Props> = ({
 
         {showAppearance && (
           <div className="absolute right-4 top-14 z-30 w-72 space-y-4 rounded-xl border border-slate-700/60 bg-slate-900 p-4 text-slate-100 shadow-2xl">
+            <div>
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Status</p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {PICKABLE_STATUSES.map((st) => (
+                  <button
+                    key={st.id}
+                    onClick={() => {
+                      setStatus(st.id);
+                      onSetStatus([book.id], st.id);
+                    }}
+                    className={`rounded-lg border px-2 py-1.5 text-xs font-medium transition ${
+                      status === st.id
+                        ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
+                        : 'border-slate-700 bg-slate-800/60 text-slate-300 hover:border-slate-600'
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div>
               <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Theme</p>
               <div className="grid grid-cols-3 gap-1.5">

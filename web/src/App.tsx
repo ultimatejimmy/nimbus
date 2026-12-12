@@ -31,6 +31,7 @@ import { SettingsView } from './features/settings/SettingsView';
 import { StatsView } from './features/stats/StatsView';
 import { deleteAccountData } from './sync/accountData';
 import { db } from './sync/db';
+import { ReadingStatus, withStatus } from './sync/readingStatus';
 import { upsertSession } from './sync/sessionOutbox';
 import { fetchGoals, loadLocalGoals, newestGoals, pushDeviceGoals, storeLocalGoals } from './sync/goals';
 import {
@@ -245,6 +246,20 @@ export function App() {
     await pushDeviceProgress(fs, config.deviceId, next);
   };
 
+  const handleSetStatus = async (bookIds: string[], status: ReadingStatus) => {
+    const now = Math.floor(Date.now() / 1000);
+    const next = { ...progressRef.current };
+    for (const id of bookIds) {
+      const book = books.find((b) => b.id === id);
+      if (!book) continue;
+      next[id] = { ...withStatus(book, next[id], status, now), device_id: config.deviceId };
+    }
+    progressRef.current = next;
+    setProgressByBook(next);
+    await db.progress.bulkPut(bookIds.filter((id) => next[id]).map((id) => next[id]));
+    await pushDeviceProgress(fs, config.deviceId, next);
+  };
+
   const annotationsRef = useRef(annotationsByBook);
   annotationsRef.current = annotationsByBook;
   // Uploads replace the whole file, so they run one at a time, in order.
@@ -408,6 +423,7 @@ export function App() {
             offlineBookIds={offlineIds}
             coverUrls={coverUrls}
             onOpenBook={openBook}
+            onSetStatus={handleSetStatus}
             onDownloadOffline={async (b) => {
               await downloadOffline(b);
             }}
@@ -534,6 +550,7 @@ export function App() {
           initialProgress={progressByBook[activeBook.book.id]}
           annotations={annotationsByBook[activeBook.book.id] || []}
           onSaveProgress={handleSaveProgress}
+          onSetStatus={handleSetStatus}
           onSaveAnnotation={handleSaveAnnotation}
           onRecordSession={handleRecordSession}
           onClose={() => setActiveBook(null)}
