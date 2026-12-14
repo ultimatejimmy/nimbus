@@ -1172,28 +1172,31 @@ function UILibrary.buildView(on_open_book, opts)
             },
         }
         if use_folders and folder_info and folder_info.can_go_up then
+            -- A real back button: a large arrow and a roomy tap area, first on the row.
+            local up_icon = R.theme.icon and R.theme.icon(28) or sc(28)
             local up_btn = R.Widgets.makeTapItem(
                 R.FrameContainer:new{
-                    padding = sc(3),
+                    padding = sc(6),
                     padding_left = 0,
-                    padding_right = sc(6),
+                    padding_right = sc(14),
                     bordersize = 0,
                     R.HorizontalGroup:new{
                         align = "center",
                         R.ImageWidget:new{
                             file = R.Widgets.getAssetPath("chevron-left.svg"),
-                            width = R.theme.icon and R.theme.icon(18) or sc(18),
-                            height = R.theme.icon and R.theme.icon(18) or sc(18),
+                            width = up_icon,
+                            height = up_icon,
                             scale_factor = 0,
                             is_icon = true,
                             alpha = true,
                         },
-                        R.HorizontalSpan:new{ width = sc(2) },
+                        R.HorizontalSpan:new{ width = sc(4) },
                         R.TextWidget:new{
                             text = tostring(folder_info.current_label or ""),
-                            face = R.Font:getFace("cfont", is_sui and R.theme.fs("body") or 15),
+                            face = R.Font:getFace("cfont", is_sui and R.theme.fs("body") or 17),
                             bold = true,
                             fgcolor = R.Blitbuffer.COLOR_BLACK,
+                            max_width = math.floor(sw * 0.5),
                         },
                     },
                 },
@@ -1247,7 +1250,9 @@ function UILibrary.buildView(on_open_book, opts)
             end
             -- Which cloud this tab shows, in front of the filter on the same line: only on the Cloud
             -- tab, and only once there is more than one account. The Device tab has no account.
-            local account = active_tab == "cloud" and R.Accounts.count() > 1
+            -- Inside a folder the row belongs to the back button, so the account waits at the top.
+            local in_folder = use_folders and folder_info and folder_info.can_go_up
+            local account = active_tab == "cloud" and not in_folder and R.Accounts.count() > 1
                 and R.Accounts.get(R.Accounts.activeId()) or nil
             if account then
                 local face = R.Font:getFace("cfont", is_sui and R.theme.fs("detail") or 14)
