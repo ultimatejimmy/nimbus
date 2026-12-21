@@ -128,3 +128,13 @@ export function reviseAnnotation(
 export function upsertAnnotation(list: AnnotationRecord[], ann: AnnotationRecord): AnnotationRecord[] {
   return [...list.filter((a) => a.id !== ann.id), ann];
 }
+
+/**
+ * Chrome on Android selects the word under a plain tap to offer a web search ("Touch to Search").
+ * Cancelling the click stops that. Long presses still select text.
+ */
+export function cancelTouchToSearch(e: { target: EventTarget | null; preventDefault: () => void }) {
+  // Cancelling these would stop them working. Chrome does not search from them anyway.
+  if ((e.target as Element | null)?.closest?.('summary, label, input, select, textarea, button, audio, video')) return;
+  e.preventDefault();
+}

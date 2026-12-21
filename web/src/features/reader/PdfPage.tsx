@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnnotationRecord } from '../../cloud/types';
 import type { Anchor } from './HighlightPopover';
-import { cleanText, colorCss, findTextRanges, pickRange, visibleHighlights } from './highlights';
+import { cancelTouchToSearch, cleanText, colorCss, findTextRanges, pickRange, visibleHighlights } from './highlights';
 
 export interface PdfSelection {
   text: string;
@@ -121,11 +121,17 @@ export const PdfPage: React.FC<Props> = ({ doc, page, filter, annotations, onSel
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let pointerDown = false;
+    // Set by a plain tap. The reader did not make a selection that appears after one.
+    let tapped = false;
     const check = () => {
       const layer = textRef.current;
       const selection = document.getSelection();
       if (!layer || !selection || selection.isCollapsed || !layer.contains(selection.anchorNode)) {
         onSelect(null);
+        return;
+      }
+      if (tapped) {
+        selection.removeAllRanges();
         return;
       }
       const range = selection.getRangeAt(0).cloneRange();
@@ -149,6 +155,7 @@ export const PdfPage: React.FC<Props> = ({ doc, page, filter, annotations, onSel
       timer = setTimeout(() => !pointerDown && check(), 300);
     };
     const down = (e: Event) => {
+      tapped = false;
       if (textRef.current?.contains(e.target as Node)) pointerDown = true;
     };
     const up = () => {
@@ -156,12 +163,23 @@ export const PdfPage: React.FC<Props> = ({ doc, page, filter, annotations, onSel
       pointerDown = false;
       later();
     };
+    const keydown = () => {
+      tapped = false;
+    };
+    const click = () => {
+      tapped = !!document.getSelection()?.isCollapsed;
+    };
+    document.addEventListener('keydown', keydown);
+    // Captured, as a tap on a highlight stops the click from bubbling.
+    document.addEventListener('click', click, true);
     document.addEventListener('pointerdown', down);
     document.addEventListener('pointerup', up);
     document.addEventListener('pointercancel', up);
     document.addEventListener('selectionchange', later);
     return () => {
       clearTimeout(timer);
+      document.removeEventListener('keydown', keydown);
+      document.removeEventListener('click', click, true);
       document.removeEventListener('pointerdown', down);
       document.removeEventListener('pointerup', up);
       document.removeEventListener('pointercancel', up);
@@ -180,6 +198,7 @@ export const PdfPage: React.FC<Props> = ({ doc, page, filter, annotations, onSel
     if (!hit) return;
     // A tap on a highlight opens it rather than turning the page.
     e.stopPropagation();
+    cancelTouchToSearch(e);
     onOpen(hit.id, { x: e.clientX, top: origin.top + hit.top, bottom: origin.top + hit.top + hit.height });
   };
 

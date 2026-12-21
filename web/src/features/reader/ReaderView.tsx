@@ -16,7 +16,7 @@ import { ReadingSessionTracker } from './readingSession';
 import { HighlightPopover } from './HighlightPopover';
 import { PdfPage } from './PdfPage';
 import { useHighlights } from './useHighlights';
-import { colorCss, visibleHighlights } from './highlights';
+import { cancelTouchToSearch, colorCss, visibleHighlights } from './highlights';
 import { PICKABLE_STATUSES, ReadingStatus, statusForPosition } from '../../sync/readingStatus';
 
 interface ReaderPrefs {
@@ -296,6 +296,7 @@ export const ReaderView: React.FC<Props> = ({
           doc.addEventListener('click', (ev: MouseEvent) => {
             // Foliate has already handled links by now and marked the click as used.
             if (ev.defaultPrevented || !doc.getSelection()?.isCollapsed) return;
+            cancelTouchToSearch(ev);
             const frame = doc.defaultView?.frameElement as HTMLElement | null;
             const x = (frame?.getBoundingClientRect().left ?? 0) + ev.clientX;
             // Foliate reports a tapped highlight after this listener runs.
@@ -464,6 +465,7 @@ export const ReaderView: React.FC<Props> = ({
   const onPdfClick = (e: React.MouseEvent) => {
     if (book.format !== 'pdf' || !pdfDoc) return;
     if (!document.getSelection()?.isCollapsed) return;
+    cancelTouchToSearch(e);
     handleTapRef.current(e.clientX);
   };
 

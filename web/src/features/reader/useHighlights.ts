@@ -136,6 +136,8 @@ export function useHighlights(options: Options) {
   /** Offers the popover once a selection in a book section settles. */
   const watchSelection = (doc: Document, index: number) => {
     let pointerDown = false;
+    // Set by a plain tap. The reader did not make a selection that appears after one.
+    let tapped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const check = () => {
       const selection = doc.getSelection();
@@ -143,6 +145,10 @@ export function useHighlights(options: Options) {
       const text = selection && !selection.isCollapsed ? cleanText(selection.toString()) : '';
       if (!text || !view) {
         if (openRef.current?.kind === 'selection') setOpen(null);
+        return;
+      }
+      if (tapped) {
+        selection!.removeAllRanges();
         return;
       }
       const range = selection!.getRangeAt(0).cloneRange();
@@ -163,7 +169,14 @@ export function useHighlights(options: Options) {
     };
     doc.addEventListener('pointerdown', () => {
       pointerDown = true;
+      tapped = false;
       setOpen(null);
+    });
+    doc.addEventListener('keydown', () => {
+      tapped = false;
+    });
+    doc.addEventListener('click', () => {
+      tapped = !!doc.getSelection()?.isCollapsed;
     });
     const release = () => {
       pointerDown = false;
