@@ -177,7 +177,10 @@ export const PdfPage: React.FC<Props> = ({ doc, page, filter, annotations, onSel
     const hit = [...boxes]
       .reverse()
       .find((b) => x >= b.left && x <= b.left + b.width && y >= b.top && y <= b.top + b.height);
-    if (hit) onOpen(hit.id, { x: e.clientX, top: origin.top + hit.top, bottom: origin.top + hit.top + hit.height });
+    if (!hit) return;
+    // A tap on a highlight opens it rather than turning the page.
+    e.stopPropagation();
+    onOpen(hit.id, { x: e.clientX, top: origin.top + hit.top, bottom: origin.top + hit.top + hit.height });
   };
 
   return (
