@@ -13,6 +13,14 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
+        // Reading fonts are kept once used, instead of every font being downloaded up front.
+        runtimeCaching: [
+          {
+            urlPattern: ({ request }) => request.destination === 'font',
+            handler: 'CacheFirst',
+            options: { cacheName: 'reader-fonts', expiration: { maxEntries: 60 } },
+          },
+        ],
       },
       manifest: {
         name: 'Nimbus Cloud Library & Reader',

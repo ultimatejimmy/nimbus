@@ -131,6 +131,8 @@ export interface AnnotationRecord {
   cfi_range?: string | null;
   /** Which match of `text` on a PDF page, when it appears more than once. */
   text_index?: number | null;
+  /** Where KOReader has it in a PDF. */
+  pdf?: { page: number; [key: string]: unknown };
   /** KOReader's highlight style: lighten, underscore, strikeout or invert. */
   drawer?: string | null;
   text: string;

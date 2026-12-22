@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Copy, StickyNote, Trash2 } from 'lucide-react';
+import { BookA, Copy, StickyNote, Trash2 } from 'lucide-react';
 import { HIGHLIGHT_COLORS } from './highlights';
 
 /** Where the passage sits on screen, in viewport pixels. */
@@ -18,11 +18,12 @@ interface Props {
   onColor: (color: string) => void;
   onNote: (note: string) => void;
   onCopy: () => void;
+  onLookUp?: () => void;
 }
 
-const WIDTH = 288;
+const WIDTH = 320;
 
-export const HighlightPopover: React.FC<Props> = ({ anchor, color, note, onDelete, onColor, onNote, onCopy }) => {
+export const HighlightPopover: React.FC<Props> = ({ anchor, color, note, onDelete, onColor, onNote, onCopy, onLookUp }) => {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(note || '');
 
@@ -57,6 +58,11 @@ export const HighlightPopover: React.FC<Props> = ({ anchor, color, note, onDelet
           ))}
         </div>
         <div className="flex items-center">
+          {onLookUp && (
+            <button onClick={onLookUp} className="rounded-lg p-2 hover:bg-slate-800" title="Look up or translate">
+              <BookA className="h-4 w-4" />
+            </button>
+          )}
           <button onClick={() => setEditing((v) => !v)} className="rounded-lg p-2 hover:bg-slate-800" title="Note">
             <StickyNote className="h-4 w-4" />
           </button>

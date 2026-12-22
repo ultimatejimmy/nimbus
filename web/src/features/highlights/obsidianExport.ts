@@ -4,7 +4,7 @@ export function formatObsidianMarkdown(
   book: BookCatalogEntry,
   annotations: AnnotationRecord[],
 ): string {
-  const active = (annotations || []).filter((a) => !a.deleted);
+  const active = (annotations || []).filter((a) => !a.deleted && a.type !== 'bookmark');
   const authors = (book.authors || []).map((a) => `"${a.replace(/"/g, '\\"')}"`).join(', ');
   const tags = (book.tags || []).map((t) => `"${t.replace(/"/g, '\\"')}"`).join(', ');
 

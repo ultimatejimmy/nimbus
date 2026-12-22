@@ -23,6 +23,10 @@ export const PrivacyNote: React.FC<{ provider: CloudProviderId }> = ({ provider 
         Nimbus has no account of its own and no analytics. Your sign-in is saved in this browser, and your books and
         reading data go between this browser and your own cloud storage.
       </p>
+      <p>
+        Looking up a word while reading sends that word to Wiktionary. The Translate and Wikipedia buttons open those
+        sites with it.
+      </p>
       {SIGN_IN[provider] && <p>{SIGN_IN[provider]}</p>}
     </div>
   </div>

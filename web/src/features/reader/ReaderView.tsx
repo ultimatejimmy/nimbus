@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Bookmark,
   ChevronLeft,
   ChevronRight,
   Highlighter,
@@ -8,28 +9,48 @@ import {
   Maximize,
   Minimize,
   Moon,
+  Search,
   Sun,
   Type,
+  Undo2,
+  X,
 } from 'lucide-react';
 import { AnnotationRecord, BookCatalogEntry, ProgressRecord, ReadingSession } from '../../cloud/types';
-import { ReadingSessionTracker } from './readingSession';
+import { annotationId } from '../../sync/hasher';
+import { ReadingStatus, statusForPosition } from '../../sync/readingStatus';
+import { AppearancePanel } from './AppearancePanel';
+import { rangeFromXPointer, visibleBookmarks, xpointerFor } from './bookmarks';
+import { ContentsItem, chapterEnd, flattenContents, formatTimeLeft, secondsPerBook } from './contents';
+import { fontById, fontFaceCss } from './fonts';
 import { HighlightPopover } from './HighlightPopover';
+import {
+  cancelTouchToSearch,
+  cleanText,
+  colorCss,
+  reviseAnnotation,
+  sectionFromXPointer,
+  visibleHighlights,
+} from './highlights';
+import { LookupSheet } from './LookupSheet';
 import { PdfPage } from './PdfPage';
+import { ReaderFooter, SpeechBar } from './ReaderFooter';
+import { ContentsPanel, SearchPanel } from './ReaderPanels';
+import {
+  PALETTES,
+  ReaderPrefs,
+  ReaderTheme,
+  buildReaderCss,
+  loadReaderPrefs,
+  markBodyText,
+  resolveTheme,
+  storeReaderPrefs,
+} from './readerPrefs';
+import { ReadingSessionTracker } from './readingSession';
+import { useBookSearch } from './useBookSearch';
 import { useHighlights } from './useHighlights';
-import { cancelTouchToSearch, colorCss, visibleHighlights } from './highlights';
-import { PICKABLE_STATUSES, ReadingStatus, statusForPosition } from '../../sync/readingStatus';
-
-interface ReaderPrefs {
-  theme: 'dark' | 'light' | 'sepia';
-  fontFamily: 'serif' | 'sans' | 'mono' | 'publisher';
-  fontSize: number;
-  lineHeight: number;
-  margin: 'narrow' | 'medium' | 'wide';
-  flow: 'paginated' | 'scrolled';
-  columns: '1' | '2' | '3';
-}
-
-const READER_PREFS_KEY = 'nimbus_reader_prefs_v1';
+import { canReadAloud, useReadAloud } from './useReadAloud';
+import { useWakeLock } from './useWakeLock';
+import { XRayFile, findXRay, visibleXRay } from './xray';
 
 const ACTIVITY_EVENTS = ['keydown', 'pointerdown', 'pointermove', 'touchstart', 'wheel', 'scroll'] as const;
 // Input that can move the position; until one arrives, the book has only been opened.
@@ -38,72 +59,10 @@ const INPUT_EVENTS = ['keydown', 'pointerdown', 'touchstart', 'wheel'] as const;
 // Taps on the outer parts of the screen turn the page; the middle shows or hides the controls.
 const TAP_EDGE = 0.3;
 
-const DEFAULT_PREFS: ReaderPrefs = {
-  theme: 'dark',
-  fontFamily: 'serif',
-  fontSize: 18,
-  lineHeight: 1.6,
-  margin: 'medium',
-  flow: 'paginated',
-  columns: '2',
-};
+const cssFor = (prefs: ReaderPrefs, theme: ReaderTheme) =>
+  buildReaderCss(prefs, theme, fontFaceCss(prefs.fontFamily), fontById(prefs.fontFamily).stack);
 
-function loadReaderPrefs(): ReaderPrefs {
-  try {
-    const raw = localStorage.getItem(READER_PREFS_KEY);
-    if (raw) return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
-  } catch {
-    // ignore
-  }
-  return DEFAULT_PREFS;
-}
-
-function buildReaderCss(prefs: ReaderPrefs): string {
-  const palette =
-    prefs.theme === 'dark'
-      ? { bg: '#090d16', fg: '#e2e8f0', link: '#34d399', scheme: 'dark' }
-      : prefs.theme === 'sepia'
-        ? { bg: '#f4ecd8', fg: '#433422', link: '#047857', scheme: 'light' }
-        : { bg: '#ffffff', fg: '#0f172a', link: '#059669', scheme: 'light' };
-
-  const fontStack =
-    prefs.fontFamily === 'serif'
-      ? 'Literata, Georgia, "Times New Roman", serif'
-      : prefs.fontFamily === 'sans'
-        ? 'Inter, system-ui, -apple-system, sans-serif'
-        : prefs.fontFamily === 'mono'
-          ? 'ui-monospace, SFMono-Regular, Menlo, monospace'
-          : 'inherit';
-
-  const fontRule = prefs.fontFamily === 'publisher' ? '' : `font-family: ${fontStack} !important;`;
-
-  return `
-    :root {
-      color-scheme: ${palette.scheme};
-    }
-    html, body {
-      background-color: ${palette.bg} !important;
-      color: ${palette.fg} !important;
-      ${fontRule}
-      font-size: ${prefs.fontSize}px !important;
-      line-height: ${prefs.lineHeight} !important;
-    }
-    body, p, div, span, li, blockquote, h1, h2, h3, h4, h5, h6 {
-      color: ${palette.fg} !important;
-      background-color: transparent !important;
-      ${fontRule}
-      line-height: ${prefs.lineHeight} !important;
-    }
-    p, li, blockquote {
-      font-size: ${prefs.fontSize}px !important;
-    }
-    a, a * {
-      color: ${palette.link} !important;
-    }
-  `;
-}
-
-function applyRendererPrefs(view: any, prefs: ReaderPrefs) {
+function applyRendererPrefs(view: any, prefs: ReaderPrefs, theme: ReaderTheme) {
   const renderer = view?.renderer;
   if (!renderer) return;
   const marginMap = {
@@ -118,8 +77,16 @@ function applyRendererPrefs(view: any, prefs: ReaderPrefs) {
   renderer.setAttribute('max-inline-size', marginMap.maxInline);
   renderer.setAttribute('max-column-count', prefs.columns);
   if (typeof renderer.setStyles === 'function') {
-    renderer.setStyles(buildReaderCss(prefs));
+    renderer.setStyles(cssFor(prefs, theme));
   }
+}
+
+type Panel = 'contents' | 'search' | 'highlights' | 'appearance';
+
+/** Somewhere to return to after a jump: a CFI, or a page of a PDF. */
+interface Place {
+  target: string | number;
+  percent: number;
 }
 
 interface Props {
@@ -127,10 +94,13 @@ interface Props {
   fileBlob: Blob;
   initialProgress?: ProgressRecord;
   annotations: AnnotationRecord[];
+  /** This book's earlier reading, to work out how fast it is being read. */
+  sessions: ReadingSession[];
   onSaveProgress: (prog: ProgressRecord) => void;
   onSetStatus: (bookIds: string[], status: ReadingStatus) => void;
   onSaveAnnotation: (ann: AnnotationRecord) => void;
   onRecordSession: (session: ReadingSession) => void;
+  onLoadXRay: (bookId: string) => Promise<XRayFile | null>;
   onClose: () => void;
 }
 
@@ -139,26 +109,40 @@ export const ReaderView: React.FC<Props> = ({
   fileBlob,
   initialProgress,
   annotations,
+  sessions,
   onSaveProgress,
   onSetStatus,
   onSaveAnnotation,
   onRecordSession,
+  onLoadXRay,
   onClose,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<any>(null);
 
   const [prefs, setPrefs] = useState<ReaderPrefs>(() => loadReaderPrefs());
-  const [showAppearance, setShowAppearance] = useState(false);
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const theme = resolveTheme(prefs.theme, systemDark);
+  const palette = PALETTES[theme];
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [status, setStatus] = useState<ReadingStatus | undefined>(initialProgress?.status);
   // The page listeners are set up once, so they read the status through a ref.
   const statusRef = useRef(status);
   statusRef.current = status;
   const [percent, setPercent] = useState<number>(initialProgress?.percent || 0);
   const [chapter, setChapter] = useState<string>(initialProgress?.chapter || '');
-  const [toc, setToc] = useState<{ label: string; href: string }[]>([]);
-  const [showToc, setShowToc] = useState(false);
-  const [showHighlights, setShowHighlights] = useState(false);
+  const [contents, setContents] = useState<ContentsItem[]>([]);
+  const [tocId, setTocId] = useState<number | null>(null);
+  /** Foliate's own estimate for the rest of the book, in minutes. */
+  const [estimate, setEstimate] = useState<number | null>(null);
+  /** Counts page changes, for what depends on the text now on screen. */
+  const [turns, setTurns] = useState(0);
+  const [xrayFile, setXRayFile] = useState<XRayFile | null>(null);
+  const [lookup, setLookup] = useState<string | null>(null);
+  const [footnote, setFootnote] = useState<{ view: any; href: string } | null>(null);
+  const footnoteRef = useRef(footnote);
+  footnoteRef.current = footnote;
+  const footnoteHostRef = useRef<HTMLDivElement>(null);
   const [chromeVisible, setChromeVisible] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(() => !!document.fullscreenElement);
   const canFullscreen = !!document.fullscreenEnabled;
@@ -189,7 +173,11 @@ export const ReaderView: React.FC<Props> = ({
   const recordSession = (session: ReadingSession | null) => {
     if (session) onRecordSessionRef.current(session);
   };
-  const noteActivity = () => recordSession(tracker.activity(Date.now()));
+  const keepAwake = useWakeLock(prefs.keepAwake);
+  const noteActivity = () => {
+    keepAwake();
+    recordSession(tracker.activity(Date.now()));
+  };
   // Opening a book must not make its position look newer than another device's.
   const usedRef = useRef(false);
   const noteInput = () => {
@@ -203,7 +191,17 @@ export const ReaderView: React.FC<Props> = ({
     pdfPage: book.format === 'pdf' ? pdfPage : null,
     percent,
     chapter,
+    onLookUp: setLookup,
   });
+  const search = useBookSearch(viewRef, pdfDocRef);
+  const readAloud = useReadAloud({
+    viewRef,
+    rate: prefs.speechRate,
+    voice: prefs.speechVoice,
+    onSentence: () => noteActivity(),
+  });
+  const readAloudRef = useRef(readAloud);
+  readAloudRef.current = readAloud;
   const notePageTurn = (frac: number) => recordSession(tracker.pageTurn(Date.now(), frac));
 
   // Save the reading session when the page is hidden or unloaded, and on leaving the reader
@@ -281,13 +279,16 @@ export const ReaderView: React.FC<Props> = ({
         await view.open(file);
         if (disposed) return;
 
-        if (view.book?.toc) {
-          setToc(view.book.toc.map((t: any) => ({ label: t.label, href: t.href })));
-        }
+        const items = flattenContents(view.book?.toc);
+        setContents(items);
+        void locateContents(view, items).then((located) => !disposed && setContents(located));
+        await watchFootnotes(view);
+        if (disposed) return;
 
         view.addEventListener('load', (e: any) => {
           const doc = e.detail?.doc as Document | undefined;
           if (!doc) return;
+          markBodyText(doc);
           highlightsRef.current.watchSelection(doc, e.detail.index);
           doc.addEventListener('keydown', handleKeyDownRef.current);
           // Events inside the book's frame never reach the window listeners.
@@ -315,6 +316,11 @@ export const ReaderView: React.FC<Props> = ({
         view.addEventListener('relocate', (e: any) => {
           const detail = e.detail || {};
           highlightsRef.current.dismiss();
+          readAloudRef.current.relocated();
+          noteMoved();
+          setTurns((n) => n + 1);
+          setTocId(detail.tocItem?.id ?? null);
+          setEstimate(detail.time?.total ?? null);
           const frac = Number(detail.fraction ?? 0);
           notePageTurn(frac);
           setPercent(frac);
@@ -331,6 +337,7 @@ export const ReaderView: React.FC<Props> = ({
           });
         });
 
+        applyRendererPrefs(view, prefs, theme);
         if (initialProgress?.cfi) {
           await view.init({ lastLocation: initialProgress.cfi });
         } else if (initialProgress?.percent && initialProgress.percent > 0) {
@@ -338,7 +345,6 @@ export const ReaderView: React.FC<Props> = ({
         } else {
           await view.init({});
         }
-        applyRendererPrefs(view, prefs);
       } catch (err: any) {
         console.error('Reader open error:', err);
         if (!disposed) setErrorMsg(err?.message || `Failed to open ${book.filename}.`);
@@ -349,20 +355,118 @@ export const ReaderView: React.FC<Props> = ({
 
     return () => {
       disposed = true;
+      footnoteRef.current?.view.close();
       if (viewRef.current?.close) viewRef.current.close();
     };
   }, [book.id]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(READER_PREFS_KEY, JSON.stringify(prefs));
-    } catch {
-      // ignore
-    }
-    if (viewRef.current) {
-      applyRendererPrefs(viewRef.current, prefs);
-    }
-  }, [prefs]);
+    let current = true;
+    setXRayFile(null);
+    onLoadXRay(book.id)
+      .then((file) => current && setXRayFile(file))
+      .catch((e) => console.warn('X-Ray data could not be loaded', e));
+    return () => {
+      current = false;
+    };
+  }, [book.id]);
+
+  useEffect(() => storeReaderPrefs(prefs), [prefs]);
+
+  useEffect(() => {
+    if (viewRef.current) applyRendererPrefs(viewRef.current, prefs, theme);
+  }, [
+    theme,
+    prefs.fontFamily,
+    prefs.fontSize,
+    prefs.lineHeight,
+    prefs.margin,
+    prefs.flow,
+    prefs.columns,
+    prefs.align,
+    prefs.hyphenate,
+  ]);
+
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => setSystemDark(query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
+  // The phone's own bars take the color of the page while a book is open.
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const before = meta?.content;
+    const root = document.documentElement.style;
+    const beforeRoot = root.backgroundColor;
+    if (meta) meta.content = palette.bg;
+    root.backgroundColor = palette.bg;
+    return () => {
+      if (meta && before != null) meta.content = before;
+      root.backgroundColor = beforeRoot;
+    };
+  }, [palette.bg]);
+
+  /** Adds where each chapter's file begins. */
+  const locateContents = async (view: any, items: ContentsItem[]): Promise<ContentsItem[]> => {
+    const fractions: number[] = view.getSectionFractions?.() || [];
+    return Promise.all(
+      items.map(async (item) => {
+        try {
+          const resolved = item.href ? await view.book.resolveHref(item.href) : null;
+          return { ...item, start: fractions[resolved?.index] ?? null };
+        } catch {
+          return item;
+        }
+      }),
+    );
+  };
+
+  const watchFootnotes = async (view: any) => {
+    const { FootnoteHandler } = await import('foliate-js/footnotes.js');
+    const handler = new FootnoteHandler();
+    let href = '';
+    handler.addEventListener('before-render', (e: any) => {
+      const note = e.detail.view;
+      note.style.cssText = 'display: block; width: 100%; height: 100%';
+      footnoteHostRef.current?.replaceChildren(note);
+      const now = prefsRef.current;
+      note.renderer.setAttribute('flow', 'scrolled');
+      note.renderer.setAttribute('margin', '16px');
+      note.renderer.setAttribute('gap', '5%');
+      note.renderer.setStyles?.(cssFor(now.prefs, now.theme));
+      setFootnote({ view: note, href });
+    });
+    view.addEventListener('link', (e: any) => {
+      closeFootnote();
+      href = e.detail.href;
+      const shown = handler.handle(view.book, e);
+      if (!shown) {
+        rememberPlace();
+        return;
+      }
+      shown.catch((err: unknown) => {
+        console.warn('Footnote could not be shown', err);
+        closeFootnote();
+        rememberPlace();
+        void view.goTo(href);
+      });
+    });
+  };
+
+  const closeFootnote = () => {
+    const open = footnoteRef.current;
+    if (!open) return;
+    footnoteRef.current = null;
+    setFootnote(null);
+    open.view.close();
+    footnoteHostRef.current?.replaceChildren();
+  };
+
+  // Listeners that are set up once read the settings through this.
+  const prefsRef = useRef({ prefs, theme });
+  prefsRef.current = { prefs, theme };
 
   const updatePref = <K extends keyof ReaderPrefs>(key: K, value: ReaderPrefs[K]) => {
     setPrefs((prev) => ({ ...prev, [key]: value }));
@@ -393,11 +497,62 @@ export const ReaderView: React.FC<Props> = ({
   const showPdfPage = (pageNum: number) => {
     if (!pdfDocRef.current) return;
     highlights.dismiss();
+    noteMoved();
     setPdfPage(pageNum);
     savePdfProgress(pdfDocRef.current, pageNum);
   };
 
+  const percentRef = useRef(percent);
+  percentRef.current = percent;
+  const pdfPageRef = useRef(pdfPage);
+  pdfPageRef.current = pdfPage;
+  const [places, setPlaces] = useState<Place[]>([]);
+  // Set by a jump until the reader turns a page. More jumps meanwhile keep the first place.
+  const [justJumped, setJustJumped] = useState(false);
+  const jumpRef = useRef({ active: false, at: 0 });
+
+  const rememberPlace = () => {
+    const jump = jumpRef.current;
+    if (!jump.active) {
+      const target = book.format === 'pdf' ? pdfPageRef.current : viewRef.current?.lastLocation?.cfi;
+      if (target) setPlaces((list) => [...list.slice(-19), { target, percent: percentRef.current }]);
+    }
+    jumpRef.current = { active: true, at: Date.now() };
+    setJustJumped(true);
+  };
+
+  const noteMoved = () => {
+    // A jump settles over a moment, and may move the page more than once.
+    if (!jumpRef.current.active || Date.now() - jumpRef.current.at < 1500) return;
+    jumpRef.current.active = false;
+    setJustJumped(false);
+  };
+
+  const goBack = () => {
+    const place = places[places.length - 1];
+    if (!place) return;
+    setPlaces(places.slice(0, -1));
+    jumpRef.current.active = false;
+    setJustJumped(false);
+    if (typeof place.target === 'number') showPdfPage(place.target);
+    else void viewRef.current?.goTo(place.target);
+  };
+
+  const jumpTo = (target: string | number) => {
+    rememberPlace();
+    hideChrome();
+    if (book.format === 'pdf') showPdfPage(Number(target));
+    else void viewRef.current?.goTo(target);
+  };
+
+  const seek = (fraction: number) => {
+    rememberPlace();
+    if (book.format === 'pdf') showPdfPage(Math.min(pdfTotal, Math.max(1, Math.round(fraction * pdfTotal))));
+    else void viewRef.current?.goToFraction(Math.min(0.9999, fraction));
+  };
+
   const goToHighlight = (ann: AnnotationRecord) => {
+    rememberPlace();
     hideChrome();
     if (book.format === 'pdf') {
       const page = ann.page || Math.max(1, Math.round((ann.percent || 0) * pdfTotal));
@@ -428,9 +583,7 @@ export const ReaderView: React.FC<Props> = ({
   };
 
   const closePanels = () => {
-    setShowAppearance(false);
-    setShowToc(false);
-    setShowHighlights(false);
+    setPanel(null);
   };
 
   const hideChrome = () => {
@@ -438,8 +591,121 @@ export const ReaderView: React.FC<Props> = ({
     setChromeVisible(false);
   };
 
+  const toggleChrome = (next: Panel) => setPanel((cur) => (cur === next ? null : next));
+
+  const isOnPage = (mark: AnnotationRecord): boolean => {
+    if (book.format === 'pdf') return mark.page === pdfPage;
+    const view = viewRef.current;
+    const here = view?.lastLocation;
+    const shown = view?.renderer?.getContents?.()[0];
+    if (!here || !shown) return false;
+    if (mark.cfi_range && mark.cfi_range === here.cfi) return true;
+    if (!here.range) return false;
+    try {
+      let at: Range | Element | null = null;
+      if (mark.cfi_range) {
+        const { index, anchor } = view.resolveCFI(mark.cfi_range);
+        if (index === shown.index) at = anchor(shown.doc);
+      } else if (sectionFromXPointer(mark.pos0) === shown.index) {
+        at = rangeFromXPointer(shown.doc, mark.pos0);
+      }
+      if (!at) return false;
+      return 'startContainer' in at
+        ? here.range.comparePoint(at.startContainer, at.startOffset) === 0
+        : here.range.intersectsNode(at);
+    } catch {
+      return false;
+    }
+  };
+
+  const bookmarks = useMemo(() => visibleBookmarks(annotations), [annotations]);
+  const pageBookmarks = useMemo(() => bookmarks.filter(isOnPage), [bookmarks, turns, pdfPage]);
+
+  const removeBookmark = (mark: AnnotationRecord) => onSaveAnnotation(reviseAnnotation(mark, { deleted: true }));
+
+  const toggleBookmark = async () => {
+    if (pageBookmarks.length > 0) {
+      pageBookmarks.forEach(removeBookmark);
+      return;
+    }
+    const pdf = book.format === 'pdf';
+    const view = viewRef.current;
+    const cfi: string | null = pdf ? null : view?.lastLocation?.cfi || null;
+    if (!pdf && !cfi) return;
+    const range: Range | undefined = pdf ? undefined : view.lastLocation.range;
+    const index = view?.renderer?.getContents?.()[0]?.index;
+    const id = await annotationId(book.id, 'bookmark', cfi || `page:${pdfPage}`);
+    const previous = annotations.find((a) => a.id === id);
+    const now = Math.floor(Date.now() / 1000);
+    onSaveAnnotation({
+      id,
+      book_id: book.id,
+      type: 'bookmark',
+      chapter: pdf ? null : chapter || null,
+      page: pdf ? pdfPage : null,
+      percent: Math.min(1, Math.max(0, percent)),
+      cfi_range: cfi,
+      // The position KOReader opens it at. Other formats are laid out differently there.
+      pos0: range && book.format === 'epub' ? xpointerFor(range.startContainer, range.startOffset, index) : null,
+      ...(pdf ? { pdf: { page: pdfPage } } : {}),
+      text: pdf ? `Page ${pdfPage}` : cleanText(range?.toString() || '').slice(0, 100),
+      note: null,
+      created_at: now,
+      updated_at: previous ? Math.max(now, previous.updated_at + 1) : now,
+      deleted: false,
+    });
+  };
+
+  const openBookmark = async (mark: AnnotationRecord) => {
+    if (book.format === 'pdf') return jumpTo(Math.min(pdfTotal, mark.page || 1));
+    if (mark.cfi_range) return jumpTo(mark.cfi_range);
+    const view = viewRef.current;
+    const section = sectionFromXPointer(mark.pos0);
+    try {
+      const doc = section != null ? await view.book.sections[section].createDocument() : null;
+      const range = doc && rangeFromXPointer(doc, mark.pos0);
+      if (range) return jumpTo(view.getCFI(section, range));
+    } catch (e) {
+      console.warn('Could not find bookmark', e);
+    }
+    hideChrome();
+    seek(mark.percent || 0);
+  };
+
+  const pace = useMemo(() => secondsPerBook(sessions), [sessions]);
+  const timeLeft = useMemo(() => {
+    const bookSeconds = pace ?? (estimate && percent < 1 ? (estimate * 60) / (1 - percent) : null);
+    if (!bookSeconds) return '';
+    const end = chapterEnd(contents, tocId);
+    const parts = [`${formatTimeLeft((1 - percent) * bookSeconds)} left in book`];
+    if (end != null && end < 1 && end > percent) {
+      parts.unshift(`${formatTimeLeft((end - percent) * bookSeconds)} left in chapter`);
+    }
+    return parts.join(' · ');
+  }, [pace, estimate, percent, contents, tocId]);
+
+  const labelAt = (fraction: number): string => {
+    if (book.format === 'pdf') return `Page ${Math.max(1, Math.round(fraction * pdfTotal))} of ${pdfTotal}`;
+    const at = [...contents].reverse().find((c) => c.start != null && c.start <= fraction + 1e-6);
+    return `${(fraction * 100).toFixed(1)}%${at?.label ? ` · ${at.label}` : ''}`;
+  };
+
+  const xray = useMemo(
+    () => (xrayFile ? visibleXRay(xrayFile, contents, percent) : null),
+    [xrayFile, contents, percent],
+  );
+  const metaLanguage = viewRef.current?.book?.metadata?.language;
+  const language = String((Array.isArray(metaLanguage) ? metaLanguage[0] : metaLanguage) || book.language || 'en')
+    .toLowerCase()
+    .split(/[-_]/)[0];
+
   const handleTapRef = useRef<(x: number) => void>(() => {});
   handleTapRef.current = (x: number) => {
+    if (lookup || footnote) {
+      setLookup(null);
+      closeFootnote();
+      return;
+    }
     if (highlightsRef.current.popover) {
       highlightsRef.current.dismiss();
       return;
@@ -498,7 +764,11 @@ export const ReaderView: React.FC<Props> = ({
     const target = e.target as HTMLElement | null;
     const tag = target?.tagName?.toLowerCase();
     if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) return;
-    if (e.key === 'Escape') highlightsRef.current.dismiss();
+    if (e.key === 'Escape') {
+      highlightsRef.current.dismiss();
+      setLookup(null);
+      closeFootnote();
+    }
 
     if (e.key === 'ArrowRight') {
       e.preventDefault();
@@ -521,22 +791,20 @@ export const ReaderView: React.FC<Props> = ({
 
   const listed = visibleHighlights(annotations);
 
-  const themeBg =
-    prefs.theme === 'light'
-      ? 'bg-white text-slate-900'
-      : prefs.theme === 'sepia'
-        ? 'bg-[#f4ecd8] text-[#433422]'
-        : 'bg-[#090d16] text-slate-100';
-
-  const pdfFilter =
-    prefs.theme === 'dark'
-      ? 'invert(0.92) hue-rotate(180deg)'
-      : prefs.theme === 'sepia'
-        ? 'sepia(0.35)'
-        : 'none';
+  const pdfFilter = {
+    light: 'none',
+    sepia: 'sepia(0.35)',
+    dark: 'invert(0.92) hue-rotate(180deg)',
+    black: 'invert(1) hue-rotate(180deg)',
+  }[theme];
+  const surface = { backgroundColor: palette.bg, color: palette.fg, colorScheme: palette.scheme };
+  const barButton = (active = false) =>
+    `rounded-lg p-2 hover:bg-slate-500/15 ${active ? 'bg-emerald-500/20 text-emerald-500' : ''}`;
+  const lastPlace = places[places.length - 1];
+  const backLabel = lastPlace ? `Back to ${(lastPlace.percent * 100).toFixed(0)}%` : null;
 
   return (
-    <div className={`fixed inset-0 z-40 ${themeBg}`}>
+    <div style={surface} className="fixed inset-0 z-40">
       <div className="absolute inset-0 overflow-auto" onClick={onPdfClick}>
         {loading && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-inherit/80">
@@ -573,54 +841,62 @@ export const ReaderView: React.FC<Props> = ({
       {chromeVisible && (
         <div className="pointer-events-none absolute inset-0 z-30 flex flex-col">
           <header
-            className={`pointer-events-auto relative flex items-center justify-between border-b border-slate-500/20 px-4 py-2.5 shadow-lg ${themeBg}`}
+            style={surface}
+            className="pointer-events-auto relative z-10 flex items-center justify-between gap-2 border-b border-slate-500/20 px-2 py-2.5 shadow-lg sm:px-4"
           >
-            <div className="flex items-center gap-3">
-              <button onClick={onClose} className="rounded-lg p-1.5 hover:bg-slate-500/15">
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+              <button onClick={onClose} className="rounded-lg p-1.5 hover:bg-slate-500/15" title="Back to library">
                 <ArrowLeft className="h-5 w-5" />
               </button>
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-sm font-semibold line-clamp-1">{book.title}</h2>
-                <p className="text-xs opacity-70">
+                <p className="text-xs opacity-70 line-clamp-1">
                   {chapter ? `${chapter} · ` : ''}
                   {(percent * 100).toFixed(1)}%
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              {toc.length > 0 && (
-                <button onClick={() => setShowToc((s) => !s)} className="rounded-lg p-2 hover:bg-slate-500/15" title="Table of Contents">
-                  <List className="h-4 w-4" />
-                </button>
-              )}
+            <div className="flex shrink-0 items-center sm:gap-1.5">
               <button
-                onClick={() => setShowHighlights((s) => !s)}
-                className={`rounded-lg p-2 hover:bg-slate-500/15 ${showHighlights ? 'bg-emerald-500/20 text-emerald-500' : ''}`}
-                title="Highlights"
+                onClick={() => toggleChrome('contents')}
+                className={barButton(panel === 'contents')}
+                title={xray ? 'Contents, bookmarks and X-Ray' : 'Contents and bookmarks'}
               >
+                <List className="h-4 w-4" />
+              </button>
+              <button onClick={() => toggleChrome('search')} className={barButton(panel === 'search')} title="Search in this book">
+                <Search className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => void toggleBookmark()}
+                aria-pressed={pageBookmarks.length > 0}
+                className={barButton()}
+                title={pageBookmarks.length > 0 ? 'Remove bookmark' : 'Bookmark this page'}
+              >
+                <Bookmark className={`h-4 w-4 ${pageBookmarks.length > 0 ? 'fill-current text-emerald-500' : ''}`} />
+              </button>
+              <button onClick={() => toggleChrome('highlights')} className={barButton(panel === 'highlights')} title="Highlights">
                 <Highlighter className="h-4 w-4" />
               </button>
               <button
-                onClick={() => setShowAppearance((s) => !s)}
-                className={`rounded-lg p-2 hover:bg-slate-500/15 ${showAppearance ? 'bg-emerald-500/20 text-emerald-500' : ''}`}
+                onClick={() => toggleChrome('appearance')}
+                className={barButton(panel === 'appearance')}
                 title="Reader Appearance & Typography"
               >
                 <Type className="h-4 w-4" />
               </button>
               <button
-                onClick={() =>
-                  updatePref('theme', prefs.theme === 'dark' ? 'sepia' : prefs.theme === 'sepia' ? 'light' : 'dark')
-                }
-                className="rounded-lg p-2 hover:bg-slate-500/15"
-                title={`Theme: ${prefs.theme} (click to cycle)`}
+                onClick={() => updatePref('theme', palette.scheme === 'dark' ? 'sepia' : theme === 'sepia' ? 'light' : 'dark')}
+                className={`${barButton()} hidden sm:block`}
+                title={`Theme: ${theme} (click to cycle)`}
               >
-                {prefs.theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                {palette.scheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </button>
               {canFullscreen && (
                 <button
                   onClick={toggleFullscreen}
-                  className="rounded-lg p-2 hover:bg-slate-500/15"
+                  className={barButton()}
                   title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
                 >
                   {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
@@ -628,221 +904,36 @@ export const ReaderView: React.FC<Props> = ({
               )}
             </div>
 
-            {showAppearance && (
-              <div className="absolute right-4 top-14 z-30 w-72 space-y-4 rounded-xl border border-slate-700/60 bg-slate-900 p-4 text-slate-100 shadow-2xl">
-                <div>
-                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Status</p>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {PICKABLE_STATUSES.map((st) => (
-                      <button
-                        key={st.id}
-                        onClick={() => {
-                          setStatus(st.id);
-                          onSetStatus([book.id], st.id);
-                        }}
-                        className={`rounded-lg border px-2 py-1.5 text-xs font-medium transition ${
-                          status === st.id
-                            ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
-                            : 'border-slate-700 bg-slate-800/60 text-slate-300 hover:border-slate-600'
-                        }`}
-                      >
-                        {st.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Theme</p>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {(
-                      [
-                        ['light', 'Light'],
-                        ['sepia', 'Sepia'],
-                        ['dark', 'Dark'],
-                      ] as const
-                    ).map(([t, label]) => (
-                      <button
-                        key={t}
-                        onClick={() => updatePref('theme', t)}
-                        className={`rounded-lg border px-2 py-1.5 text-xs font-medium transition ${
-                          prefs.theme === t
-                            ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
-                            : 'border-slate-700 bg-slate-800/60 text-slate-300 hover:border-slate-600'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Font Style</p>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {(
-                      [
-                        ['serif', 'Serif'],
-                        ['sans', 'Sans'],
-                        ['mono', 'Mono'],
-                        ['publisher', 'Publisher'],
-                      ] as const
-                    ).map(([f, label]) => (
-                      <button
-                        key={f}
-                        onClick={() => updatePref('fontFamily', f)}
-                        className={`rounded-lg border px-2 py-1.5 text-xs font-medium transition ${
-                          prefs.fontFamily === f
-                            ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
-                            : 'border-slate-700 bg-slate-800/60 text-slate-300 hover:border-slate-600'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-slate-300">Font Size</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => updatePref('fontSize', Math.max(12, prefs.fontSize - 2))}
-                      className="rounded border border-slate-700 px-2.5 py-0.5 text-xs hover:bg-slate-800"
-                    >
-                      A-
-                    </button>
-                    <span className="w-10 text-center text-xs font-medium">{prefs.fontSize}px</span>
-                    <button
-                      onClick={() => updatePref('fontSize', Math.min(32, prefs.fontSize + 2))}
-                      className="rounded border border-slate-700 px-2.5 py-0.5 text-xs hover:bg-slate-800"
-                    >
-                      A+
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-slate-300">Line Spacing</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => updatePref('lineHeight', Math.max(1.1, Number((prefs.lineHeight - 0.1).toFixed(1))))}
-                      className="rounded border border-slate-700 px-2.5 py-0.5 text-xs hover:bg-slate-800"
-                    >
-                      -
-                    </button>
-                    <span className="w-10 text-center text-xs font-medium">{prefs.lineHeight.toFixed(1)}</span>
-                    <button
-                      onClick={() => updatePref('lineHeight', Math.min(2.4, Number((prefs.lineHeight + 0.1).toFixed(1))))}
-                      className="rounded border border-slate-700 px-2.5 py-0.5 text-xs hover:bg-slate-800"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Margins</p>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {(
-                      [
-                        ['narrow', 'Narrow'],
-                        ['medium', 'Medium'],
-                        ['wide', 'Wide'],
-                      ] as const
-                    ).map(([m, label]) => (
-                      <button
-                        key={m}
-                        onClick={() => updatePref('margin', m)}
-                        className={`rounded-lg border px-2 py-1.5 text-xs font-medium transition ${
-                          prefs.margin === m
-                            ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
-                            : 'border-slate-700 bg-slate-800/60 text-slate-300 hover:border-slate-600'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Layout</p>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {(
-                      [
-                        ['paginated', 'Paginated'],
-                        ['scrolled', 'Scrolled'],
-                      ] as const
-                    ).map(([fl, label]) => (
-                      <button
-                        key={fl}
-                        onClick={() => updatePref('flow', fl)}
-                        className={`rounded-lg border px-2 py-1.5 text-xs font-medium transition ${
-                          prefs.flow === fl
-                            ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
-                            : 'border-slate-700 bg-slate-800/60 text-slate-300 hover:border-slate-600'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {prefs.flow === 'paginated' && (
-                  <div>
-                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Columns</p>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {(
-                        [
-                          ['1', '1 Col'],
-                          ['2', '2 Cols'],
-                          ['3', '3 Cols'],
-                        ] as const
-                      ).map(([col, label]) => (
-                        <button
-                          key={col}
-                          onClick={() => updatePref('columns', col)}
-                          className={`rounded-lg border px-2 py-1.5 text-xs font-medium transition ${
-                            prefs.columns === col
-                              ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
-                              : 'border-slate-700 bg-slate-800/60 text-slate-300 hover:border-slate-600'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+            {panel === 'appearance' && (
+              <AppearancePanel
+                prefs={prefs}
+                onChange={updatePref}
+                status={status}
+                onStatus={(next) => {
+                  setStatus(next);
+                  onSetStatus([book.id], next);
+                }}
+                pdf={book.format === 'pdf'}
+              />
             )}
           </header>
 
           <div className="relative flex-1">
-            {showToc && (
-              <aside className="pointer-events-auto absolute bottom-0 left-0 top-0 w-72 max-w-[85vw] overflow-y-auto border-r border-slate-800/40 bg-slate-900/95 p-4 text-slate-100 shadow-2xl">
-                <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Contents</h3>
-                <ul className="space-y-1.5">
-                  {toc.map((item, idx) => (
-                    <li key={idx}>
-                      <button
-                        onClick={() => {
-                          viewRef.current?.goTo(item.href);
-                          hideChrome();
-                        }}
-                        className="w-full rounded px-2 py-1 text-left text-xs hover:bg-slate-800"
-                      >
-                        {item.label}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </aside>
+            {panel === 'contents' && (
+              <ContentsPanel
+                contents={contents}
+                currentId={tocId}
+                bookmarks={bookmarks}
+                xray={xray}
+                onOpenItem={(item) => item.href && jumpTo(item.href)}
+                onOpenBookmark={(mark) => void openBookmark(mark)}
+                onDeleteBookmark={removeBookmark}
+              />
             )}
 
-            {showHighlights && (
+            {panel === 'search' && <SearchPanel search={search} onOpen={(hit) => jumpTo(hit.target)} />}
+
+            {panel === 'highlights' && (
               <aside className="pointer-events-auto absolute bottom-0 right-0 top-0 w-80 max-w-full overflow-y-auto border-l border-slate-700/60 bg-slate-900 p-4 text-slate-100 shadow-2xl">
                 <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Highlights ({listed.length})
@@ -865,22 +956,68 @@ export const ReaderView: React.FC<Props> = ({
               </aside>
             )}
           </div>
+
+          {!loading && !errorMsg && (
+            <ReaderFooter
+              background={palette.bg}
+              color={palette.fg}
+              percent={percent}
+              rtl={viewRef.current?.book?.dir === 'rtl'}
+              pages={book.format === 'pdf' ? pdfTotal : undefined}
+              timeLeft={timeLeft}
+              labelAt={labelAt}
+              onSeek={seek}
+              backLabel={backLabel}
+              onBack={goBack}
+              onListen={
+                canReadAloud && book.format !== 'pdf' && book.format !== 'cbz' && readAloud.state === 'off'
+                  ? () => {
+                      hideChrome();
+                      readAloud.play();
+                    }
+                  : undefined
+              }
+            />
+          )}
+        </div>
+      )}
+
+      {(readAloud.state !== 'off' || (!chromeVisible && justJumped && backLabel)) && (
+        <div className={`pointer-events-none absolute inset-x-0 z-20 ${chromeVisible ? 'bottom-24' : 'bottom-2'}`}>
+          {!chromeVisible && justJumped && backLabel && (
+            <button
+              onClick={goBack}
+              className="pointer-events-auto mx-auto mb-3 flex items-center gap-1.5 rounded-full border border-slate-700/60 bg-slate-900 px-4 py-2 text-xs font-medium text-slate-100 shadow-2xl"
+            >
+              <Undo2 className="h-4 w-4" />
+              {backLabel}
+            </button>
+          )}
+          {readAloud.state !== 'off' && (
+            <SpeechBar
+              speech={readAloud}
+              rate={prefs.speechRate}
+              voice={prefs.speechVoice}
+              onRate={(v) => updatePref('speechRate', v)}
+              onVoice={(v) => updatePref('speechVoice', v)}
+            />
+          )}
         </div>
       )}
 
       {/* Phones turn pages by tapping, so the arrows are only for mouse users. */}
-      {chromeVisible && !showToc && !showHighlights && (
+      {chromeVisible && panel === null && (
         <>
           <button
             onClick={goPrev}
-            className="absolute bottom-6 left-6 z-30 rounded-full bg-slate-900/80 p-3 text-slate-100 shadow-lg hover:bg-slate-800 [@media(pointer:coarse)]:hidden"
+            className="absolute bottom-28 left-6 z-30 rounded-full bg-slate-900/80 p-3 text-slate-100 shadow-lg hover:bg-slate-800 [@media(pointer:coarse)]:hidden"
             title="Previous Page"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
           <button
             onClick={goNext}
-            className="absolute bottom-6 right-6 z-30 rounded-full bg-slate-900/80 p-3 text-slate-100 shadow-lg hover:bg-slate-800 [@media(pointer:coarse)]:hidden"
+            className="absolute bottom-28 right-6 z-30 rounded-full bg-slate-900/80 p-3 text-slate-100 shadow-lg hover:bg-slate-800 [@media(pointer:coarse)]:hidden"
             title="Next Page"
           >
             <ChevronRight className="h-5 w-5" />
@@ -889,6 +1026,44 @@ export const ReaderView: React.FC<Props> = ({
       )}
 
       {highlights.popover && <HighlightPopover key={highlights.popover.id} {...highlights.popover} />}
+
+      {lookup && (
+        <LookupSheet
+          key={lookup}
+          term={lookup}
+          language={language}
+          xray={xray ? findXRay(xray, lookup) : []}
+          onClose={() => setLookup(null)}
+        />
+      )}
+
+      {/* Always here, since a note can only be laid out inside the page. */}
+      <div
+        role="dialog"
+        aria-label="Footnote"
+        aria-hidden={!footnote}
+        style={surface}
+        className={`fixed inset-x-0 bottom-0 z-40 mx-auto flex h-[40vh] max-w-xl flex-col rounded-t-2xl border border-slate-500/30 shadow-2xl ${
+          footnote ? '' : 'pointer-events-none invisible'
+        }`}
+      >
+        <div className="flex items-center justify-between border-b border-slate-500/20 px-4 py-2 text-xs">
+          <button
+            onClick={() => {
+              const href = footnote?.href;
+              closeFootnote();
+              if (href) jumpTo(href);
+            }}
+            className="rounded-lg px-2 py-1.5 hover:bg-slate-500/15"
+          >
+            Go to note
+          </button>
+          <button onClick={closeFootnote} className="rounded-lg p-1.5 hover:bg-slate-500/15" title="Close">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div ref={footnoteHostRef} className="min-h-0 flex-1" />
+      </div>
     </div>
   );
 };

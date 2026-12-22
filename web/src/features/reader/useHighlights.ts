@@ -32,6 +32,7 @@ interface Options {
   pdfPage: number | null;
   percent: number;
   chapter: string;
+  onLookUp: (term: string) => void;
 }
 
 /** A range inside the book's frame, as viewport coordinates of the outer page. */
@@ -251,6 +252,11 @@ export function useHighlights(options: Options) {
       anchor: selection.anchor,
       onColor: (color: string) => void create(selection, color, null),
       onNote: (note: string) => void create(selection, 'yellow', note || null),
+      onLookUp: () => {
+        options.onLookUp(selection.text);
+        selection.clear();
+        setOpen(null);
+      },
       onCopy: () => {
         void navigator.clipboard?.writeText(selection.text);
         selection.clear();

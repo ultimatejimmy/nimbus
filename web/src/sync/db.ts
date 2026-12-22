@@ -1,5 +1,6 @@
 import Dexie, { Table } from 'dexie';
 import { scopedName } from '../cloud/accounts';
+import type { XRayFile } from '../features/reader/xray';
 import {
   AnnotationRecord,
   BookCatalogEntry,
@@ -40,6 +41,7 @@ export class NimbusDB extends Dexie {
   annotations!: Table<{ book_id: string; items: AnnotationRecord[] }, string>;
   sessions!: Table<{ id: string; session: ReadingSession }, string>;
   pendingQueue!: Table<PendingSyncOp, number>;
+  xray!: Table<{ book_id: string; file: XRayFile }, string>;
 
   constructor(name = scopedName(DB_NAME)) {
     super(name);
@@ -52,6 +54,7 @@ export class NimbusDB extends Dexie {
       sessions: 'id',
       pendingQueue: '++id, kind, created_at',
     });
+    this.version(2).stores({ xray: 'book_id' });
   }
 }
 

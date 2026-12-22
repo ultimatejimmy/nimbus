@@ -17,7 +17,7 @@ Accounts.KEYS = { "provider", "remote_root", "match_cloud_folders", "match_cloud
 -- The files each account keeps for itself.
 Accounts.FILES = {
     "catalog_cache.json", "catalog_cache.lua", "book_links.lua", "local_state.lua", "queue.lua",
-    "annotations_state.lua", "bookinfo_state.lua", "organized.lua", "organize_declined.lua",
+    "annotations_state.lua", "bookinfo_state.lua", "xray_state.lua", "organized.lua", "organize_declined.lua",
     "local_books_cache.json", "local_books_cache.lua",
 }
 

@@ -23,6 +23,7 @@ local Merge = require("nimbus_merge")
 local Sync = require("nimbus_sync")
 local Annotations = require("nimbus_annotations")
 local BookInfo = require("nimbus_bookinfo")
+local XRay = require("nimbus_xray")
 local KOSync = require("nimbus_kosync")
 local UILibrary = require("nimbus_ui_library")
 local Widgets = require("nimbus_ui_widgets")
@@ -653,6 +654,7 @@ function Nimbus:syncOpenBook(interactive, woken, read_at, secondary)
     local known_id = cfg.sync_book_info and cloud_ok
         and Matcher.resolve(filepath, (Sync.loadCachedCatalog()), props) or nil
     local synced_cover = known_id and BookInfo.syncedCover(self.ui, known_id) or nil
+    local xray_job = cfg.sync_book_info and cloud_ok and self:prepareXRay(filepath) or nil
 
     Sync.runInBackground(function()
         local pmd5 = pmd5_hint or Hash.partialMD5(filepath)
@@ -737,6 +739,7 @@ function Nimbus:syncOpenBook(interactive, woken, read_at, secondary)
                         Sync.saveLocalState(st)
                         Sync.uploadDeviceProgress(st.progress)
                     end
+                    XRay.upload(book_id, xray_job)
                 elseif not kosync_ok then
                     not_in_cloud = true
                 end
@@ -881,6 +884,13 @@ function Nimbus:syncBookInfo(book_id, shards)
     end
 end
 
+--- What is needed to share the open book's X-Ray data, or nil when there is none.
+function Nimbus:prepareXRay(filepath)
+    local ok, job = pcall(XRay.prepare, self.ui, filepath)
+    if ok then return job end
+    Logger.warn("Could not read X-Ray data: " .. tostring(job))
+end
+
 function Nimbus:onReaderReady()
     return self:forEachBookAccount(function(plugin, secondary)
         return plugin:openedBook(secondary)
@@ -953,6 +963,7 @@ function Nimbus:closingBook(secondary)
     local cloud_ok = Cloud.isConfigured()
     local kosync_ok = (not secondary) and self:useKOSyncBridge(cfg, self:getExternalSync())
 
+    local xray_job = cfg.sync_book_info and cloud_ok and self:prepareXRay(filepath) or nil
     -- Read the highlights now, while the document is still open.
     if cloud_ok and (cfg.sync_highlights or cfg.sync_book_info) then
         local book_id = Matcher.resolve(filepath, (Sync.loadCachedCatalog()), props)
@@ -966,11 +977,12 @@ function Nimbus:closingBook(secondary)
         Sync.runInBackground(function()
             local pmd5 = pmd5_hint or Hash.partialMD5(filepath)
             local_prog.partial_md5 = local_prog.partial_md5 or pmd5
-            local upload_progress = nil
+            local upload_progress, xray_book_id = nil, nil
             if cloud_ok then
                 local cached_cat, merged_prog = Sync.loadCachedCatalog()
                 local book_id = Matcher.resolve(filepath, cached_cat, props)
                 if book_id then
+                    xray_book_id = book_id
                     local_prog.book_id = book_id
                     local_prog.device_id = cfg.device_id
                     local st = Sync.loadLocalState()
@@ -988,6 +1000,7 @@ function Nimbus:closingBook(secondary)
             if cloud_ok then
                 Sync.uploadDeviceAnnotations()
                 Sync.uploadDeviceBookInfo()
+                XRay.upload(xray_book_id, xray_job)
             end
             if kosync_ok and moved then
                 KOSync.pushProgress(filepath, props, local_prog)

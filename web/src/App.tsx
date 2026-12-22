@@ -30,6 +30,7 @@ import { upsertAnnotation } from './features/reader/highlights';
 import { SettingsView } from './features/settings/SettingsView';
 import { StatsView } from './features/stats/StatsView';
 import { deleteAccountData } from './sync/accountData';
+import { loadXRay } from './sync/xrayData';
 import { db } from './sync/db';
 import { ReadingStatus, withStatus } from './sync/readingStatus';
 import { upsertSession } from './sync/sessionOutbox';
@@ -317,6 +318,9 @@ export function App() {
     onChanged: loadFromIndexedDB,
   });
 
+  const activeId = activeBook?.book.id;
+  const activeSessions = useMemo(() => sessions.filter((s) => s.book_id === activeId), [sessions, activeId]);
+
   const store = loadStore();
   const accountName = store.accounts.length > 1 ? account?.name : undefined;
   const addAccount = () => {
@@ -549,6 +553,8 @@ export function App() {
           fileBlob={activeBook.blob}
           initialProgress={progressByBook[activeBook.book.id]}
           annotations={annotationsByBook[activeBook.book.id] || []}
+          sessions={activeSessions}
+          onLoadXRay={(id) => loadXRay(fs, id)}
           onSaveProgress={handleSaveProgress}
           onSetStatus={handleSetStatus}
           onSaveAnnotation={handleSaveAnnotation}

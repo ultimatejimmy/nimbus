@@ -31,6 +31,7 @@ Under the user-configured root directory (default: `/Nimbus`):
             ├── annotations.json              # Map: book_id -> array of highlights/notes/tombstones
             ├── bookinfo.json                 # Map: book_id -> rating/review/details/cover records
             ├── covers/                       # Custom cover images named <book_id>.<ext>
+            ├── xray/                         # X-Ray plugin data named <book_id>.json
             └── sessions/
                 └── YYYY-MM.json              # Monthly reading sessions shard
 ```
@@ -125,6 +126,14 @@ Written by the KOReader plugin: `{ version, device_id, updated_at, books: { <boo
 - A cover's image is at `_sync/devices/<device_slug>/covers/<book_id>.<ext>` of the device whose record wins.
 
 Sidecar files themselves are never uploaded.
+
+### E. X-Ray Data (`xray/<book_id>.json`)
+
+Written by the KOReader plugin when the separate X-Ray plugin has data for a book, and only read by the web reader.
+
+- `toc` is KOReader's flattened table of contents as `{ title, percent }`. Every `chapter_index` (1-based) refers to it.
+- `characters`, `locations`, `terms` and `historical_figures` hold the entries. `visible_from`, `alias_visible_from` and `states[]` say where in the book each part may be shown. Without `visible_from` an entry is visible from the start.
+- The newest `updated_at` wins. Files from other devices only add names it lacks, and only when their `toc` titles match.
 
 ---
 

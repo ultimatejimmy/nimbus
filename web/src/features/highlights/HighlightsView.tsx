@@ -26,7 +26,7 @@ export const HighlightsView: React.FC<Props> = ({ books, annotationsByBook }) =>
       const book = bookMap.get(bid);
       if (!book) continue;
       for (const ann of list) {
-        if (ann.deleted) continue;
+        if (ann.deleted || ann.type === 'bookmark') continue;
         if (
           !q ||
           (ann.text || '').toLowerCase().includes(q) ||
@@ -88,7 +88,7 @@ export const HighlightsView: React.FC<Props> = ({ books, annotationsByBook }) =>
         >
           <option value="all">All Books</option>
           {books
-            .filter((b) => (annotationsByBook[b.id] || []).some((a) => !a.deleted))
+            .filter((b) => (annotationsByBook[b.id] || []).some((a) => !a.deleted && a.type !== 'bookmark'))
             .map((b) => (
               <option key={b.id} value={b.id}>
                 {b.title}
