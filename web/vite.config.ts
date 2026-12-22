@@ -13,6 +13,9 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
+        // The voice test is a separate page: not downloaded with the app, and not answered by it.
+        globIgnores: ['voice-test/**'],
+        navigateFallbackDenylist: [/\/voice-test\//],
         // Reading fonts are kept once used, instead of every font being downloaded up front.
         runtimeCaching: [
           {
