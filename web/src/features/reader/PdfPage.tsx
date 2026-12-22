@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnnotationRecord } from '../../cloud/types';
-import type { Anchor } from './HighlightPopover';
+import type { Anchor } from './popoverPlacement';
 import { cancelTouchToSearch, cleanText, colorCss, findTextRanges, pickRange, visibleHighlights } from './highlights';
 
 export interface PdfSelection {

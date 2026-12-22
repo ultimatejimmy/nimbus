@@ -1,13 +1,7 @@
 import React, { useState } from 'react';
 import { BookA, Copy, StickyNote, Trash2 } from 'lucide-react';
 import { HIGHLIGHT_COLORS } from './highlights';
-
-/** Where the passage sits on screen, in viewport pixels. */
-export interface Anchor {
-  x: number;
-  top: number;
-  bottom: number;
-}
+import { Anchor, popoverTop } from './popoverPlacement';
 
 interface Props {
   anchor: Anchor;
@@ -29,9 +23,10 @@ export const HighlightPopover: React.FC<Props> = ({ anchor, color, note, onDelet
 
   const left = Math.max(8, Math.min(window.innerWidth - WIDTH - 8, anchor.x - WIDTH / 2));
   const height = editing ? 170 : note ? 100 : 52;
-  // Above the passage, or below it when there is no room.
-  const top =
-    anchor.top - height - 8 > 8 ? anchor.top - height - 8 : Math.min(window.innerHeight - height - 8, anchor.bottom + 12);
+  // A fresh selection on a touch screen also has the phone's own toolbar beside it.
+  const [phoneToolbar] = useState(() => !onDelete && window.matchMedia('(pointer: coarse)').matches);
+  // The keyboard takes the lower half of the screen, and the phone's toolbar goes away.
+  const top = phoneToolbar && editing ? 8 : popoverTop(anchor, height, window.innerHeight, phoneToolbar);
 
   return (
     <div

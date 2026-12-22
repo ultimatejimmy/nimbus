@@ -1,7 +1,7 @@
 import { RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { AnnotationRecord } from '../../cloud/types';
 import { annotationId } from '../../sync/hasher';
-import type { Anchor } from './HighlightPopover';
+import type { Anchor } from './popoverPlacement';
 import type { PdfSelection } from './PdfPage';
 import {
   cleanText,
