@@ -47,6 +47,8 @@ export class NimbusDB extends Dexie {
   /** The newest record of each field from every device's bookinfo.json. */
   bookinfo!: Table<{ book_id: string; fields: BookInfoFields }, string>;
   pendingEdits!: Table<PendingEdit, string>;
+  /** Copies of the files under _sync, so a sync only downloads those that changed. */
+  syncFiles!: Table<{ key: string; version: string; data: unknown }, string>;
 
   constructor(name = scopedName(DB_NAME)) {
     super(name);
@@ -61,6 +63,7 @@ export class NimbusDB extends Dexie {
     });
     this.version(2).stores({ xray: 'book_id' });
     this.version(3).stores({ bookinfo: 'book_id', pendingEdits: 'book_id' });
+    this.version(4).stores({ syncFiles: 'key' });
   }
 }
 

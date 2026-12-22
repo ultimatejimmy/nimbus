@@ -120,7 +120,7 @@ export class WebDAVWebDriver implements CloudDriver {
     const resp = await fetch(url, {
       method: 'PROPFIND',
       headers: this.headers({ Depth: '1', 'Content-Type': 'application/xml; charset=utf-8' }),
-      body: '<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/></d:prop></d:propfind>',
+      body: '<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/><d:getetag/></d:prop></d:propfind>',
     });
     if (resp.status === 404) return [];
     if (resp.status !== 207 && resp.status !== 200) throw new Error(`WebDAV PROPFIND failed (${resp.status})`);
@@ -147,6 +147,7 @@ export class WebDAVWebDriver implements CloudDriver {
         is_dir: isDir,
         size: sizeText ? Number(sizeText) : 0,
         mtime,
+        rev: r.getElementsByTagNameNS('*', 'getetag')[0]?.textContent || undefined,
       });
     }
     return entries;

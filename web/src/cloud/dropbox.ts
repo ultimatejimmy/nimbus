@@ -126,6 +126,7 @@ export class DropboxWebDriver implements CloudDriver {
           is_dir: item['.tag'] === 'folder',
           size: Number(item.size || 0),
           mtime: item.server_modified,
+          rev: item.rev,
           file_id: item.id,
         });
       }

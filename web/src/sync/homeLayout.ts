@@ -2,6 +2,7 @@ import { RootPrefixedCloudFS } from '../cloud';
 import { scopedName } from '../cloud/accounts';
 import { CloudNotFoundError } from '../cloud/types';
 import { DEFAULT_LAYOUT, HomeLayout, readLayout } from '../features/home/layout';
+import type { JsonReader } from './cachedFiles';
 import { db, enqueueSyncOp } from './db';
 
 export const HOME_KEY = 'nimbus_web_home_v1';
@@ -29,7 +30,7 @@ export function newestHome(candidates: (HomeLayout | null)[]): HomeLayout {
   return candidates.reduce<HomeLayout>((best, l) => (l && l.updated_at > best.updated_at ? l : best), DEFAULT_LAYOUT);
 }
 
-export async function fetchHome(fs: RootPrefixedCloudFS, devices: string[]): Promise<HomeLayout> {
+export async function fetchHome(fs: JsonReader, devices: string[]): Promise<HomeLayout> {
   return newestHome(
     await Promise.all(
       devices.map(async (dev) => {

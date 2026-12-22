@@ -8,10 +8,27 @@ local ok_mime, mime = pcall(require, "mime")
 local Http = require("nimbus_http")
 
 local WebDAV = {}
-local _known_dirs = {}
+local _known_dirs, _restored, _on_change = {}, false, nil
 
 function WebDAV.clearFolderCache()
-    _known_dirs = {}
+    _known_dirs, _restored, _on_change = {}, false, nil
+end
+
+--- Starts from folders an earlier job found or made. on_change(folders) is called when they change.
+function WebDAV.restoreFolders(folders, on_change)
+    _known_dirs, _restored, _on_change = folders, next(folders) ~= nil, on_change
+end
+
+local function foldersChanged()
+    if _on_change then _on_change(_known_dirs) end
+end
+
+--- Forgets folders known only from an earlier job, which may have been deleted since.
+-- @return boolean whether there were any
+local function dropRestored()
+    if not _restored then return false end
+    _known_dirs, _restored = {}, false
+    return true
 end
 
 local function base64Encode(str)
@@ -83,6 +100,7 @@ local function ensureDirSync(creds, remote_dir)
                 end
             end
             _known_dirs[cache_prefix .. acc] = true
+            foldersChanged()
         end
     end
     return true
@@ -125,6 +143,10 @@ function WebDAV.uploadString(remote_path, content_str, content_type, creds, cb)
         body = tostring(content_str or ""),
     })
     if code == 200 or code == 201 or code == 204 then return cb(true) end
+    -- Servers answer a missing folder with 409, some with 403 or 404.
+    if (code == 403 or code == 404 or code == 409) and dropRestored() then
+        return WebDAV.uploadString(remote_path, content_str, content_type, creds, cb)
+    end
     cb(false, "WebDAV PUT failed (HTTP " .. tostring(code) .. ")")
 end
 
@@ -132,6 +154,7 @@ function WebDAV.uploadFile(remote_path, local_path, creds, cb, opts)
     opts = opts or {}
     local dir = remote_path:match("^(.*)/[^/]+$")
     if dir and dir ~= "" then
+        dropRestored() -- a file is only read once, so there is no second try
         local ok_dir, err = ensureDirSync(creds, dir)
         if not ok_dir then return cb(false, err) end
     end
@@ -223,6 +246,7 @@ end
 function WebDAV.copyFile(from_path, to_path, creds, cb)
     local dir = to_path:match("^(.*)/[^/]+$")
     if dir and dir ~= "" then
+        dropRestored()
         local ok_dir, err = ensureDirSync(creds, dir)
         if not ok_dir then return cb(false, err) end
     end
@@ -300,6 +324,7 @@ function WebDAV.deletePath(remote_path, creds, cb)
                     _known_dirs[k] = nil
                 end
             end
+            foldersChanged()
         end
         return cb(true)
     end

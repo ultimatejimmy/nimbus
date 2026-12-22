@@ -168,7 +168,7 @@ export class GDriveWebDriver implements CloudDriver {
     let pageToken: string | undefined;
     do {
       const q = `'${escapeQuery(parentId)}' in parents and trashed = false`;
-      let url = `${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=nextPageToken,files(id,name,mimeType,size,modifiedTime)&orderBy=modifiedTime desc&pageSize=200`;
+      let url = `${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=nextPageToken,files(id,name,mimeType,size,modifiedTime,md5Checksum)&orderBy=modifiedTime desc&pageSize=200`;
       if (pageToken) url += `&pageToken=${encodeURIComponent(pageToken)}`;
       const resp = await fetch(url, { headers: await this.headers() });
       if (!resp.ok) throw new Error(`Google Drive list failed (${resp.status})`);
@@ -178,12 +178,16 @@ export class GDriveWebDriver implements CloudDriver {
         const dedupeKey = `${isDir ? 'd' : 'f'}:${f.name}`;
         if (seen.has(dedupeKey)) continue;
         seen.add(dedupeKey);
+        const path = norm ? `${norm}/${f.name}` : f.name;
+        // Saves looking the folder up by name when it is opened next.
+        if (isDir && !this.folderCache.has(path)) this.folderCache.set(path, f.id);
         entries.push({
           name: f.name,
-          path: norm ? `${norm}/${f.name}` : f.name,
+          path,
           is_dir: isDir,
           size: Number(f.size || 0),
           mtime: f.modifiedTime,
+          rev: f.md5Checksum,
           file_id: f.id,
         });
       }

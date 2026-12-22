@@ -172,6 +172,8 @@ local test_files = {
     "tests/nimbus_autolink_test.lua",
     "tests/nimbus_stats_import_test.lua",
     "tests/nimbus_http_test.lua",
+    "tests/nimbus_http_pool_test.lua",
+    "tests/nimbus_sync_requests_test.lua",
     "tests/nimbus_reading_sync_test.lua",
     "tests/nimbus_bookshelf_test.lua",
     "tests/nimbus_annotations_test.lua",

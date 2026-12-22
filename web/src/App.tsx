@@ -185,13 +185,13 @@ export function App() {
       if (seq !== syncSeqRef.current) return;
       setDevices(snap.devices);
       await loadFromIndexedDB();
-      void fetchGoals(fs, snap.devices).then((remote) => {
+      void fetchGoals(snap.files, snap.devices).then((remote) => {
         if (seq !== syncSeqRef.current) return;
         const next = newestGoals([loadLocalGoals(), remote]);
         storeLocalGoals(next);
         setGoals(next);
       });
-      void fetchHome(fs, snap.devices).then((remote) => {
+      void fetchHome(snap.files, snap.devices).then((remote) => {
         if (seq !== syncSeqRef.current) return;
         const next = newestHome([loadLocalHome(), remote]);
         storeLocalHome(next);

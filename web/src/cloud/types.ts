@@ -6,6 +6,8 @@ export interface CloudEntry {
   is_dir: boolean;
   size: number;
   mtime?: string | null;
+  /** Identifies the file's content: changes with every upload. */
+  rev?: string;
   file_id?: string;
 }
 

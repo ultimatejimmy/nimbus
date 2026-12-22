@@ -1,6 +1,7 @@
 import { RootPrefixedCloudFS } from '../cloud';
 import { scopedName } from '../cloud/accounts';
 import { CloudNotFoundError, ReadingGoals } from '../cloud/types';
+import type { JsonReader } from './cachedFiles';
 import { db, enqueueSyncOp } from './db';
 
 export const GOALS_KEY = 'nimbus_web_goals_v1';
@@ -30,7 +31,7 @@ export function newestGoals(candidates: ReadingGoals[]): ReadingGoals {
   return candidates.reduce((best, g) => ((g?.updated_at || 0) > best.updated_at ? g : best), NO_GOALS);
 }
 
-export async function fetchGoals(fs: RootPrefixedCloudFS, devices: string[]): Promise<ReadingGoals> {
+export async function fetchGoals(fs: JsonReader, devices: string[]): Promise<ReadingGoals> {
   const shards = await Promise.all(
     devices.map(async (dev) => {
       try {

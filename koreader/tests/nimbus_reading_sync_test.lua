@@ -245,6 +245,37 @@ describe("reading position sync", function()
         assert.are.equal("/p60", reader.xpointer)
     end)
 
+    it("only sends what was read when the device goes to sleep", function()
+        local settings = readEarlier("/p20", 0.20, 2 * DAY)
+        local reader = openReader(settings, "/p20")
+        reader.plugin:onReaderReady()
+        cloudHas(0.60, "/p60", DAY)
+        serverHas("/p60", 0.60, DAY)
+        pushes = {}
+        local fetched, uploaded = 0, 0
+        Sync.fetchAllDeviceShards = function() fetched = fetched + 1 end
+        Sync.loadCatalog = Sync.fetchAllDeviceShards
+        Sync.uploadDeviceProgress = function(books) uploaded = books.b1.xpointer end
+        reader.xpointer = "/p30"
+        reader.plugin:onSuspend()
+        assert.are.equal(0, fetched)
+        assert.are.equal("/p30", uploaded)
+        assert.are.equal("/p30", reader.xpointer, "jumped while going to sleep")
+        assert.are.equal(1, #pushes)
+        assert.are.equal("/p30", pushes[1].progress)
+        reader.plugin:onSuspend()
+        assert.are.equal(1, #pushes, "sent the same position twice")
+    end)
+
+    it("does not replace another device's position when nothing was read before sleeping", function()
+        local settings = readEarlier("/p20", 0.20, 2 * DAY)
+        local reader = openReader(settings, "/p20")
+        reader.plugin:onReaderReady()
+        pushes = {}
+        reader.plugin:onSuspend()
+        assert.are.equal(0, #pushes)
+    end)
+
     it("syncs again on reconnect when waking found no network", function()
         local settings = readEarlier("/p20", 0.20, 2 * DAY)
         local reader = openReader(settings, "/p20")

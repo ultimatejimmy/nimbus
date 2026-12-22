@@ -23,12 +23,15 @@ if not ok_log or not Logger then
 end
 
 local Constants = require("nimbus_constants")
+local Pool = require("nimbus_http_pool")
 local ok_loc, Localization = pcall(require, "localization_nimbus")
 local _ = (ok_loc and Localization and Localization.getHelper) and Localization:getHelper() or require("gettext")
 
 local Http = {}
 
 local _session_depth = 0
+local _session_cache = nil
+local _totals = { requests = 0, reused = 0, waited = 0 }
 
 -- Bytes per request when a transfer is split so the UI can run between requests.
 -- 1,310,720 is a multiple of both 256 KiB (Google Drive) and 320 KiB (OneDrive).
@@ -76,14 +79,39 @@ function Http.releaseCooperative(co, abandoned)
     end
 end
 
-function Http.beginSession()
-    _session_depth = _session_depth + 1
+local function now()
+    return ok_socket and socket.gettime and socket.gettime() or os.time()
 end
 
-function Http.endSession()
+--- Starts a run of requests that share connections. Pass the result to Http.endSession.
+-- @param name string|nil what the log calls it
+function Http.beginSession(name)
+    _session_depth = _session_depth + 1
+    if _session_depth == 1 then
+        _session_cache = {}
+        Pool.open()
+    end
+    return { name = name, started = now(), requests = _totals.requests, reused = _totals.reused, waited = _totals.waited }
+end
+
+function Http.endSession(session)
     if _session_depth > 0 then
         _session_depth = _session_depth - 1
+        if _session_depth == 0 then
+            _session_cache = nil
+            Pool.closeAll()
+        end
     end
+    local requests = session and session.name and _totals.requests - session.requests or 0
+    if requests > 0 then
+        Logger.info(string.format("%s: %.1f s, %d requests (%d on an open connection), %.1f s waiting for the network",
+            session.name, now() - session.started, requests, _totals.reused - session.reused, _totals.waited - session.waited))
+    end
+end
+
+--- A table for things that need fetching only once per session, or nil outside one.
+function Http.sessionCache()
+    return _session_cache
 end
 
 function Http.urlEncode(str)
@@ -201,14 +229,23 @@ function Http.unreachableMessage(service)
     return string.format(_("Couldn't reach %s. Check your connection."), service)
 end
 
-local function clientFor(url)
-    if url:match("^https://") then return ok_https and https or nil end
-    return ok_http and http or nil
+--- @param opts table see Pool.request
+local function clientFor(url, opts)
+    local client
+    if url:match("^https://") then client = ok_https and https or nil else client = ok_http and http or nil end
+    if not client or not Pool.supports(url) then return client end
+    return {
+        request = function(params)
+            local r, code, resp_headers, status, reused = Pool.request(params, opts)
+            if reused then _totals.reused = _totals.reused + 1 end
+            return r, code, resp_headers, status
+        end,
+    }
 end
 
 --- Follows a redirect without the Authorization header. LuaSocket would forward it, and
 -- OneDrive's download host answers 401 to it: the redirect URL carries its own permission.
-local function requestDroppingAuth(client, params)
+local function requestDroppingAuth(client, params, opts)
     local held = {}
     local r, code, resp_headers, status = client.request({
         url = params.url,
@@ -229,7 +266,8 @@ local function requestDroppingAuth(client, params)
         for k, v in pairs(params.headers) do
             if k:lower() ~= "authorization" then headers[k] = v end
         end
-        local target = clientFor(location)
+        local target = clientFor(location, opts)
+        _totals.requests = _totals.requests + 1
         if not target then return nil, "unsupported redirect" end
         return target.request({ url = location, method = params.method, headers = headers, sink = params.sink })
     end
@@ -243,7 +281,8 @@ local function requestDroppingAuth(client, params)
 end
 
 --- @param req table url, method, headers, body or source, sink, block_timeout, total_timeout,
--- and drop_auth_on_redirect for services that redirect to a pre-authorised URL
+-- drop_auth_on_redirect for services that redirect to a pre-authorised URL, and send_once for
+-- requests that would do harm if a lost reply made us send them again
 function Http.request(req)
     if not ok_ltn or not ltn12 then
         Logger.err("HTTP request failed: ltn12 not available")
@@ -252,7 +291,6 @@ function Http.request(req)
     local url = req.url or ""
     local method = req.method or "GET"
     local is_ssl = url:match("^https://")
-    local client = is_ssl and https or http
     if is_ssl and not ok_https then
         Logger.err("HTTP request failed: ssl.https not available")
         return nil, "ssl.https not available", nil, nil, ""
@@ -285,9 +323,9 @@ function Http.request(req)
 
     local block_timeout = req.block_timeout or 10
     local total_timeout = req.total_timeout or 30
-    -- Requests block until done: LuaSocket cannot be yielded from inside, and LuaSec rejects
-    -- custom sockets. Cooperative jobs therefore yield before and after each request (outside
-    -- the global timeout override) and split large transfers into several requests.
+    -- Requests block until done: LuaSocket cannot be yielded from inside. Cooperative jobs
+    -- therefore yield before and after each request (outside the global timeout override) and
+    -- split large transfers into several requests.
     if Http.isCooperative() then
         coroutine.yield("cpu_slice")
     end
@@ -301,6 +339,10 @@ function Http.request(req)
         end)
     end
 
+    -- A source given by the caller can only be read once, so it can't be sent again either.
+    local pool_opts = { body = not req.source and req.body or nil, fresh = req.source ~= nil or req.send_once }
+    local client = clientFor(url, pool_opts)
+    local started = now()
     local ok_call, r, code, resp_headers, status
     for attempt = 0, Http.DNS_RETRIES do
         local params = {
@@ -311,7 +353,7 @@ function Http.request(req)
             sink = sink,
         }
         if req.drop_auth_on_redirect then
-            ok_call, r, code, resp_headers, status = pcall(requestDroppingAuth, client, params)
+            ok_call, r, code, resp_headers, status = pcall(requestDroppingAuth, client, params, pool_opts)
         else
             ok_call, r, code, resp_headers, status = pcall(client.request, params)
         end
@@ -319,6 +361,9 @@ function Http.request(req)
         Logger.warn(string.format("HTTP %s %s: %s, retrying", method, Logger.sanitizeUrl(url), tostring(code)))
         if ok_socket and socket.sleep then socket.sleep(Http.DNS_RETRY_DELAY) end
     end
+
+    _totals.requests = _totals.requests + 1
+    _totals.waited = _totals.waited + (now() - started)
 
     if ok_su and socketutil then
         pcall(function()

@@ -928,10 +928,12 @@ function Nimbus:onCloseDocument()
     end)
 end
 
-function Nimbus:closingBook(secondary)
+-- sleeping: the device is going to sleep with the book open. Only what was read is sent, as there
+-- may be little time; other devices' reading is fetched on waking.
+function Nimbus:closingBook(secondary, sleeping)
     -- The settings are written after this, when the document is already gone.
     self:stampPosition()
-    if package.loaded["nimbus_bookshelf"] then
+    if package.loaded["nimbus_bookshelf"] and not sleeping then
         -- Progress shown on the Bookshelf shelf is stale once a book is closed.
         UIManager:nextTick(package.loaded["nimbus_bookshelf"].changed)
     end
@@ -945,7 +947,8 @@ function Nimbus:closingBook(secondary)
     local local_prog = self:getCurrentProgressState(pmd5_hint, pmd5_hint)
     if not local_prog then return end
     -- Closing without reading must not replace a position another device saved meanwhile.
-    local moved = self:getPositionKey() ~= self._synced_position
+    local position_key = self:getPositionKey()
+    local moved = position_key ~= self._synced_position
 
     -- Update in-memory scanner cache immediately so Home Screen shows the new % without re-scanning disk
     local ok_sc, Scanner = pcall(require, "nimbus_scanner")
@@ -973,8 +976,9 @@ function Nimbus:closingBook(secondary)
         end
     end
 
-    UIManager:scheduleIn(0.2, Accounts.bind(function()
+    local function start()
         Sync.runInBackground(function()
+            local kosync_pushed = false
             local pmd5 = pmd5_hint or Hash.partialMD5(filepath)
             local_prog.partial_md5 = local_prog.partial_md5 or pmd5
             local upload_progress, xray_book_id = nil, nil
@@ -1003,12 +1007,19 @@ function Nimbus:closingBook(secondary)
                 XRay.upload(xray_book_id, xray_job)
             end
             if kosync_ok and moved then
-                KOSync.pushProgress(filepath, props, local_prog)
+                KOSync.pushProgress(filepath, props, local_prog, function(ok_push)
+                    kosync_pushed = ok_push
+                end)
             end
-            if cfg.sync_stats and cloud_ok then
-                Sync.syncStats()
+            if cfg.sync_stats and cloud_ok and not sleeping then
+                -- Opening the book checked the catalog already.
+                Sync.syncStats(nil, xray_book_id and (Sync.loadCachedCatalog()) or nil)
             end
-        end, function()
+            return { kosync_pushed = kosync_pushed }
+        end, function(ok_bg, res)
+            if sleeping and ok_bg and type(res) == "table" and res.kosync_pushed then
+                self._synced_position = position_key
+            end
             local notice = Sync.consumeStatsNotice()
             if notice then Widgets.showToast(notice, 4) end
         end, {
@@ -1016,7 +1027,8 @@ function Nimbus:closingBook(secondary)
             task = "close_sync",
             dedupe_key = "nimbus:close_sync:" .. tostring(pmd5_hint or filepath),
         })
-    end))
+    end
+    if sleeping then start() else UIManager:scheduleIn(0.2, Accounts.bind(start)) end
 end
 
 function Nimbus:isForeground()
@@ -1049,8 +1061,10 @@ end
 function Nimbus:onSuspend()
     local cfg = Settings.load()
     if cfg.auto_sync_close and self.ui and self.ui.document then
-        Logger.debug("onSuspend: triggering auto-sync")
-        self:syncCurrentBook(false)
+        Logger.debug("onSuspend: sending what was read")
+        self:forEachBookAccount(function(plugin, secondary)
+            return plugin:closingBook(secondary, true)
+        end)
     end
 end
 

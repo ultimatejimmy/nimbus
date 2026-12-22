@@ -145,6 +145,7 @@ export class OneDriveWebDriver implements CloudDriver {
           is_dir: Boolean(item.folder),
           size: Number(item.size || 0),
           mtime: item.lastModifiedDateTime,
+          rev: item.cTag || item.eTag,
           file_id: item.id,
         });
       }

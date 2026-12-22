@@ -196,6 +196,30 @@ function Stats.getMonthFingerprint(target_month)
     return fp
 end
 
+--- The md5s of every book in KOReader's statistics, sorted. These are the books an import can add to.
+-- @return table|nil nil when the statistics could not be read
+function Stats.getOpenedBooks()
+    if not ok_sq3 or not SQ3 then return nil end
+    local db_path = getStatsDbPath()
+    local f = io.open(db_path, "rb")
+    if not f then return {} end
+    f:close()
+    local ok_open, conn = pcall(SQ3.open, db_path, "ro")
+    if not ok_open or not conn then return nil end
+    local found = {}
+    local ok = pcall(function()
+        local stmt = conn:prepare("SELECT DISTINCT md5 FROM book WHERE md5 IS NOT NULL ORDER BY md5")
+        while true do
+            local row = stmt:step()
+            if not row then break end
+            table.insert(found, row[1])
+        end
+        stmt:close()
+    end)
+    conn:close()
+    return ok and found or nil
+end
+
 --- Lists the catalog books (by partial md5) with reading recorded before target_month, sorted.
 function Stats.getHistoryBooks(md5_to_book_id, target_month)
     local found = {}

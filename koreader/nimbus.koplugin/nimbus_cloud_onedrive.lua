@@ -13,10 +13,27 @@ local _ = (ok_loc and Localization and Localization.getHelper) and Localization:
 local OneDrive = {}
 
 local GRAPH_API = "https://graph.microsoft.com/v1.0/me/drive"
-local _known_dirs = {}
+local _known_dirs, _restored, _on_change = {}, false, nil
 
 function OneDrive.clearFolderCache()
-    _known_dirs = {}
+    _known_dirs, _restored, _on_change = {}, false, nil
+end
+
+--- Starts from folders an earlier job found or made. on_change(folders) is called when they change.
+function OneDrive.restoreFolders(folders, on_change)
+    _known_dirs, _restored, _on_change = folders, next(folders) ~= nil, on_change
+end
+
+local function foldersChanged()
+    if _on_change then _on_change(_known_dirs) end
+end
+
+--- Forgets folders known only from an earlier job, which may have been deleted since.
+-- @return boolean whether there were any
+local function dropRestored()
+    if not _restored then return false end
+    _known_dirs, _restored = {}, false
+    return true
 end
 
 local function normalizePath(path)
@@ -82,6 +99,7 @@ local function ensureDirSync(token, remote_dir)
                 end
             end
             _known_dirs[acc] = true
+            foldersChanged()
         end
     end
     return true
@@ -161,6 +179,9 @@ function OneDrive.uploadString(remote_path, content_str, content_type, creds, cb
             body = tostring(content_str or ""),
         })
         if code == 200 or code == 201 then return cb(true) end
+        if (code == 404 or code == 409) and dropRestored() then
+            return OneDrive.uploadString(remote_path, content_str, content_type, creds, cb)
+        end
         cb(false, failure("OneDrive upload failed", code, body))
     end)
 end
@@ -171,6 +192,7 @@ function OneDrive.uploadFile(remote_path, local_path, creds, cb, opts)
         if not ok then return cb(false, token_or_err) end
         local norm = normalizePath(remote_path)
         local dir = splitPath(norm)
+        dropRestored() -- a file is only read once, so there is no second try
         local ok_dir, err = ensureDirSync(token_or_err, dir)
         if not ok_dir then return cb(false, err) end
 
@@ -331,6 +353,7 @@ function OneDrive.copyFile(from_path, to_path, creds, cb)
         local to = normalizePath(to_path)
         local dir, name = to:match("^(.*)/([^/]+)$")
         dir, name = dir or "", name or to
+        dropRestored()
         local ok_dir, dir_err = ensureDirSync(token_or_err, dir)
         if not ok_dir then return cb(false, dir_err) end
         local headers = { ["Authorization"] = "Bearer " .. token_or_err }
@@ -407,6 +430,7 @@ function OneDrive.deletePath(remote_path, creds, cb)
                     _known_dirs[k] = nil
                 end
             end
+            foldersChanged()
             return cb(true)
         end
         cb(false, failure("OneDrive delete failed", code))

@@ -14,6 +14,7 @@ import {
 import { flushBookEdits } from './bookEdits';
 import { coverThumbnail } from './bookFileDetails';
 import { coverSource, mergeBookInfo } from './bookInfo';
+import { CachedFiles, JsonReader } from './cachedFiles';
 import { db, enqueueSyncOp } from './db';
 import { generateBookId, partialMd5Bytes, sha256Hex } from './hasher';
 import { MergedBookAnnotations, mergeAnnotations, mergeProgress, mergeSessions } from './merge';
@@ -25,11 +26,15 @@ export interface SyncSnapshot {
   progress: Record<string, ProgressRecord>;
   annotations: Record<string, MergedBookAnnotations>;
   sessions: ReadingSession[];
+  /** Reads other sync files without downloading unchanged ones again. */
+  files: JsonReader;
 }
 
-export async function loadOrInitCatalog(fs: RootPrefixedCloudFS, deviceId: string): Promise<CatalogFile> {
+const CATALOG_PATH = '_sync/catalog.json';
+
+export async function loadOrInitCatalog(fs: JsonReader, deviceId: string): Promise<CatalogFile> {
   try {
-    const cat = await fs.downloadJson<CatalogFile>('_sync/catalog.json');
+    const cat = await fs.downloadJson<CatalogFile>(CATALOG_PATH);
     if (cat && typeof cat.books === 'object') return cat;
   } catch (err) {
     if (!(err instanceof CloudNotFoundError)) throw err;
@@ -46,51 +51,57 @@ export async function syncAllFromCloud(fs: RootPrefixedCloudFS, cfg: NimbusWebCo
   await flushPendingQueue(fs);
   await flushSessionOutbox(fs);
   await flushBookEdits(fs, cfg.deviceId).catch((e) => console.warn('Book changes could not be sent', e));
-  const catalog = await loadOrInitCatalog(fs, cfg.deviceId);
-  const devEntries = await fs.listDir('_sync/devices');
+
+  const files = new CachedFiles(fs, `${cfg.provider}|${fs.rootPath}`);
+  const [devEntries] = await Promise.all([
+    files.list('_sync/devices'),
+    files.list('_sync').catch(() => []), // the catalog is then downloaded without a check
+  ]);
+  const catalog = await loadOrInitCatalog(files.has(CATALOG_PATH) ? files : fs, cfg.deviceId);
   const devices = Array.from(new Set(devEntries.filter((e) => e.is_dir).map((e) => e.name)));
+
+  /** A device's file, or null when it has none or it could not be read. */
+  const read = async <T>(path: string): Promise<T | null> => {
+    try {
+      return await files.downloadJson<T>(path);
+    } catch (e) {
+      if (!(e instanceof CloudNotFoundError)) console.warn('Download failed for', path, e);
+      return null;
+    }
+  };
+
+  const shards = await Promise.all(
+    devices.map(async (dev) => {
+      const dir = `_sync/devices/${dev}`;
+      const entries = await files.list(dir).catch(() => null);
+      const readSessions = async () => {
+        if (entries && !entries.some((e) => e.is_dir && e.name === 'sessions')) return [];
+        const months = await files.list(`${dir}/sessions`).catch(() => []);
+        const names = months.filter((f) => !f.is_dir && f.name.endsWith('.json')).map((f) => f.name);
+        return Promise.all(names.map((name) => read<SessionsShard>(`${dir}/sessions/${name}`)));
+      };
+      const [progress, annotations, info, sessions] = await Promise.all([
+        read<ProgressShard>(`${dir}/progress.json`),
+        read<AnnotationsShard>(`${dir}/annotations.json`),
+        read<BookInfoShard>(`${dir}/bookinfo.json`),
+        readSessions(),
+      ]);
+      return { dev, progress, annotations, info, sessions };
+    }),
+  );
+  void files.prune().catch(() => undefined);
 
   const progShards: ProgressShard[] = [];
   const annShards: AnnotationsShard[] = [];
   const sessShards: SessionsShard[] = [];
   const infoShards: BookInfoShard[] = [];
-
-  await Promise.all(
-    devices.map(async (dev) => {
-      try {
-        const p = await fs.downloadJson<ProgressShard>(`_sync/devices/${dev}/progress.json`);
-        progShards.push({ ...p, device_id: p.device_id || dev });
-      } catch (e) {
-        if (!(e instanceof CloudNotFoundError)) console.warn('Progress fetch failed for', dev, e);
-      }
-      try {
-        const a = await fs.downloadJson<AnnotationsShard>(`_sync/devices/${dev}/annotations.json`);
-        annShards.push({ ...a, device_id: a.device_id || dev });
-      } catch (e) {
-        if (!(e instanceof CloudNotFoundError)) console.warn('Annotations fetch failed for', dev, e);
-      }
-      try {
-        const info = await fs.downloadJson<BookInfoShard>(`_sync/devices/${dev}/bookinfo.json`);
-        // Covers are looked up in the device's folder, so its name is the one to keep.
-        infoShards.push({ ...info, device_id: dev });
-      } catch (e) {
-        if (!(e instanceof CloudNotFoundError)) console.warn('Book details fetch failed for', dev, e);
-      }
-      try {
-        const monthFiles = await fs.listDir(`_sync/devices/${dev}/sessions`);
-        for (const mf of monthFiles.filter((f) => !f.is_dir && f.name.endsWith('.json'))) {
-          try {
-            const s = await fs.downloadJson<SessionsShard>(`_sync/devices/${dev}/sessions/${mf.name}`);
-            sessShards.push({ ...s, device_id: s.device_id || dev });
-          } catch {
-            // ignore missing
-          }
-        }
-      } catch {
-        // ignore missing sessions dir
-      }
-    }),
-  );
+  for (const { dev, progress, annotations, info, sessions } of shards) {
+    if (progress) progShards.push({ ...progress, device_id: progress.device_id || dev });
+    if (annotations) annShards.push({ ...annotations, device_id: annotations.device_id || dev });
+    // Covers are looked up in the device's folder, so its name is the one to keep.
+    if (info) infoShards.push({ ...info, device_id: dev });
+    for (const s of sessions) if (s) sessShards.push({ ...s, device_id: s.device_id || dev });
+  }
 
   const progress = mergeProgress(progShards);
   const annotations = mergeAnnotations(annShards);
@@ -124,7 +135,7 @@ export async function syncAllFromCloud(fs: RootPrefixedCloudFS, cfg: NimbusWebCo
     );
   });
 
-  return { catalog, devices, progress, annotations, sessions };
+  return { catalog, devices, progress, annotations, sessions, files };
 }
 
 // Uploads replace whole files, so they must not overlap or an older one can finish last.

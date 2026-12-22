@@ -9,6 +9,7 @@ local _ = (ok_loc and Localization and Localization.getHelper) and Localization:
 local Constants = require("nimbus_constants")
 local Logger = require("nimbus_logger")
 local Settings = require("nimbus_settings")
+local FolderMemory = require("nimbus_folder_memory")
 local OAuth = require("nimbus_cloud_oauth")
 local GDrive = require("nimbus_cloud_gdrive")
 local OneDrive = require("nimbus_cloud_onedrive")
@@ -67,6 +68,7 @@ function Cloud.getProviderShortLabel(provider)
 end
 
 local _creds_cache = nil
+local _last_library = nil -- whose folders the driver remembers
 
 function Cloud.loadCredentials(provider)
     local base, is_backup = Cloud.parseProvider(provider)
@@ -130,6 +132,8 @@ function Cloud.clearCredentials(provider)
     OAuth.clearTokens(provider)
     local d = Cloud.getDriver(provider)
     if d and d.clearFolderCache then d.clearFolderCache() end
+    FolderMemory.forget()
+    _last_library = nil
 end
 
 function Cloud.disconnectProvider(provider)
@@ -215,20 +219,27 @@ function Cloud.isConfigured(provider)
     return Cloud.isProviderConfigured(provider or cfg.provider)
 end
 
-local _last_library = nil
-
 local function getActive()
     local cfg = Settings.load()
     local driver = Cloud.getDriver(cfg.provider)
     if not driver then return nil, nil, _("No cloud provider configured.") end
     -- Folder ids found for one account mean nothing in another.
-    local library = tostring(cfg.provider) .. "|" .. tostring(cfg.remote_root)
-    if _last_library and library ~= _last_library and driver.clearFolderCache then
-        driver.clearFolderCache()
+    local library = table.concat({ Settings.getAccountDir(), tostring(cfg.provider), tostring(cfg.remote_root) }, "|")
+    if library ~= _last_library and driver.restoreFolders then
+        local folders, since = FolderMemory.load(library)
+        local sync_dir = Cloud.withRoot("_sync")
+        driver.restoreFolders(folders, function(changed)
+            FolderMemory.save(library, since, sync_dir, changed)
+        end)
     end
     _last_library = library
     local creds = Cloud.loadCredentials(cfg.provider)
     return driver, creds
+end
+
+--- The next request reads the remembered folders from the file again.
+function Cloud.forgetActiveLibrary()
+    _last_library = nil
 end
 
 function Cloud.testConnection(cb)
@@ -263,6 +274,7 @@ function Cloud.readLibraryName(provider, root, cb)
     local driver = Cloud.getDriver(provider)
     if not driver then return cb(nil) end
     if driver.clearFolderCache then driver.clearFolderCache() end
+    _last_library = nil
     local path = tostring(root):gsub("/+$", "") .. "/" .. LIBRARY_FILE
     driver.downloadString(path, Cloud.loadCredentials(provider), function(ok, body)
         local data = ok and require("nimbus_http").jsonDecode(body) or nil

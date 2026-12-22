@@ -154,6 +154,7 @@ function Sync.saveCachedCatalog(catalog, merged_progress, meta_updates)
             or prev.last_uploaded_annotations_sig,
         last_uploaded_bookinfo_sig = (meta_updates and meta_updates.last_uploaded_bookinfo_sig)
             or prev.last_uploaded_bookinfo_sig,
+        stats_seen = (meta_updates and meta_updates.stats_seen) or prev.stats_seen,
     }
     local json_p = getCatalogCachePaths()
     _catalog_memo[json_p] = nil
@@ -580,7 +581,10 @@ function Sync.saveCatalog(catalog, cb)
     Cloud.uploadString("_sync/catalog.json", Http.jsonEncode(catalog), "application/json", cb)
 end
 
+--- Lists the device folders, once per background job.
 function Sync.listDevices(cb)
+    local cache, key = Http.sessionCache(), "devices:" .. Settings.getAccountDir()
+    if cache and cache[key] then return cb(true, { unpack(cache[key]) }) end
     Cloud.listDir("_sync/devices", function(ok, entries)
         if not ok then return cb(false, entries) end
         local devices = {}
@@ -589,6 +593,7 @@ function Sync.listDevices(cb)
                 table.insert(devices, e.name)
             end
         end
+        if cache then cache[key] = { unpack(devices) } end
         cb(true, devices)
     end)
 end
@@ -1212,8 +1217,19 @@ function Sync.uploadStatsHistory(device_id, md5_to_id, current_month)
     return complete
 end
 
---- Adds other devices' reading to KOReader's statistics. Reads every month on the first run, once a
--- day and when a device appears (which picks up newly opened books), otherwise the last two months.
+--- Changes when a book is matched to the catalog, or matched differently.
+local function bookMapSignature(md5_to_id)
+    local list = {}
+    for md5, id in pairs(md5_to_id) do
+        table.insert(list, md5 .. "=" .. id)
+    end
+    table.sort(list)
+    return Hash.sha256String(table.concat(list, ","))
+end
+
+--- Adds other devices' reading to KOReader's statistics. Checks every month on the first run, once a
+-- day and when a device appears, otherwise the last two months. Months that have not changed since
+-- they were read are skipped, unless a book was opened or matched here that they may contain.
 function Sync.importStats(device_id, md5_to_id, current_month)
     local devices
     Sync.listDevices(function(ok, list)
@@ -1235,22 +1251,28 @@ function Sync.importStats(device_id, md5_to_id, current_month)
         return found
     end
 
+    local opened = Stats.getOpenedBooks()
+    local books_sig = opened and Hash.sha256String(table.concat(opened, ",") .. "|" .. bookMapSignature(md5_to_id))
+    local seen = meta.stats_seen
+    if type(seen) ~= "table" or type(seen.files) ~= "table" or seen.books ~= books_sig then
+        seen = { books = books_sig, files = {} }
+    end
+    local seen_changed = false
+
     local complete, added = true, 0
     for _, dev in ipairs(devices) do
         if dev ~= device_id then
-            local dir = "_sync/devices/" .. dev
-            local top = list(dir)
-            local has_sessions = false
-            for _, entry in ipairs(top or {}) do
-                if entry.name == "sessions" then has_sessions = true end
-            end
-            local files = has_sessions and list(dir .. "/sessions")
-            if not top or (has_sessions and not files) then complete = false end
+            local dir = "_sync/devices/" .. dev .. "/sessions"
+            local files = list(dir) -- empty when the device has shared none
+            if not files then complete = false end
             for _, entry in ipairs(files or {}) do
                 local month = entry.name:match("^(%d%d%d%d%-%d%d)%.json$")
-                if month and (full or month >= previous_month) then
+                local seen_key = dev .. "/" .. entry.name
+                local version = books_sig and entry.mtime and (tostring(entry.mtime) .. ":" .. tostring(entry.size))
+                local unchanged = version and seen.files[seen_key] == version
+                if month and not unchanged and (full or month >= previous_month) then
                     local shard
-                    Cloud.downloadString(dir .. "/sessions/" .. entry.name, function(ok, body)
+                    Cloud.downloadString(dir .. "/" .. entry.name, function(ok, body)
                         if ok and body then shard = Http.jsonDecode(body) end
                     end)
                     local seconds
@@ -1263,6 +1285,7 @@ function Sync.importStats(device_id, md5_to_id, current_month)
                     end
                     if seconds then
                         added = added + seconds
+                        if version then seen.files[seen_key], seen_changed = version, true end
                     else
                         complete = false
                     end
@@ -1274,12 +1297,13 @@ function Sync.importStats(device_id, md5_to_id, current_month)
 
     local latest = Sync.loadCachedCatalogMeta()
     local updates = {}
-    if complete then updates.last_import_full_sig = full_sig end
+    if complete and full then updates.last_import_full_sig = full_sig end
+    if seen_changed then updates.stats_seen = seen end
     if added > 0 and not latest.stats_import_announced then
         updates.stats_import_notice = added
         updates.stats_import_announced = true
     end
-    Sync.saveCachedCatalog(latest.catalog, latest.merged_progress, updates)
+    if next(updates) ~= nil then Sync.saveCachedCatalog(latest.catalog, latest.merged_progress, updates) end
     return complete, added
 end
 
@@ -1325,12 +1349,7 @@ function Sync.syncStats(cb, preloaded_catalog)
         local fp = Stats.getMonthFingerprint and Stats.getMonthFingerprint(month) or nil
         if fp then
             -- A book matched since the last sync changes what gets uploaded, even with no new reading.
-            local pairs_list = {}
-            for md5, id in pairs(md5_to_id) do
-                table.insert(pairs_list, md5 .. "=" .. id)
-            end
-            table.sort(pairs_list)
-            fp = fp .. ":" .. Hash.sha256String(table.concat(pairs_list, ",")) .. ":" .. Stats.SHARD_FORMAT
+            fp = fp .. ":" .. bookMapSignature(md5_to_id) .. ":" .. Stats.SHARD_FORMAT
         end
         local cached_meta = Sync.loadCachedCatalogMeta()
         if fp and cached_meta.last_stats_sig == fp then
@@ -1561,11 +1580,12 @@ function Sync.yieldIfNeeded(budget_sec)
 end
 
 --- Pumps a worker function inside a cooperative Lua coroutine via UIManager:scheduleIn.
-function Sync._runCoroutineTask(UIManager, worker_fn, is_canceled, on_done)
+function Sync._runCoroutineTask(UIManager, worker_fn, is_canceled, on_done, task_name)
+    local session
     local co = coroutine.create(function()
-        Http.beginSession()
+        session = Http.beginSession(task_name)
         local ok_w, r1, r2 = xpcall(worker_fn, debug.traceback)
-        Http.endSession()
+        Http.endSession(session)
         return ok_w, r1, r2
     end)
     Http.markCooperative(co)
@@ -1577,7 +1597,7 @@ function Sync._runCoroutineTask(UIManager, worker_fn, is_canceled, on_done)
     local function step()
         if is_canceled and is_canceled() then
             -- The coroutine is never resumed again: close files, remove partial downloads.
-            if started and coroutine.status(co) == "suspended" then Http.endSession() end
+            if started and coroutine.status(co) == "suspended" then Http.endSession(session) end
             release(true)
             return
         end
@@ -1787,12 +1807,14 @@ function Sync.startBackgroundCatalogSync(on_complete, force)
                     else
                         finishComplete(ok_res, dl_or_err)
                     end
-                end)
+                end, "catalog_sync")
                 return
             end
 
             local pid, parent_read_fd = ffiUtil.runInSubProcess(function(_, child_write_fd)
+                local session = Http.beginSession("catalog_sync")
                 local ok_run, ok_res, dl_or_err = xpcall(runCatalogSyncBody, debug.traceback)
+                Http.endSession(session)
                 if not ok_run then
                     Logger.err("Background catalog sync error: " .. tostring(ok_res))
                     if child_write_fd then ffiUtil.writeToFD(child_write_fd, "ERR:" .. tostring(ok_res), true) end
@@ -2156,7 +2178,7 @@ function Sync.runInBackground(worker_fn, on_complete, opts)
                         Logger.err("Background worker exception: " .. tostring(res))
                     end
                     deliver_complete(ok_run, res)
-                end)
+                end, task_name)
                 return
             end
 
@@ -2180,12 +2202,9 @@ function Sync.runInBackground(worker_fn, on_complete, opts)
                     }))
                 end
 
-                local ok_run, res = xpcall(function()
-                    Http.beginSession()
-                    local r = worker_fn(report_progress)
-                    Http.endSession()
-                    return r
-                end, debug.traceback)
+                local session = Http.beginSession(task_name)
+                local ok_run, res = xpcall(function() return worker_fn(report_progress) end, debug.traceback)
+                Http.endSession(session)
                 if not ok_run then
                     Logger.err("Background worker exception: " .. tostring(res))
                 end
