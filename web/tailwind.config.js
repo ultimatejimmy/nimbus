@@ -6,7 +6,7 @@ export default {
     extend: {
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
-        serif: ['Literata', 'Georgia', 'serif'],
+        serif: ['"Literata Variable"', 'Literata', 'Georgia', 'serif'],
       },
     },
   },

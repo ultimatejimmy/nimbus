@@ -7,12 +7,13 @@ export const BUTTON =
   'rounded-lg border border-slate-200 text-sm text-slate-700 transition hover:bg-slate-100 disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800';
 export const SELECTED = 'bg-emerald-50 text-emerald-700 dark:bg-slate-800 dark:text-emerald-300';
 
-export const Card: React.FC<{ title?: string; note?: string; children: React.ReactNode }> = ({
+export const Card: React.FC<{ id?: string; title?: string; note?: string; children: React.ReactNode }> = ({
+  id,
   title,
   note,
   children,
 }) => (
-  <section className={`${CARD} min-w-0 p-5`}>
+  <section id={id} className={`${CARD} min-w-0 p-5`}>
     {title && <h3 className="text-sm font-medium text-slate-700 dark:text-slate-300">{title}</h3>}
     {note && <p className={`mt-1 text-xs ${MUTED}`}>{note}</p>}
     <div className={title ? 'mt-3' : ''}>{children}</div>

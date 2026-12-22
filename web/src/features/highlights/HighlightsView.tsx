@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Download, Search, Highlighter } from 'lucide-react';
 import { AnnotationRecord, BookCatalogEntry } from '../../cloud/types';
 import { formatObsidianMarkdown } from './obsidianExport';
@@ -6,9 +6,14 @@ import { formatObsidianMarkdown } from './obsidianExport';
 interface Props {
   books: BookCatalogEntry[];
   annotationsByBook: Record<string, AnnotationRecord[]>;
+  /** A highlight to scroll to and mark, when another page leads here. */
+  focusId?: string;
 }
 
-export const HighlightsView: React.FC<Props> = ({ books, annotationsByBook }) => {
+export const HighlightsView: React.FC<Props> = ({ books, annotationsByBook, focusId }) => {
+  useEffect(() => {
+    if (focusId) document.getElementById(`highlight-${focusId}`)?.scrollIntoView({ block: 'center' });
+  }, []);
   const [query, setQuery] = useState('');
   const [selectedBookId, setSelectedBookId] = useState<string>('all');
 
@@ -107,7 +112,12 @@ export const HighlightsView: React.FC<Props> = ({ books, annotationsByBook }) =>
           {rows.map(({ book, ann }) => (
             <div
               key={`${book.id}-${ann.id}`}
-              className="rounded-xl border border-slate-200 bg-white p-4 transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-slate-700"
+              id={`highlight-${ann.id}`}
+              className={`rounded-xl border bg-white p-4 transition dark:bg-slate-900/70 ${
+                ann.id === focusId
+                  ? 'border-emerald-500 ring-1 ring-emerald-500'
+                  : 'border-slate-200 hover:border-slate-300 dark:border-slate-800 dark:hover:border-slate-700'
+              }`}
             >
               <div className="mb-2 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                 <span className="font-medium text-emerald-600 dark:text-emerald-400">

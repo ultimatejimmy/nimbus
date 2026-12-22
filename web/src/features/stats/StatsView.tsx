@@ -3,9 +3,18 @@ import { BookCatalogEntry, ProgressRecord, ReadingGoals, ReadingSession } from '
 import { BooksTab } from './BooksTab';
 import { CalendarTab } from './CalendarTab';
 import { OverviewTab } from './OverviewTab';
+import { PeriodUnit } from './statsCalc';
 import { CARD, MUTED, SELECTED } from './parts';
 
+/** Where to begin when another page leads here. */
+export interface StatsStart {
+  tab: Tab;
+  unit?: PeriodUnit;
+  section?: 'goals' | 'hours';
+}
+
 interface Props {
+  start?: StatsStart;
   sessions: ReadingSession[];
   books: BookCatalogEntry[];
   progressByBook: Record<string, ProgressRecord>;
@@ -23,7 +32,7 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 
 export const StatsView: React.FC<Props> = (props) => {
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab>(props.start?.tab ?? 'overview');
 
   return (
     <div className="space-y-5">
@@ -52,7 +61,7 @@ export const StatsView: React.FC<Props> = (props) => {
         </p>
       )}
 
-      {tab === 'overview' && <OverviewTab {...props} />}
+      {tab === 'overview' && <OverviewTab {...props} startUnit={props.start?.unit} startSection={props.start?.section} />}
       {tab === 'calendar' && <CalendarTab {...props} />}
       {tab === 'books' && <BooksTab {...props} />}
     </div>

@@ -49,18 +49,18 @@ export const ReaderFooter: React.FC<Props> = (props) => {
           onBlur={commit}
           className="h-6 w-full cursor-pointer accent-emerald-500"
         />
-        <div className="flex min-h-[2rem] items-center justify-between gap-3 text-xs">
+        <div className="flex min-h-[2.75rem] items-center justify-between gap-3 text-xs">
           <span className="line-clamp-2 opacity-70">{dragging != null ? props.labelAt(value / max) : props.timeLeft}</span>
           <div className="flex shrink-0 items-center gap-1">
             {props.backLabel && (
-              <button onClick={props.onBack} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 hover:bg-slate-500/15">
+              <button onClick={props.onBack} className="inline-flex items-center gap-1.5 rounded-lg h-11 px-2 hover:bg-slate-500/15">
                 <Undo2 className="h-4 w-4" />
                 {props.backLabel}
               </button>
             )}
             {props.onListen && (
-              <button onClick={props.onListen} className="rounded-lg p-2 hover:bg-slate-500/15" title="Read aloud">
-                <Headphones className="h-4 w-4" />
+              <button onClick={props.onListen} className="inline-flex h-11 w-11 items-center justify-center rounded-lg hover:bg-slate-500/15" title="Read aloud">
+                <Headphones className="h-5 w-5" />
               </button>
             )}
           </div>

@@ -49,15 +49,13 @@ import { ReadingSessionTracker } from './readingSession';
 import { useBookSearch } from './useBookSearch';
 import { useHighlights } from './useHighlights';
 import { canReadAloud, useReadAloud } from './useReadAloud';
+import { tapAction } from './tapZones';
 import { useWakeLock } from './useWakeLock';
 import { XRayFile, findXRay, visibleXRay } from './xray';
 
 const ACTIVITY_EVENTS = ['keydown', 'pointerdown', 'pointermove', 'touchstart', 'wheel', 'scroll'] as const;
 // Input that can move the position; until one arrives, the book has only been opened.
 const INPUT_EVENTS = ['keydown', 'pointerdown', 'touchstart', 'wheel'] as const;
-
-// Taps on the outer parts of the screen turn the page; the middle shows or hides the controls.
-const TAP_EDGE = 0.3;
 
 const cssFor = (prefs: ReaderPrefs, theme: ReaderTheme) =>
   buildReaderCss(prefs, theme, fontFaceCss(prefs.fontFamily), fontById(prefs.fontFamily).stack);
@@ -299,11 +297,13 @@ export const ReaderView: React.FC<Props> = ({
             if (ev.defaultPrevented || !doc.getSelection()?.isCollapsed) return;
             cancelTouchToSearch(ev);
             const frame = doc.defaultView?.frameElement as HTMLElement | null;
-            const x = (frame?.getBoundingClientRect().left ?? 0) + ev.clientX;
+            const origin = frame?.getBoundingClientRect();
+            const x = (origin?.left ?? 0) + ev.clientX;
+            const y = (origin?.top ?? 0) + ev.clientY;
             // Foliate reports a tapped highlight after this listener runs.
             setTimeout(() => {
               if (Date.now() - lastAnnotationTapRef.current < 300) return;
-              handleTapRef.current(x);
+              handleTapRef.current(x, y);
             }, 0);
           });
         });
@@ -699,8 +699,8 @@ export const ReaderView: React.FC<Props> = ({
     .toLowerCase()
     .split(/[-_]/)[0];
 
-  const handleTapRef = useRef<(x: number) => void>(() => {});
-  handleTapRef.current = (x: number) => {
+  const handleTapRef = useRef<(x: number, y: number) => void>(() => {});
+  handleTapRef.current = (x: number, y: number) => {
     if (lookup || footnote) {
       setLookup(null);
       closeFootnote();
@@ -710,14 +710,14 @@ export const ReaderView: React.FC<Props> = ({
       highlightsRef.current.dismiss();
       return;
     }
-    const width = window.innerWidth;
+    const action = tapAction(x, y, window.innerWidth, window.innerHeight);
     const view = viewRef.current;
-    if (x < width * TAP_EDGE) {
+    if (action === 'left') {
       hideChrome();
       // goLeft/goRight follow the book's direction, so right-to-left books turn the right way.
       if (book.format !== 'pdf' && view?.goLeft) view.goLeft();
       else goPrev();
-    } else if (x > width * (1 - TAP_EDGE)) {
+    } else if (action === 'right') {
       hideChrome();
       if (book.format !== 'pdf' && view?.goRight) view.goRight();
       else goNext();
@@ -728,11 +728,12 @@ export const ReaderView: React.FC<Props> = ({
     }
   };
 
-  const onPdfClick = (e: React.MouseEvent) => {
-    if (book.format !== 'pdf' || !pdfDoc) return;
+  // PDF pages, and the margins around other books: clicks on their text stay inside the book's frame.
+  const onPageClick = (e: React.MouseEvent) => {
+    if (loading || errorMsg) return;
     if (!document.getSelection()?.isCollapsed) return;
     cancelTouchToSearch(e);
-    handleTapRef.current(e.clientX);
+    handleTapRef.current(e.clientX, e.clientY);
   };
 
   useEffect(() => {
@@ -799,13 +800,13 @@ export const ReaderView: React.FC<Props> = ({
   }[theme];
   const surface = { backgroundColor: palette.bg, color: palette.fg, colorScheme: palette.scheme };
   const barButton = (active = false) =>
-    `rounded-lg p-2 hover:bg-slate-500/15 ${active ? 'bg-emerald-500/20 text-emerald-500' : ''}`;
+    `inline-flex h-11 min-w-[2.75rem] items-center justify-center rounded-lg hover:bg-slate-500/15 ${active ? 'bg-emerald-500/20 text-emerald-500' : ''}`;
   const lastPlace = places[places.length - 1];
   const backLabel = lastPlace ? `Back to ${(lastPlace.percent * 100).toFixed(0)}%` : null;
 
   return (
     <div style={surface} className="fixed inset-0 z-40">
-      <div className="absolute inset-0 overflow-auto" onClick={onPdfClick}>
+      <div className="absolute inset-0 overflow-auto" onClick={onPageClick}>
         {loading && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-inherit/80">
             <p className="text-sm font-medium opacity-80">Opening “{book.title}”…</p>
@@ -842,10 +843,10 @@ export const ReaderView: React.FC<Props> = ({
         <div className="pointer-events-none absolute inset-0 z-30 flex flex-col">
           <header
             style={surface}
-            className="pointer-events-auto relative z-10 flex items-center justify-between gap-2 border-b border-slate-500/20 px-2 py-2.5 shadow-lg sm:px-4"
+            className="pointer-events-auto relative z-10 flex flex-col border-b border-slate-500/20 px-2 py-1 shadow-lg sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-4"
           >
             <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
-              <button onClick={onClose} className="rounded-lg p-1.5 hover:bg-slate-500/15" title="Back to library">
+              <button onClick={onClose} className={`${barButton()} shrink-0`} title="Back to library">
                 <ArrowLeft className="h-5 w-5" />
               </button>
               <div className="min-w-0">
@@ -857,16 +858,16 @@ export const ReaderView: React.FC<Props> = ({
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center sm:gap-1.5">
+            <div className="flex shrink-0 items-center justify-between sm:gap-1">
               <button
                 onClick={() => toggleChrome('contents')}
                 className={barButton(panel === 'contents')}
                 title={xray ? 'Contents, bookmarks and X-Ray' : 'Contents and bookmarks'}
               >
-                <List className="h-4 w-4" />
+                <List className="h-5 w-5" />
               </button>
               <button onClick={() => toggleChrome('search')} className={barButton(panel === 'search')} title="Search in this book">
-                <Search className="h-4 w-4" />
+                <Search className="h-5 w-5" />
               </button>
               <button
                 onClick={() => void toggleBookmark()}
@@ -874,24 +875,24 @@ export const ReaderView: React.FC<Props> = ({
                 className={barButton()}
                 title={pageBookmarks.length > 0 ? 'Remove bookmark' : 'Bookmark this page'}
               >
-                <Bookmark className={`h-4 w-4 ${pageBookmarks.length > 0 ? 'fill-current text-emerald-500' : ''}`} />
+                <Bookmark className={`h-5 w-5 ${pageBookmarks.length > 0 ? 'fill-current text-emerald-500' : ''}`} />
               </button>
               <button onClick={() => toggleChrome('highlights')} className={barButton(panel === 'highlights')} title="Highlights">
-                <Highlighter className="h-4 w-4" />
+                <Highlighter className="h-5 w-5" />
               </button>
               <button
                 onClick={() => toggleChrome('appearance')}
                 className={barButton(panel === 'appearance')}
                 title="Reader Appearance & Typography"
               >
-                <Type className="h-4 w-4" />
+                <Type className="h-5 w-5" />
               </button>
               <button
                 onClick={() => updatePref('theme', palette.scheme === 'dark' ? 'sepia' : theme === 'sepia' ? 'light' : 'dark')}
-                className={`${barButton()} hidden sm:block`}
+                className={`${barButton()} max-sm:hidden`}
                 title={`Theme: ${theme} (click to cycle)`}
               >
-                {palette.scheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                {palette.scheme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
               </button>
               {canFullscreen && (
                 <button
@@ -899,7 +900,7 @@ export const ReaderView: React.FC<Props> = ({
                   className={barButton()}
                   title={isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
                 >
-                  {isFullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
+                  {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
                 </button>
               )}
             </div>

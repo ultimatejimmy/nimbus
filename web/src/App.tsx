@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, BookOpen, CloudLightning, Highlighter, Moon, RefreshCw, Settings, Sun } from 'lucide-react';
+import { BarChart3, BookOpen, CloudLightning, Highlighter, House, Moon, RefreshCw, Settings, Sun } from 'lucide-react';
 import { buildWebCloudFS } from './cloud';
 import {
   Account,
@@ -23,6 +23,10 @@ import {
 import { AccountSwitcher } from './features/auth/AccountSwitcher';
 import { ConnectModal } from './features/auth/ConnectModal';
 import { HighlightsView } from './features/highlights/HighlightsView';
+import { HomeView } from './features/home/HomeView';
+import { HomePage } from './features/home/ModulePage';
+import { HomeTarget } from './features/home/modules';
+import { HomeLayout, HomeModule } from './features/home/layout';
 import { LibraryView } from './features/library/LibraryView';
 import { useLibraryFolders } from './features/library/useLibraryFolders';
 import { ReaderView } from './features/reader/ReaderView';
@@ -32,6 +36,7 @@ import { StatsView } from './features/stats/StatsView';
 import { deleteAccountData } from './sync/accountData';
 import { loadXRay } from './sync/xrayData';
 import { db } from './sync/db';
+import { fetchHome, loadLocalHome, newestHome, pushDeviceHome, storeLocalHome } from './sync/homeLayout';
 import { ReadingStatus, withStatus } from './sync/readingStatus';
 import { upsertSession } from './sync/sessionOutbox';
 import { fetchGoals, loadLocalGoals, newestGoals, pushDeviceGoals, storeLocalGoals } from './sync/goals';
@@ -60,7 +65,7 @@ function takeImportRequest(): boolean {
 // Read once at start-up: React may run component code twice, and the address is cleaned up here.
 const IMPORT_REQUESTED = takeImportRequest();
 
-type TabId = 'library' | 'highlights' | 'stats' | 'settings';
+type TabId = 'home' | 'library' | 'highlights' | 'stats' | 'settings';
 
 const THEME_KEY = 'nimbus_web_theme_v1';
 
@@ -83,7 +88,7 @@ export function App() {
   const [importFolder, setImportFolder] = useState<string | null>(null);
   /** Bumped to scroll the import card into view. */
   const [importFocus, setImportFocus] = useState(IMPORT_REQUESTED ? 1 : 0);
-  const [tab, setTab] = useState<TabId>(importRequested ? 'settings' : 'library');
+  const [tab, setTab] = useState<TabId>(importRequested ? 'settings' : 'home');
   const [showConnect, setShowConnect] = useState(() => importRequested && config.provider === 'none');
   const [reauth, setReauth] = useState<Account | undefined>(undefined);
   const [syncing, setSyncing] = useState(false);
@@ -94,6 +99,15 @@ export function App() {
   const [annotationsByBook, setAnnotationsByBook] = useState<Record<string, AnnotationRecord[]>>({});
   const [sessions, setSessions] = useState<ReadingSession[]>([]);
   const [goals, setGoals] = useState<ReadingGoals>(() => loadLocalGoals());
+  const [home, setHome] = useState<HomeLayout>(() => loadLocalHome());
+  /** Home's modules while they are being customized; kept here so changing tabs does not lose them. */
+  const [homeDraft, setHomeDraft] = useState<HomeModule[] | null>(null);
+  /** What was opened from a module on Home: a full page there, or a place in another tab. */
+  const [homePage, setHomePage] = useState<HomePage | null>(null);
+  const [arrival, setArrival] = useState<Extract<HomeTarget, { tab: string }> | null>(null);
+  const homeScroll = useRef(0);
+  /** False until this browser's own copy of the library has been read. */
+  const [loaded, setLoaded] = useState(false);
   const [offlineIds, setOfflineIds] = useState<Set<string>>(new Set());
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
 
@@ -158,6 +172,12 @@ export function App() {
         storeLocalGoals(next);
         setGoals(next);
       });
+      void fetchHome(fs, snap.devices).then((remote) => {
+        if (seq !== syncSeqRef.current) return;
+        const next = newestHome([loadLocalHome(), remote]);
+        storeLocalHome(next);
+        setHome(next);
+      });
       void syncCoversFromCloud(fs, Object.values(snap.catalog.books || {}), (bookId, blob) => {
         if (seq !== syncSeqRef.current) return;
         const url = URL.createObjectURL(blob);
@@ -186,7 +206,7 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
-    loadFromIndexedDB();
+    void loadFromIndexedDB().finally(() => setLoaded(true));
   }, []);
 
   useEffect(() => {
@@ -292,6 +312,14 @@ export function App() {
     await pushDeviceGoals(fs, config.deviceId, next);
   };
 
+  const handleSaveHome = async (modules: HomeModule[]) => {
+    const next = { modules, updated_at: Math.max(Math.floor(Date.now() / 1000), home.updated_at + 1) };
+    setHome(next);
+    setHomeDraft(null);
+    storeLocalHome(next);
+    await pushDeviceHome(fs, config.deviceId, next);
+  };
+
   const handleUploadFiles = async (files: FileList, relativeDir: string) => {
     if (!fs) {
       setShowConnect(true);
@@ -318,6 +346,30 @@ export function App() {
     onChanged: loadFromIndexedDB,
   });
 
+  const goFromHome = (target: HomeTarget) => {
+    if (homePage === null) homeScroll.current = window.scrollY;
+    // One step in the browser's history, so a phone's Back button returns to Home.
+    if (!window.history.state?.fromHome) window.history.pushState({ fromHome: true }, '');
+    if ('page' in target) {
+      setHomePage(target.page);
+      return;
+    }
+    if (target.tab === 'library' && target.folder) libraryFolders.setDir(target.folder);
+    setArrival(target);
+    setTab(target.tab);
+    window.scrollTo(0, 0);
+  };
+  const backToHome = () => {
+    setTab('home');
+    setHomePage(null);
+    setArrival(null);
+    requestAnimationFrame(() => window.scrollTo(0, homeScroll.current));
+  };
+  useEffect(() => {
+    window.addEventListener('popstate', backToHome);
+    return () => window.removeEventListener('popstate', backToHome);
+  }, []);
+
   const activeId = activeBook?.book.id;
   const activeSessions = useMemo(() => sessions.filter((s) => s.book_id === activeId), [sessions, activeId]);
 
@@ -328,18 +380,22 @@ export function App() {
     setShowConnect(true);
   };
 
+  // Customizing puts a panel beside the modules, so it uses more of a wide screen.
+  const pageWidth = tab === 'home' && homeDraft ? 'max-w-[90rem]' : 'max-w-6xl';
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
       <nav className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800/80 dark:bg-slate-950/90">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2 sm:gap-6">
-            <div className="flex items-center gap-2 font-semibold tracking-tight text-emerald-600 dark:text-emerald-400">
+        <div className={`mx-auto flex ${pageWidth} min-h-[56px] items-center justify-between gap-2 px-4`}>
+          <div className="flex flex-1 items-center gap-2 sm:gap-6">
+            <div className="hidden items-center gap-2 font-semibold tracking-tight text-emerald-600 dark:text-emerald-400 sm:flex">
               <CloudLightning className="h-5 w-5" />
               <span className="text-slate-900 dark:text-slate-100">Nimbus</span>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex max-w-xs flex-1 items-center sm:max-w-none sm:gap-1">
               {(
                 [
+                  ['home', 'Home', House],
                   ['library', 'Library', BookOpen],
                   ['highlights', 'Highlights', Highlighter],
                   ['stats', 'Stats', BarChart3],
@@ -348,14 +404,20 @@ export function App() {
               ).map(([id, label, Icon]) => (
                 <button
                   key={id}
-                  onClick={() => setTab(id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium transition sm:px-3 ${
+                  onClick={() => {
+                    setArrival(null);
+                    setHomePage(null);
+                    setTab(id);
+                  }}
+                  aria-label={label}
+                  aria-current={tab === id ? 'page' : undefined}
+                  className={`inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-medium transition sm:flex-none sm:px-3 sm:[@media(pointer:fine)]:h-8 ${
                     tab === id
                       ? 'bg-emerald-50 text-emerald-700 dark:bg-slate-800 dark:text-emerald-300'
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-[22px] w-[22px] sm:h-4 sm:w-4" />
                   <span className="hidden sm:inline">{label}</span>
                 </button>
               ))}
@@ -365,35 +427,36 @@ export function App() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-slate-100"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white sm:[@media(pointer:fine)]:h-8 sm:[@media(pointer:fine)]:w-8 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-slate-100"
               title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {theme === 'dark' ? <Sun className="h-5 w-5 sm:h-4 sm:w-4" /> : <Moon className="h-5 w-5 sm:h-4 sm:w-4" />}
             </button>
 
             {config.provider === 'none' ? (
               <button
                 onClick={() => setShowConnect(true)}
-                className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+                className="h-11 rounded-lg bg-emerald-600 px-3 sm:[@media(pointer:fine)]:h-8 text-xs font-semibold text-white transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
               >
-                Connect Cloud
+                Connect<span className="hidden sm:inline"> Cloud</span>
               </button>
             ) : (
               <button
                 onClick={runSync}
                 disabled={syncing}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-700"
+                aria-label={syncing ? 'Syncing' : 'Synced. Sync again'}
+                className="inline-flex h-11 min-w-[2.75rem] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white text-xs sm:px-3 sm:[@media(pointer:fine)]:h-8 font-medium text-slate-700 transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-700"
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin text-emerald-500 dark:text-emerald-400' : ''}`} />
-                {syncing ? 'Syncing…' : 'Synced'}
+                <RefreshCw className={`h-5 w-5 sm:h-3.5 sm:w-3.5 ${syncing ? 'animate-spin text-emerald-500 dark:text-emerald-400' : ''}`} />
+                <span className="hidden sm:inline">{syncing ? 'Syncing…' : 'Synced'}</span>
               </button>
             )}
           </div>
         </div>
       </nav>
 
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      <main className={`mx-auto ${pageWidth} px-4 ${tab === 'home' ? 'py-5' : 'py-8'}`}>
         {openingBookTitle && (
           <div className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-700 dark:text-emerald-300">
             <RefreshCw className="h-4 w-4 animate-spin" />
@@ -413,6 +476,47 @@ export function App() {
               Dismiss
             </button>
           </div>
+        )}
+        {tab === 'home' && loaded && (
+          books.length === 0 ? (
+            <div className="mx-auto max-w-lg py-16 text-center">
+              <House className="mx-auto h-9 w-9 text-emerald-600 dark:text-emerald-400" />
+              <h2 className="mt-4 text-2xl font-semibold tracking-tight">{syncing ? 'Getting your library…' : 'Welcome to Nimbus'}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                {syncing
+                  ? 'Your home screen fills in as soon as your books arrive.'
+                  : config.provider === 'none'
+                    ? 'Connect your cloud storage and your books, highlights and reading time come together here.'
+                    : 'Add your first book, and this page fills in as you read.'}
+              </p>
+              {!syncing && (
+                <button
+                  onClick={() => (config.provider === 'none' ? setShowConnect(true) : setTab('library'))}
+                  className="mt-6 rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+                >
+                  {config.provider === 'none' ? 'Connect Cloud' : 'Go to Library'}
+                </button>
+              )}
+            </div>
+          ) : (
+            <HomeView
+              books={books}
+              progressByBook={progressByBook}
+              annotationsByBook={annotationsByBook}
+              sessions={sessions}
+              goals={goals}
+              coverUrls={coverUrls}
+              layout={home}
+              draft={homeDraft}
+              onDraft={setHomeDraft}
+              onSave={handleSaveHome}
+              onLoadXRay={(id) => loadXRay(fs, id)}
+              onOpenBook={openBook}
+              page={homePage}
+              onGo={goFromHome}
+              onBack={() => (window.history.state?.fromHome ? window.history.back() : backToHome())}
+            />
+          )
         )}
         {tab === 'library' && (
           <LibraryView
@@ -478,10 +582,15 @@ export function App() {
           />
         )}
         {tab === 'highlights' && (
-          <HighlightsView books={books} annotationsByBook={annotationsByBook} />
+          <HighlightsView
+            books={books}
+            annotationsByBook={annotationsByBook}
+            focusId={arrival?.tab === 'highlights' ? arrival.highlightId : undefined}
+          />
         )}
         {tab === 'stats' && (
           <StatsView
+            start={arrival?.tab === 'stats' ? arrival.start : undefined}
             sessions={sessions}
             books={books}
             progressByBook={progressByBook}

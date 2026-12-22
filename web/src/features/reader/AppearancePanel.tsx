@@ -74,7 +74,7 @@ export const AppearancePanel: React.FC<Props> = ({ prefs, onChange, status, onSt
   }, [pdf]);
 
   return (
-    <div className="absolute right-2 top-14 z-30 max-h-[calc(100dvh-5rem)] w-72 space-y-4 overflow-y-auto rounded-xl border border-slate-700/60 bg-slate-900 p-4 text-slate-100 shadow-2xl sm:right-4">
+    <div className="absolute right-2 top-full z-30 mt-1 max-h-[calc(100dvh-7rem)] w-72 space-y-4 overflow-y-auto rounded-xl border border-slate-700/60 bg-slate-900 p-4 text-slate-100 shadow-2xl sm:right-4">
       <Choice label="Status" value={status} options={PICKABLE_STATUSES.map((s) => [s.id, s.label] as const)} onPick={onStatus} />
       <Choice
         label="Theme"

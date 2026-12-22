@@ -41,7 +41,7 @@ export const GoalsCard: React.FC<Props> = ({ goals, onSave, today, todaySeconds,
   const field = 'w-24 rounded-lg border border-slate-200 bg-transparent px-2 py-1.5 text-sm dark:border-slate-700';
 
   return (
-    <Card title="Goals" note="Always today and this year, whatever period is selected.">
+    <Card id="stats-goals" title="Goals" note="Always today and this year, whatever period is selected.">
       {editing ? (
         <form onSubmit={save} className="space-y-3 text-sm">
           <label className="flex items-center justify-between gap-3">

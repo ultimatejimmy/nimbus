@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BookCatalogEntry, ProgressRecord, ReadingGoals, ReadingSession } from '../../cloud/types';
 import { GoalsCard } from './GoalsCard';
@@ -29,6 +29,8 @@ import {
 } from './statsCalc';
 
 interface Props {
+  startUnit?: PeriodUnit;
+  startSection?: 'goals' | 'hours';
   sessions: ReadingSession[];
   books: BookCatalogEntry[];
   progressByBook: Record<string, ProgressRecord>;
@@ -53,9 +55,12 @@ const HEAT = [
 
 const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
 
-export const OverviewTab: React.FC<Props> = ({ sessions, books, progressByBook, goals, onSaveGoals }) => {
-  const [unit, setUnit] = useState<PeriodUnit>('month');
+export const OverviewTab: React.FC<Props> = ({ sessions, books, progressByBook, goals, onSaveGoals, startUnit, startSection }) => {
+  const [unit, setUnit] = useState<PeriodUnit>(startUnit ?? 'month');
   const [offset, setOffset] = useState(0);
+  useEffect(() => {
+    if (startSection) document.getElementById(`stats-${startSection}`)?.scrollIntoView({ block: 'center' });
+  }, []);
   const today = new Date();
   const todayId = dayKey(today);
 
@@ -215,7 +220,7 @@ export const OverviewTab: React.FC<Props> = ({ sessions, books, progressByBook, 
         </Card>
       </div>
 
-      <Card title={`When you read · ${title}`}>
+      <Card id="stats-hours" title={`When you read · ${title}`}>
         <div className="overflow-x-auto">
           <div className="min-w-[36rem] space-y-[3px]">
             {grid.map((row, day) => (

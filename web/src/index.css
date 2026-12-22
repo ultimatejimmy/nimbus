@@ -28,3 +28,39 @@
 .pdf-text-layer ::selection {
   background: rgb(59 130 246 / 0.35);
 }
+
+/* Home screen modules. Bold ones set these colors themselves (features/home/look.ts). */
+.home-classic {
+  --m-bg: #ffffff;
+  --m-ink: #0f172a;
+  --m-mute: #526077;
+  --m-accent: #047857;
+  --m-track: #dbe5e1;
+}
+.dark .home-classic {
+  --m-bg: #0f172a;
+  --m-ink: #f1f5f9;
+  --m-mute: #a3b1c6;
+  --m-accent: #34d399;
+  --m-track: #27344a;
+}
+.home-cell {
+  grid-column: span var(--phone);
+  container-type: inline-size;
+  background: var(--m-bg);
+  color: var(--m-ink);
+}
+@media (min-width: 1024px) {
+  .home-cell {
+    grid-column: span var(--wide);
+  }
+}
+
+/* Holding a finger on a module opens its options, not the phone's text or picture menu. */
+@media (pointer: coarse) {
+  .home-hold {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}

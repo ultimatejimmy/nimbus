@@ -30,6 +30,8 @@ Under the user-configured root directory (default: `/Nimbus`):
             ├── progress.json                 # Map: book_id -> latest position & status
             ├── annotations.json              # Map: book_id -> array of highlights/notes/tombstones
             ├── bookinfo.json                 # Map: book_id -> rating/review/details/cover records
+            ├── goals.json                    # Web app: reading goals, newest updated_at wins
+            ├── home.json                     # Web app: home screen modules and their styles, newest updated_at wins
             ├── covers/                       # Custom cover images named <book_id>.<ext>
             ├── xray/                         # X-Ray plugin data named <book_id>.json
             └── sessions/

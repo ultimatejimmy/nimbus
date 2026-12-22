@@ -24,7 +24,7 @@ export interface OfflineCoverBlob {
 
 export interface PendingSyncOp {
   id?: number;
-  kind: 'progress' | 'annotations' | 'sessions' | 'goals';
+  kind: 'progress' | 'annotations' | 'sessions' | 'goals' | 'home';
   rel_path: string;
   payload_json: string;
   created_at: number;
