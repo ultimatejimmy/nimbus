@@ -20,6 +20,27 @@ export function colorCss(name?: string | null): string {
   return HIGHLIGHT_COLORS.find((c) => c.name === name)?.css || EXTRA_COLORS[name || ''] || '#facc15';
 }
 
+const LAST_COLOR_KEY = 'nimbus_highlight_color_v1';
+
+/** The color new highlights get: the one picked last. */
+export function lastColor(): string {
+  try {
+    const saved = localStorage.getItem(LAST_COLOR_KEY);
+    if (HIGHLIGHT_COLORS.some((c) => c.name === saved)) return saved!;
+  } catch {
+    /* Storage can be blocked. */
+  }
+  return 'yellow';
+}
+
+export function rememberColor(name: string) {
+  try {
+    localStorage.setItem(LAST_COLOR_KEY, name);
+  } catch {
+    /* Storage can be blocked. */
+  }
+}
+
 export function cleanText(text: string): string {
   return (text || '').replace(/­/g, '').replace(/\s+/g, ' ').trim();
 }

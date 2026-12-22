@@ -7,7 +7,9 @@ import {
   cleanText,
   colorCss,
   findTextRanges,
+  lastColor,
   pickRange,
+  rememberColor,
   reviseAnnotation,
   sectionFromXPointer,
   visibleHighlights,
@@ -22,7 +24,7 @@ interface Selection {
   clear: () => void;
 }
 
-type Open = { kind: 'selection'; selection: Selection } | { kind: 'saved'; id: string; anchor: Anchor };
+type Open = { kind: 'selection'; selection: Selection } | { kind: 'saved'; id: string; anchor: Anchor; picking?: boolean };
 
 interface Options {
   bookId: string;
@@ -197,7 +199,7 @@ export function useHighlights(options: Options) {
 
   const dismiss = () => setOpen(null);
 
-  const create = async (selection: Selection, color: string, note: string | null) => {
+  const create = async (selection: Selection, note: string | null) => {
     const { bookId, annotations, onSave, percent, chapter } = latest.current;
     const anchor = selection.cfi || `${selection.page}:${selection.textIndex}`;
     const id = await annotationId(bookId, selection.text, anchor);
@@ -214,7 +216,7 @@ export function useHighlights(options: Options) {
       text_index: selection.textIndex ?? null,
       text: selection.text,
       note,
-      color,
+      color: lastColor(),
       drawer: 'lighten',
       created_at: now,
       // Newer than a deletion of the same passage.
@@ -223,7 +225,8 @@ export function useHighlights(options: Options) {
     };
     onSave(record);
     selection.clear();
-    setOpen(null);
+    // Offers the other colors. Reading on leaves the highlight as it is.
+    setOpen(note ? null : { kind: 'saved', id, anchor: selection.anchor, picking: true });
   };
 
   const goTo = (ann: AnnotationRecord) => {
@@ -250,8 +253,9 @@ export function useHighlights(options: Options) {
     popover = {
       id: `new:${selection.cfi || `${selection.page}:${selection.textIndex}`}:${selection.text}`,
       anchor: selection.anchor,
-      onColor: (color: string) => void create(selection, color, null),
-      onNote: (note: string) => void create(selection, 'yellow', note || null),
+      color: lastColor(),
+      onHighlight: () => void create(selection, null),
+      onNote: (note: string) => void create(selection, note || null),
       onLookUp: () => {
         options.onLookUp(selection.text);
         selection.clear();
@@ -265,11 +269,13 @@ export function useHighlights(options: Options) {
     };
   } else if (open?.kind === 'saved' && saved) {
     popover = {
-      id: saved.id,
+      id: `${saved.id}:${!!open.picking}`,
+      picking: open.picking,
       anchor: open.anchor,
       color: saved.color,
       note: saved.note,
       onColor: (color: string) => {
+        rememberColor(color);
         options.onSave(reviseAnnotation(saved, { color }));
         setOpen(null);
       },
@@ -277,8 +283,8 @@ export function useHighlights(options: Options) {
         options.onSave(reviseAnnotation(saved, { note: note || null }));
         setOpen(null);
       },
-      onCopy: () => {
-        void navigator.clipboard?.writeText(saved.text);
+      onLookUp: () => {
+        options.onLookUp(saved.text);
         setOpen(null);
       },
       onDelete: () => {
