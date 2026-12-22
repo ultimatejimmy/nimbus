@@ -28,7 +28,7 @@ const LETTER = 0.62;
  * The largest type a title can have in a column `wide` (cqw) by `tall` (px). For each number of lines it
  * takes the smaller of what the width and the height allow, and the browser picks the best of those.
  */
-function fitTitle(title: string, wide: number, tall: number, biggest: number, lines: number): string {
+export function fitTitle(title: string, wide: number, tall: number, biggest: number, lines: number): string {
   const sizes = Array.from({ length: lines }, (_, i) => {
     const high = Math.min(biggest, tall / ((i + 1) * 1.08));
     return `min(${high.toFixed(1)}px, ${(wide / (titleWidth(title, i + 1) * LETTER)).toFixed(2)}cqw)`;

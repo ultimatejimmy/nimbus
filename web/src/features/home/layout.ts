@@ -1,4 +1,5 @@
 /** The home screen's layout: which modules, in what order, and how each one looks. */
+import { QUOTE_SOURCES, QuoteSource } from './quotes';
 
 export type ModuleSize = 's' | 'm' | 'l';
 export type ModuleStyle = 'classic' | 'bold';
@@ -28,14 +29,14 @@ export const MODULES = {
   continue: { label: 'Continue reading', about: 'Pick up where you left off', size: 'm', color: 'book', banner: true },
   today: { label: 'Today', about: 'Minutes read against your daily goal', size: 's', color: 'yellow', mixedBold: true },
   week: { label: 'Your week', about: 'Minutes read over the last seven days', size: 'm', color: 'blue', wide: true },
-  highlight: { label: 'From your highlights', about: 'A passage you marked, new each day', size: 'm', color: 'lilac', mixedBold: true },
+  highlight: { label: 'Quote of the day', about: 'A famous line or one of your highlights', size: 'm', color: 'lilac', mixedBold: true },
   series: { label: 'Next in series', about: 'The next book in a series you read', size: 'm', color: 'teal' },
   added: { label: 'Recently added', about: 'The newest books in your library', size: 'm', color: 'orange', wide: true },
   streak: { label: 'Streak', about: 'Days in a row you have read', size: 's', color: 'green', mixedBold: true },
   year: { label: 'Books this year', about: 'Finished books against your goal', size: 'm', color: 'orange', mixedBold: true, wide: true },
-  people: { label: "Who's who", about: "X-Ray people, up to where you are", size: 'm', color: 'lilac' },
-  tonight: { label: 'Finish tonight', about: 'Books you can end in the time you have', size: 'm', color: 'yellow' },
-  hours: { label: 'When you read', about: 'Your best hours of the day', size: 'm', color: 'blue', wide: true },
+  people: { label: "Who's who", about: "X-Ray people, up to where you are", size: 'm', color: 'pink' },
+  tonight: { label: 'Finish tonight', about: 'Books you can end in the time you have', size: 'm', color: 'navy' },
+  hours: { label: 'When you read', about: 'Your best hours of the day', size: 'm', color: 'violet', wide: true },
   folder: { label: 'A folder', about: 'Any library folder as its own row', size: 'm', color: 'teal', wide: true, many: true },
 } satisfies Record<string, ModuleDef>;
 
@@ -51,6 +52,8 @@ export interface HomeModule {
   color: ModuleColor;
   /** Which library folder a folder module shows. */
   folder?: string;
+  /** Where a quote module's quotes come from; both when not set. */
+  quotes?: QuoteSource;
 }
 
 export interface HomeLayout {
@@ -202,6 +205,7 @@ export function readLayout(raw: unknown): HomeLayout | null {
       style: isOneOf(m.style, ['classic', 'bold'] as const) ? m.style : base.style,
       color: isOneOf(m.color, COLORS.map(([c]) => c)) ? m.color : base.color,
       ...(typeof m.folder === 'string' ? { folder: m.folder } : {}),
+      ...(isOneOf(m.quotes, QUOTE_SOURCES.map(([q]) => q)) ? { quotes: m.quotes } : {}),
     });
   }
   return { modules, updated_at: Number(data.updated_at) || 0 };

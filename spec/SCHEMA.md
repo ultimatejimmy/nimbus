@@ -19,6 +19,7 @@ Under the user-configured root directory (default: `/Nimbus`):
 │   └── <Author> - <Title> [<book_id>]/
 │       ├── <Filename>.<ext>                  # Supported: epub, pdf, cbz, mobi, azw3, fb2
 │       ├── cover.jpg                         # Optional JPEG thumbnail (max 400px wide)
+│       ├── cover_original.jpg                # Optional: the cover before it was changed in the web app
 │       └── metadata.json                     # Per-book metadata snapshot
 └── _sync/
     ├── schema_version.json                   # { "version": 1, "min_client": "0.1.0" }
@@ -121,11 +122,19 @@ Given all session records across all devices and months:
 - Sort merged sessions by `start_time` ascending, then `book_id` ascending, then `device_id` ascending.
 
 ### D. Ratings, Reviews, Covers & Details (`bookinfo.json`)
-Written by the KOReader plugin: `{ version, device_id, updated_at, books: { <book_id>: { <field>: record } } }`.
+Written by the KOReader plugin, the web app and Calibre: `{ version, device_id, updated_at, books: { <book_id>: { <field>: record } } }`.
 - Fields are `rating` (1-5), `note` (review text), `details` (the custom `title`, `authors`, `series`, `series_index`, `language`, `keywords`, `description`) and `cover` (`{ ext, sha256 }`).
 - A record is `{ updated_at, value }`, or `{ updated_at, removed: true }`.
 - Each field of each book merges on its own: the newest `updated_at` wins, ties go to the greater `device_id`.
 - A cover's image is at `_sync/devices/<device_slug>/covers/<book_id>.<ext>` of the device whose record wins.
+
+**Latest change wins.** Details and covers can also change in the catalog, so a catalog entry records when that happened:
+- `details_updated_at` and `cover_updated_at` (Unix seconds) are compared with the winning record of that field. The newer one is shown. A client saving a change uses a time later than both.
+- `details_sig` and `cover_sig` are written by the web app: a fingerprint of the details, and the `cover_etag`, as of that time. If the entry no longer matches, a client that does not write these times changed it since, and the entry's `updated_at` is used instead.
+- `details_original` and `cover_original` (whether there was a cover before; if so it is kept as `cover_original.jpg`) let the web app undo its edits.
+- Calibre sets both times when it sends a book, and removes the `_sig` and `_original` fields it replaces. If a device already has a record for the book, Calibre also writes a newer one to its own `bookinfo.json`, because KOReader follows those records. It asks first when it would replace a newer change.
+- The book file itself is never changed.
+- An entry with `details_original` was edited by hand, so matching titles, authors or ISBNs do not make it a duplicate of another book. Only the file's hashes, name and size, its Calibre id or its folder do.
 
 Sidecar files themselves are never uploaded.
 

@@ -10,6 +10,8 @@ import {
   FolderPlus,
   GitMerge,
   HardDrive,
+  Image,
+  Pencil,
   Search,
   Trash2,
   Upload,
@@ -47,6 +49,9 @@ interface Props {
   coverUrls: Record<string, string>;
   onOpenBook: (book: BookCatalogEntry) => void;
   onSetStatus: (bookIds: string[], status: ReadingStatus) => void;
+  /** One book opens in the editor, several can be changed together. */
+  onEditBooks: (books: BookCatalogEntry[]) => void;
+  onFindCover: (book: BookCatalogEntry) => void;
   onDownloadOffline: (book: BookCatalogEntry) => Promise<void>;
   onRemoveOffline: (book: BookCatalogEntry) => Promise<void>;
   onDeleteFromCloud: (book: BookCatalogEntry) => Promise<void>;
@@ -66,6 +71,8 @@ export const LibraryView: React.FC<Props> = ({
   coverUrls,
   onOpenBook,
   onSetStatus,
+  onEditBooks,
+  onFindCover,
   onDownloadOffline,
   onRemoveOffline,
   onDeleteFromCloud,
@@ -462,6 +469,19 @@ export const LibraryView: React.FC<Props> = ({
                       <HardDrive className="h-3 w-3" />
                     </span>
                   )}
+                  {!selecting && !manualMergeMode && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onFindCover(book);
+                      }}
+                      className={`absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900/85 px-3 py-1.5 text-xs font-medium text-white shadow transition hover:bg-slate-900 focus-visible:opacity-100 ${
+                        cover ? 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:hidden' : ''
+                      }`}
+                    >
+                      <Image className="h-3.5 w-3.5" /> Find Cover
+                    </button>
+                  )}
                   {pct > 0 && (
                     <div className="absolute inset-x-0 bottom-0 h-1.5 bg-slate-200/80 dark:bg-slate-950/80">
                       <div className="h-full bg-emerald-500 dark:bg-emerald-400" style={{ width: `${pct}%` }} />
@@ -493,6 +513,15 @@ export const LibraryView: React.FC<Props> = ({
                       )}
                     </span>
                     <div className={`flex items-center gap-1 ${selecting ? 'invisible' : ''}`}>
+                      <button
+                        disabled={manualMergeMode}
+                        onClick={() => onEditBooks([book])}
+                        className={cardButton}
+                        title="Edit Details"
+                        aria-label={`Edit details of ${book.title}`}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
                       <button
                         disabled={folders.busy || manualMergeMode}
                         onClick={() => folders.cut([item])}
@@ -576,6 +605,17 @@ export const LibraryView: React.FC<Props> = ({
               </div>
             )}
           </div>
+          <button
+            disabled={selectedBookIds.length === 0}
+            onClick={() => {
+              onEditBooks(books.filter((b) => selectedBookIds.includes(b.id)));
+              setSelection(null);
+            }}
+            className={secondaryButton}
+          >
+            <Pencil className="h-4 w-4" />
+            Edit
+          </button>
           <button
             disabled={folders.busy || selected.length === 0}
             onClick={() => {

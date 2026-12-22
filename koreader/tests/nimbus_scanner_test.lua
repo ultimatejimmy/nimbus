@@ -468,6 +468,47 @@ describe("nimbus_scanner", function()
         assert.are.equal(2, cached[1].series_index)
     end)
 
+    it("shows details edited in the web app until they are undone or changed here", function()
+        local BookInfo = require("nimbus_bookinfo")
+        local orig_own = BookInfo.ownBooks
+        local own = {}
+        BookInfo.ownBooks = function() return own end
+        local book_path = tmp_root .. "/The Hobit.epub"
+        write_bytes(book_path, "web-edited-bytes")
+        local entry = {
+            id = "bid_web", title = "The Hobbit", authors = { "J. R. R. Tolkien" }, folder = "Books/Hobbit",
+            details_updated_at = 100, details_original = { title = "The Hobit" },
+        }
+        local catalog = { books = { bid_web = entry } }
+        Settings.linkBook(book_path, "bid_web")
+
+        local function titles(books)
+            assert.are.equal(1, #books)
+            return books[1].title, books[1].authors
+        end
+        local orig_dirs = Scanner.getEffectiveBooksDirs
+        Scanner.getEffectiveBooksDirs = function() return { tmp_root } end
+        local ok, err = pcall(function()
+            local title, authors = titles(Scanner.scanLocalBooks(catalog))
+            assert.are.equal("The Hobbit", title)
+            assert.are.equal("J. R. R. Tolkien", authors)
+            assert.are.equal("The Hobbit", (titles(Scanner.getCachedLocalBooks(catalog))))
+
+            -- A newer change on this device wins over the web app's.
+            own = { bid_web = { details = { updated_at = 200, value = { title = "Mine" } } } }
+            assert.are.equal("The Hobit", (titles(Scanner.getCachedLocalBooks(catalog))))
+            own = {}
+            assert.are.equal("The Hobbit", (titles(Scanner.getCachedLocalBooks(catalog))))
+
+            -- Undone in the web app: back to what the book itself says.
+            entry.title, entry.details_original = "The Hobit", nil
+            assert.are.equal("The Hobit", (titles(Scanner.getCachedLocalBooks(catalog))))
+        end)
+        BookInfo.ownBooks = orig_own
+        Scanner.getEffectiveBooksDirs = orig_dirs
+        if not ok then error(err, 0) end
+    end)
+
     it("registerDownloadedBook and unregisterLocalBook incrementally update cache and links", function()
         Scanner.invalidateCache()
         local series_book = tmp_root .. "/The Expanse/Leviathan Wakes.epub"

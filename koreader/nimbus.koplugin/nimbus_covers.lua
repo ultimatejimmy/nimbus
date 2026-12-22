@@ -56,8 +56,16 @@ end
 
 Covers.writeEtag = writeEtag
 
-local function isCalibreCoverEtag(etag)
-    return type(etag) == "string" and etag:sub(1, 7) == "v2_cal_"
+--- Whether the cloud's cover was chosen in Calibre or the web app, and so beats the book file's own.
+local function isChosenCover(etag, book_id)
+    if type(etag) ~= "string" then return false end
+    if etag:sub(1, 7) == "v2_cal_" then return true end
+    local chosen_at = tonumber(etag:match("^v2_web_(%d+)$"))
+    if not chosen_at then return false end
+    -- A cover set on this device after that is newer.
+    local own = book_id and require("nimbus_bookinfo").ownBooks()[book_id]
+    local rec = own and own.cover
+    return not (rec and (tonumber(rec.updated_at) or 0) > chosen_at)
 end
 
 -- Hashing a long path is slow, and every tile asks for its cover's key on every draw.
@@ -158,7 +166,7 @@ function Covers.isCoverCacheStale(entry, path)
     if stored and stored ~= "" then
         return stored ~= entry.cover_etag
     end
-    return isCalibreCoverEtag(entry.cover_etag)
+    return isChosenCover(entry.cover_etag, entry.cloud_id or entry.id)
 end
 
 -- Cover files already found on disk and current, by path -> the etag they were checked
@@ -428,7 +436,7 @@ function Covers.fetchCover(entry, cb, open_doc)
         return nil
     end
 
-    local prefer_cloud = isCalibreCoverEtag(entry.cover_etag) and entry.has_cover and entry.folder
+    local prefer_cloud = isChosenCover(entry.cover_etag, entry.cloud_id or entry.id) and entry.has_cover and entry.folder
     if not prefer_cloud and entry.local_path and Covers.extractLocalCoverToFile(entry.local_path, dest, open_doc) then
         writeEtag(dest, entry.cover_etag)
         if cb then cb(dest) end
@@ -624,6 +632,7 @@ local function startSubProcessBatch(jobs, expected_gen)
                 has_cover = e.has_cover,
                 folder = e.folder,
                 cover_etag = e.cover_etag,
+                book_id = e.cloud_id or e.id,
                 dest = dest,
             })
         end
@@ -654,7 +663,7 @@ local function startSubProcessBatch(jobs, expected_gen)
                     local CloudFS = require("nimbus_cloud")
                     for _, spec in ipairs(dl_specs) do
                         local tmp = spec.dest .. "." .. tostring(child_pid or "bg") .. ".tmp"
-                        local prefer_cloud = isCalibreCoverEtag(spec.cover_etag) and spec.has_cover and spec.folder
+                        local prefer_cloud = isChosenCover(spec.cover_etag, spec.book_id) and spec.has_cover and spec.folder
                         local saved = false
 
                         local function tryDownloadCloud()
@@ -857,6 +866,8 @@ function Covers.pruneMemoryCache()
     end
 end
 
+--- Forgets the decoded pictures of a cover file. They are not freed here, because an open library
+-- may still be drawing them: the garbage collector frees each one once no tile uses it.
 function Covers.invalidateMemoryCacheForPath(file_path)
     if not file_path or file_path == "" then return end
     _known_covers[file_path] = nil
@@ -864,15 +875,20 @@ function Covers.invalidateMemoryCacheForPath(file_path)
     for idx = #_scaled_bb_order, 1, -1 do
         local k = _scaled_bb_order[idx]
         if k:sub(1, #prefix) == prefix then
-            local entry = _scaled_bb_cache[k]
-            local bb = type(entry) == "table" and entry.bb or entry
-            if bb and bb.free then
-                pcall(function() bb:free() end)
-            end
             _scaled_bb_cache[k] = nil
             table.remove(_scaled_bb_order, idx)
         end
     end
+end
+
+--- Drops the picture kept for a book on this device, after its custom cover changed.
+function Covers.forgetDeviceCover(partial_md5)
+    if not partial_md5 or partial_md5 == "" then return end
+    local path = Covers.getCoverFilePath({ cover_key = "file_" .. partial_md5 })
+    if not path then return end
+    pcall(os.remove, path)
+    pcall(os.remove, getEtagPath(path))
+    Covers.invalidateMemoryCacheForPath(path)
 end
 
 function Covers.clearMemoryCache()

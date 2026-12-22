@@ -52,14 +52,15 @@ export const HomeView: React.FC<Props> = (props) => {
     const days = indexByDay(sessions);
     const finished = finishDates(sessions, progressByBook);
     const run = streaks(days, today);
+    const current = currentBooks(books, progressByBook, sessions, today);
     return {
-      current: currentBooks(books, progressByBook, sessions, today),
+      current,
       todayMinutes: Math.round((days.get(dayKey(today))?.seconds || 0) / 60),
       week: lastSevenDays(days, today),
       streak: run.current?.length || 0,
       bestStreak: run.best?.length || 0,
       fiveWeeks: lastFiveWeeks(days, today),
-      series: nextInSeries(books, progressByBook, finished),
+      series: nextInSeries(books, progressByBook, finished, current),
       finished,
       finishedThisYear: finishedIn(today.getFullYear(), books, finished),
       hours: hoursOfDay(sessions, today),
@@ -94,6 +95,7 @@ export const HomeView: React.FC<Props> = (props) => {
     chapters,
     people,
     passages: quotes,
+    books,
     added,
     folderBooks: (path) =>
       booksInFolder(books, path).sort(
@@ -204,11 +206,12 @@ export const HomeView: React.FC<Props> = (props) => {
                   if (editing) return select(m.id);
                   // Buttons inside do their own thing, and marking text with the mouse is not a click.
                   if ((e.target as Element).closest('button, a') || window.getSelection()?.toString()) return;
-                  e.currentTarget.querySelector<HTMLElement>('[data-open]')?.click();
+                  // The module holds its narrow and full versions, one of them hidden.
+                  [...e.currentTarget.querySelectorAll<HTMLElement>('[data-open]')].find((el) => el.offsetWidth > 0)?.click();
                 }}
                 style={{ ...moduleColors(m, bookColors), order: at, '--phone': phone[at], '--wide': wide[at], ...(editing ? { '--above': '4.75rem' } : {}) } as React.CSSProperties}
-                className={`home-cell home-classic relative flex min-w-0 overflow-hidden scroll-mt-36 flex-col rounded-[1.25rem] p-[1.125rem] lg:p-6 ${
-                  m.type === 'continue' ? (m.style === 'bold' ? '' : CLASSIC_BANNER[m.size]) : 'min-h-[9.5rem] lg:min-h-[15.75rem]'
+                className={`home-cell home-classic relative isolate flex min-w-0 overflow-hidden scroll-mt-36 flex-col rounded-[1.25rem] p-[var(--p)] ${
+                  m.type === 'continue' ? (m.style === 'bold' ? '' : CLASSIC_BANNER[m.size]) : 'min-h-[10.5rem] lg:min-h-[15.75rem]'
                 } cursor-pointer ${editing ? 'select-none' : 'home-hold transition-shadow hover:shadow-lg'} ${mark ? 'z-10 outline outline-[3px] outline-offset-[3px] outline-emerald-500' : ''} ${lifted ? 'opacity-80 shadow-2xl' : ''}`}
               >
                 {editing && (

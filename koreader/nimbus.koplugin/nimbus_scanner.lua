@@ -118,6 +118,24 @@ local function isLiveEntry(catalog, id)
     return entry ~= nil and not entry.deleted
 end
 
+--- Where an entry's details come from: "web" when they were edited in the web app.
+-- @param own this device's bookinfo records
+local function detailsSource(entry, own)
+    if entry.metadata_source ~= "calibre" and type(entry.details_original) == "table" then
+        local rec = own[entry.id] and own[entry.id].details
+        -- Details changed on this device after that are newer.
+        if not (rec and (tonumber(rec.updated_at) or 0) > (tonumber(entry.details_updated_at) or 0)) then
+            return "web"
+        end
+    end
+    return entry.metadata_source
+end
+
+--- Whether details were chosen on purpose, and so beat the ones in the book file.
+local function isChosen(source)
+    return source == "calibre" or source == "web"
+end
+
 local function getLocalBooksCachePaths()
     local dir = Settings.getAccountDir()
     return dir .. "/local_books_cache.json", dir .. "/local_books_cache.lua"
@@ -353,6 +371,7 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
 
     -- An empty catalog still counts: it means none of these books are in this cloud.
     local has_catalog = (type(catalog) == "table" and type(catalog.books) == "table")
+    local own_info = has_catalog and require("nimbus_bookinfo").ownBooks() or {}
     local links = Settings.loadBookLinks()
     local pending_links = {}
     local prev_by_path = {}
@@ -386,7 +405,7 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
         local is_open_doc = (open_doc_info and open_doc_info.filepath == filepath)
         -- A title taken from a cloud entry is only good while that entry exists.
         local borrowed_title = has_catalog and cached_prev ~= nil
-            and (cached_prev.stale or (cached_prev.metadata_source == "calibre"
+            and (cached_prev.stale or (isChosen(cached_prev.metadata_source)
                 and not isLiveEntry(catalog, cached_prev.cloud_id)))
         local can_reuse = (not is_open_doc)
             and cached_prev ~= nil
@@ -477,9 +496,10 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
         end
 
         local cat_entry = (cloud_id and catalog and catalog.books and catalog.books[cloud_id]) or nil
+        local details_source = cat_entry and detailsSource(cat_entry, own_info) or nil
         if cat_entry then
             local cat_authors = type(cat_entry.authors) == "table" and table.concat(cat_entry.authors, ", ") or cat_entry.authors
-            if cat_entry.metadata_source == "calibre" then
+            if isChosen(details_source) then
                 if cat_entry.title and cat_entry.title ~= "" then title = cat_entry.title end
                 if cat_authors and cat_authors ~= "" then authors = cat_authors end
                 if cat_entry.series ~= nil then series = cat_entry.series end
@@ -504,7 +524,7 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
             folder = cat_entry and cat_entry.folder or nil,
             has_cover = cat_entry and cat_entry.has_cover or nil,
             cover_etag = cat_entry and cat_entry.cover_etag or nil,
-            metadata_source = cat_entry and cat_entry.metadata_source or nil,
+            metadata_source = details_source,
             local_path = filepath,
             all_local_paths = { filepath },
             filename = filename,
@@ -518,7 +538,7 @@ function Scanner.scanLocalBooks(catalog, open_doc_info)
             series = series or (cat_entry and cat_entry.series),
             series_index = series_index or (cat_entry and cat_entry.series_index),
             language = language or (cat_entry and cat_entry.language),
-            isbn = (cat_entry and cat_entry.metadata_source == "calibre" and cat_entry.isbn) or isbn or (cat_entry and cat_entry.isbn),
+            isbn = (cat_entry and isChosen(details_source) and cat_entry.isbn) or isbn or (cat_entry and cat_entry.isbn),
             percent = percent or 0,
             status = status,
             partial_md5 = pmd5,
@@ -944,6 +964,7 @@ function Scanner.getCachedLocalBooks(catalog, open_doc_info)
 
     local has_catalog = (type(catalog) == "table" and type(catalog.books) == "table")
     local links = Settings.loadBookLinks()
+    local own_info = has_catalog and require("nimbus_bookinfo").ownBooks() or {}
     local rescan = false
     local matched = {}
     for _, item in ipairs(cached) do
@@ -951,7 +972,7 @@ function Scanner.getCachedLocalBooks(catalog, open_doc_info)
         if has_catalog then
             -- The entry gave this record its title, or joined several files into it.
             if item.cloud_id and not isLiveEntry(catalog, item.cloud_id)
-                    and (item.metadata_source == "calibre" or #(item.all_local_paths or {}) > 1) then
+                    and (isChosen(item.metadata_source) or #(item.all_local_paths or {}) > 1) then
                 item.stale = true
                 rescan = true
             end
@@ -973,8 +994,14 @@ function Scanner.getCachedLocalBooks(catalog, open_doc_info)
                 item.folder = cat_entry.folder
                 item.has_cover = cat_entry.has_cover
                 item.cover_etag = cat_entry.cover_etag
-                item.metadata_source = cat_entry.metadata_source
-                if cat_entry.metadata_source == "calibre" then
+                local source = detailsSource(cat_entry, own_info)
+                if item.metadata_source == "web" and not isChosen(source) then
+                    -- The edits were undone, so the book's own details have to be read again.
+                    item.stale = true
+                    rescan = true
+                end
+                item.metadata_source = source
+                if isChosen(source) then
                     if cat_entry.title and cat_entry.title ~= "" then item.title = cat_entry.title end
                     local cat_authors = type(cat_entry.authors) == "table" and table.concat(cat_entry.authors, ", ") or cat_entry.authors
                     if cat_authors and cat_authors ~= "" then item.authors = cat_authors end

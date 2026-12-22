@@ -100,6 +100,27 @@ describe("nimbus_sync deduplication", function()
         assert.is_true(catalog.books.b8.deleted)
     end)
 
+    it("never merges books because of details edited in the web app", function()
+        local function book(id, title, more)
+            local b = { id = id, title = title, authors = { "Ann Lee" }, filename = id .. ".epub", size_bytes = 5,
+                folder = "Books/" .. id, hashes = { partial_md5 = id }, details_original = { title = id } }
+            for k, v in pairs(more or {}) do b[k] = v end
+            return b
+        end
+        local catalog = { books = {
+            a = book("a", "Saga: Volume 1", { isbn = "9781" }),
+            b = book("b", "Saga: Volume 2", { isbn = "9781" }),
+            c = book("c", "Saga", { details_original = false }),
+            d = book("d", "Lee - Saga"),
+        } }
+        assert.are.equal(0, (Sync.deduplicateCatalog(catalog)))
+        assert.are.equal("Lee - Saga", catalog.books.d.title)
+
+        -- The same file is still the same book.
+        catalog.books.b.hashes.partial_md5 = "a"
+        assert.are.equal(1, (Sync.deduplicateCatalog(catalog)))
+    end)
+
     it("matches Title+Author vs raw 'Title - Author' filename, restores clean deleted copy, and repairs metadata", function()
         local catalog = {
             books = {

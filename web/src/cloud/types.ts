@@ -87,6 +87,49 @@ export interface BookCatalogEntry {
   added_at: string;
   updated_at: string;
   deleted?: boolean;
+  /** When the details and the cover were last changed (epoch seconds), whoever changed them. */
+  details_updated_at?: number;
+  cover_updated_at?: number;
+  /** What this app wrote then, to notice a change by an app that does not set the times. */
+  details_sig?: string;
+  cover_sig?: string;
+  /** The details from before the first edit here. */
+  details_original?: BookDetailsSnapshot;
+  /** Set once the cover was edited here: whether the book had one before, kept as cover_original.jpg. */
+  cover_original?: boolean;
+}
+
+export interface BookDetailsSnapshot {
+  title: string;
+  authors: string[];
+  tags: string[];
+  series?: string;
+  series_index?: number | null;
+  language?: string;
+  isbn?: string;
+}
+
+export interface BookInfoRecord<T> {
+  updated_at: number;
+  value?: T;
+  removed?: boolean;
+  /** Filled in when merging. */
+  device_id?: string;
+}
+
+/** One book in a bookinfo.json. Names and lists follow KOReader: authors and keywords one per line. */
+export interface BookInfoFields {
+  rating?: BookInfoRecord<number>;
+  note?: BookInfoRecord<string>;
+  details?: BookInfoRecord<Record<string, string | number>>;
+  cover?: BookInfoRecord<{ ext: string; sha256: string }>;
+}
+
+export interface BookInfoShard {
+  version?: number;
+  device_id: string;
+  updated_at?: string;
+  books: Record<string, BookInfoFields>;
 }
 
 export interface CatalogFile {

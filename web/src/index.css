@@ -45,6 +45,7 @@
   --m-track: #27344a;
 }
 .home-cell {
+  --p: 1.125rem;
   grid-column: span var(--phone);
   container-type: inline-size;
   background: var(--m-bg);
@@ -52,6 +53,7 @@
 }
 @media (min-width: 1024px) {
   .home-cell {
+    --p: 1.5rem;
     grid-column: span var(--wide);
   }
 }

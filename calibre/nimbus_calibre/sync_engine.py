@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from .cloud import RootPrefixedFS
 from .cloud.base import CloudNotFoundError
 from .hasher import generate_book_id, partial_md5, sha256_file
-from .merge import merge_annotations, merge_progress
+from .merge import merge_annotations, merge_book_info, merge_progress
 from .templates import format_book_path
 
 SCHEMA_VERSION = 1
@@ -133,6 +133,187 @@ def _keep_unknown_fields(entry: Dict[str, Any], prev: Dict[str, Any]) -> Dict[st
     return {**kept, **entry}
 
 
+BookInfo = Dict[str, Dict[str, Dict[str, Any]]]
+
+
+def pull_book_info(fs: RootPrefixedFS) -> BookInfo:
+    """The newest details, cover, rating and review of each book from every device."""
+    shards = []
+    for dev in fs.list_dir("_sync/devices"):
+        if not dev.is_dir:
+            continue
+        try:
+            shard = fs.download_json(f"_sync/devices/{dev.name}/bookinfo.json")
+        except CloudNotFoundError:
+            continue
+        if isinstance(shard, dict):
+            shards.append({**shard, "device_id": dev.name})
+    return merge_book_info(shards)
+
+
+def _edit_record(entry: Dict[str, Any], info: Optional[Dict[str, Any]], field: str) -> Optional[Dict[str, Any]]:
+    """The record of a change made on a device since the catalog was last written, if any."""
+    rec = (info or {}).get(field)
+    if rec and rec["updated_at"] > (entry.get(f"{field}_updated_at") or 0):
+        return rec
+    return None
+
+
+def _shown_details(entry: Dict[str, Any], rec: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Details as Nimbus shows them: the catalog's, with what a device changed on top."""
+    shown = {k: entry.get(k) for k in ("title", "authors", "series", "series_index", "tags", "language", "isbn")}
+    value = rec.get("value") if rec and not rec.get("removed") else None
+    if isinstance(value, dict):
+        for key in ("title", "series", "series_index", "language"):
+            if value.get(key):
+                shown[key] = value[key]
+        for key, name in (("authors", "authors"), ("keywords", "tags")):
+            if value.get(key):
+                shown[name] = str(value[key]).split("\n")
+    return shown
+
+
+def _comparable(details: Dict[str, Any]) -> List[Any]:
+    def names(val: Any) -> List[str]:
+        items = [val] if isinstance(val, str) else val if isinstance(val, (list, tuple)) else []
+        return [str(v).strip() for v in items if str(v).strip()]
+
+    series = details.get("series") or ""
+    index = details.get("series_index")
+    return [
+        (details.get("title") or "").strip(),
+        names(details.get("authors")),
+        series,
+        float(index) if series and index is not None else None,
+        sorted(names(details.get("tags"))),
+        (details.get("language") or "").lower(),
+        details.get("isbn") or "",
+    ]
+
+
+def would_replace_edits(
+    entry: Dict[str, Any],
+    info: Optional[Dict[str, Any]],
+    book_meta: Dict[str, Any],
+    cover_bytes: Optional[bytes],
+) -> bool:
+    """Whether sending this book would replace details or a cover changed in Nimbus or KOReader."""
+    rec = _edit_record(entry, info, "details")
+    if rec or entry.get("details_original"):
+        if _comparable(_shown_details(entry, rec)) != _comparable(book_meta):
+            return True
+    if not cover_bytes:
+        return False
+    rec = _edit_record(entry, info, "cover")
+    if rec and not rec.get("removed"):
+        value = rec.get("value")
+        return not isinstance(value, dict) or value.get("sha256") != hashlib.sha256(cover_bytes).hexdigest()
+    return "cover_original" in entry and entry.get("cover_etag") != compute_cover_etag(cover_bytes)
+
+
+def find_replaced_edits(
+    catalog: Dict[str, Any], info: BookInfo, items: List[Dict[str, Any]]
+) -> List[Tuple[Any, str]]:
+    """(cid, title in Nimbus) of the items whose newer changes would be replaced."""
+    found = []
+    for item in items:
+        identifiers = item.get("identifiers") or {}
+        book_id = _resolve_linked_book_id(
+            catalog,
+            explicit_id=identifiers.get(item.get("id_key") or "nimbus"),
+            calibre_uuid=item["meta"].get("calibre_uuid"),
+            book_meta=item["meta"],
+        )
+        entry = catalog.get("books", {}).get(book_id) if book_id else None
+        if not entry or entry.get("deleted"):
+            continue
+        if would_replace_edits(entry, info.get(book_id), item["meta"], item.get("cover_bytes")):
+            shown = _shown_details(entry, _edit_record(entry, info.get(book_id), "details"))
+            found.append((item["cid"], shown.get("title") or "Untitled"))
+    return found
+
+
+def _stamp_update(
+    entry: Dict[str, Any],
+    prev: Dict[str, Any],
+    info: Optional[Dict[str, Any]],
+    cover_bytes: Optional[bytes],
+) -> Dict[str, Dict[str, Any]]:
+    """Mark the entry as changed by Calibre now, later than any other change.
+
+    Returns the records KOReader needs to follow: it goes by each device's bookinfo.json, so a book
+    changed there before would otherwise keep that older change.
+    """
+    info = info or {}
+
+    def now_after(field: str) -> int:
+        last = max((info.get(field) or {}).get("updated_at") or 0, prev.get(f"{field}_updated_at") or 0)
+        return max(int(time.time()), int(last) + 1)
+
+    records: Dict[str, Dict[str, Any]] = {}
+    entry["details_updated_at"] = now_after("details")
+    # What the web app keeps to undo its own edits no longer applies.
+    entry.pop("details_sig", None)
+    entry.pop("details_original", None)
+    rec = info.get("details")
+    if rec and not rec.get("removed"):
+        value: Dict[str, Any] = {"title": entry["title"], "authors": "\n".join(entry["authors"])}
+        if entry.get("series"):
+            value["series"] = entry["series"]
+            if entry.get("series_index") is not None:
+                value["series_index"] = entry["series_index"]
+        if entry.get("language"):
+            value["language"] = entry["language"]
+        if entry.get("tags"):
+            value["keywords"] = "\n".join(entry["tags"])
+        # Calibre does not send its comments, so a description from elsewhere stays.
+        old = rec.get("value")
+        if isinstance(old, dict) and old.get("description"):
+            value["description"] = old["description"]
+        records["details"] = {"updated_at": entry["details_updated_at"], "value": value}
+
+    if cover_bytes:
+        entry["cover_updated_at"] = now_after("cover")
+        entry.pop("cover_sig", None)
+        entry.pop("cover_original", None)
+        rec = info.get("cover")
+        if rec and not rec.get("removed"):
+            records["cover"] = {
+                "updated_at": entry["cover_updated_at"],
+                "value": {"ext": "jpg", "sha256": hashlib.sha256(cover_bytes).hexdigest()},
+            }
+    return records
+
+
+def _keep_edited_cover(entry: Dict[str, Any], prev: Dict[str, Any], cover_bytes: Optional[bytes]) -> None:
+    """A book without a cover in Calibre has no newer one to offer, so one chosen in Nimbus stays."""
+    if not cover_bytes and "cover_original" in prev:
+        entry["has_cover"] = bool(prev.get("has_cover"))
+        entry["cover_etag"] = prev.get("cover_etag")
+
+
+def publish_book_info(
+    fs: RootPrefixedFS, device_id: str, updates: Dict[str, Tuple[Dict[str, Dict[str, Any]], Optional[bytes]]]
+) -> None:
+    """Add records to this device's bookinfo.json. `updates` maps book_id -> (records, cover bytes)."""
+    updates = {book_id: u for book_id, u in updates.items() if u[0]}
+    if not updates:
+        return
+    base = f"_sync/devices/{device_id}"
+    try:
+        shard = fs.download_json(f"{base}/bookinfo.json")
+    except CloudNotFoundError:
+        shard = {}
+    if not isinstance(shard, dict) or not isinstance(shard.get("books"), dict):
+        shard = {"books": {}}
+    for book_id, (records, cover_bytes) in updates.items():
+        if "cover" in records and cover_bytes:
+            fs.upload_bytes(f"{base}/covers/{book_id}.jpg", cover_bytes, "image/jpeg")
+        shard["books"][book_id] = {**(shard["books"].get(book_id) or {}), **records}
+    shard.update({"version": SCHEMA_VERSION, "device_id": device_id, "updated_at": utc_now_iso()})
+    fs.upload_json(f"{base}/bookinfo.json", shard)
+
+
 def push_book(
     fs: RootPrefixedFS,
     device_id: str,
@@ -142,6 +323,7 @@ def push_book(
     catalog: Optional[Dict[str, Any]] = None,
     folder_template: str = "",
     calibre_mi: Any = None,
+    book_info: Optional[BookInfo] = None,
 ) -> Tuple[str, Dict[str, Any], Dict[str, Any]]:
     """Upload a book, cover, and metadata.json to Nimbus Cloud and update catalog.json."""
     if catalog is None:
@@ -203,7 +385,10 @@ def push_book(
         "deleted": False,
     }
     _keep_folder_choice(entry, prev, folder_template)
+    _keep_edited_cover(entry, prev, cover_bytes)
     entry = _keep_unknown_fields(entry, prev)
+    records = _stamp_update(entry, prev, (book_info or {}).get(book_id), cover_bytes)
+    publish_book_info(fs, device_id, {book_id: (records, cover_bytes)})
     fs.upload_json(f"{folder}/metadata.json", entry)
     catalog.setdefault("books", {})[book_id] = entry
     save_catalog(fs, catalog, device_id)
@@ -231,6 +416,7 @@ def update_metadata_and_covers(
     items: List[Dict[str, Any]],
     catalog: Optional[Dict[str, Any]] = None,
     folder_template: str = "",
+    book_info: Optional[BookInfo] = None,
 ) -> Tuple[List[Tuple[Any, str, str, str]], int, Dict[str, Any]]:
     """Update metadata.json, cover.jpg (if ETag changed), and catalog.json for already-linked books."""
     if catalog is None:
@@ -238,6 +424,7 @@ def update_metadata_and_covers(
 
     updated: List[Tuple[Any, str, str, str]] = []
     skipped = 0
+    info_updates: Dict[str, Tuple[Dict[str, Dict[str, Any]], Optional[bytes]]] = {}
 
     for item in items:
         cid = item["cid"]
@@ -305,12 +492,16 @@ def update_metadata_and_covers(
             "deleted": False,
         }
         _keep_folder_choice(entry, prev, folder_template)
+        _keep_edited_cover(entry, prev, cover_bytes)
         entry = _keep_unknown_fields(entry, prev)
+        records = _stamp_update(entry, prev, (book_info or {}).get(book_id), cover_bytes)
+        info_updates[book_id] = (records, cover_bytes)
         fs.upload_json(f"{folder}/metadata.json", entry)
         catalog.setdefault("books", {})[book_id] = entry
         updated.append((cid, id_key, book_id, acc_tag))
 
     if updated:
+        publish_book_info(fs, device_id, info_updates)
         save_catalog(fs, catalog, device_id)
     return updated, skipped, catalog
 

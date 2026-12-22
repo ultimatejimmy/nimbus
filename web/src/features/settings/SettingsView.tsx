@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Check, Folder, Laptop, RefreshCw, Trash2 } from 'lucide-react';
 import { NimbusWebConfig } from '../../cloud';
 import { Account, AccountStore } from '../../cloud/accounts';
+import { loadCoverSettings, storeCoverSettings } from '../metadata/coverSources';
+import { CoverSourceSwitches } from '../metadata/CoverSourceSwitches';
 import { PrivacyNote } from '../auth/PrivacyNote';
 import { AccountsCard } from './AccountsCard';
 import { ImportBooks, ImportBooksProps } from './ImportBooks';
@@ -38,6 +40,7 @@ export const SettingsView: React.FC<Props> = ({
   const [savedFolder, setSavedFolder] = useState(false);
   const [libraryAsk, setLibraryAsk] = useState<string | null>(null);
   const [folderError, setFolderError] = useState('');
+  const [coverSettings, setCoverSettings] = useState(loadCoverSettings);
 
   useEffect(() => {
     setRootInput(config.remoteRoot || 'Nimbus');
@@ -168,6 +171,21 @@ export const SettingsView: React.FC<Props> = ({
       </div>
 
       <ImportBooks {...importBooks} />
+
+      <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/70">
+        <h3 className="text-sm font-medium">Cover and Detail Sources</h3>
+        <p className="mb-2 mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Find Cover and Find Details always search Open Library. Turn on others to search them as well, in this
+          browser.
+        </p>
+        <CoverSourceSwitches
+          settings={coverSettings}
+          onChange={(next) => {
+            setCoverSettings(next);
+            storeCoverSettings(next);
+          }}
+        />
+      </div>
 
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/70">
         <h3 className="text-sm font-medium">Connected Sync Devices ({devices.length})</h3>

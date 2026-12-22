@@ -1,9 +1,11 @@
 import Dexie, { Table } from 'dexie';
 import { scopedName } from '../cloud/accounts';
+import type { PendingEdit } from './bookInfo';
 import type { XRayFile } from '../features/reader/xray';
 import {
   AnnotationRecord,
   BookCatalogEntry,
+  BookInfoFields,
   ProgressRecord,
   ReadingSession,
 } from '../cloud/types';
@@ -42,6 +44,9 @@ export class NimbusDB extends Dexie {
   sessions!: Table<{ id: string; session: ReadingSession }, string>;
   pendingQueue!: Table<PendingSyncOp, number>;
   xray!: Table<{ book_id: string; file: XRayFile }, string>;
+  /** The newest record of each field from every device's bookinfo.json. */
+  bookinfo!: Table<{ book_id: string; fields: BookInfoFields }, string>;
+  pendingEdits!: Table<PendingEdit, string>;
 
   constructor(name = scopedName(DB_NAME)) {
     super(name);
@@ -55,6 +60,7 @@ export class NimbusDB extends Dexie {
       pendingQueue: '++id, kind, created_at',
     });
     this.version(2).stores({ xray: 'book_id' });
+    this.version(3).stores({ bookinfo: 'book_id', pendingEdits: 'book_id' });
   }
 }
 

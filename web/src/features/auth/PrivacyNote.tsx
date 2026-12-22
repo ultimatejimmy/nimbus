@@ -27,6 +27,10 @@ export const PrivacyNote: React.FC<{ provider: CloudProviderId }> = ({ provider 
         Looking up a word while reading sends that word to Wiktionary. The Translate and Wikipedia buttons open those
         sites with it.
       </p>
+      <p>
+        Finding a cover or details sends the book's title, author or ISBN to Open Library, and to Apple Books and
+        Amazon if you turn them on.
+      </p>
       {SIGN_IN[provider] && <p>{SIGN_IN[provider]}</p>}
     </div>
   </div>

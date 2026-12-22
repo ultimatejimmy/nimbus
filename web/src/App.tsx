@@ -29,11 +29,17 @@ import { HomeTarget } from './features/home/modules';
 import { HomeLayout, HomeModule } from './features/home/layout';
 import { LibraryView } from './features/library/LibraryView';
 import { useLibraryFolders } from './features/library/useLibraryFolders';
+import { BookEditor } from './features/metadata/BookEditor';
+import { BulkEditor } from './features/metadata/BulkEditor';
 import { ReaderView } from './features/reader/ReaderView';
 import { upsertAnnotation } from './features/reader/highlights';
 import { SettingsView } from './features/settings/SettingsView';
 import { StatsView } from './features/stats/StatsView';
 import { deleteAccountData } from './sync/accountData';
+import { BookChange, flushBookEdits, loadBookSources, storeBookChange } from './sync/bookEdits';
+import { readFileDetails } from './sync/bookFileDetails';
+import { BookSources, shownEntry } from './sync/bookInfo';
+import { newDuplicates } from './sync/duplicates';
 import { loadXRay } from './sync/xrayData';
 import { db } from './sync/db';
 import { fetchHome, loadLocalHome, newestHome, pushDeviceHome, storeLocalHome } from './sync/homeLayout';
@@ -112,6 +118,8 @@ export function App() {
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
 
   const [activeBook, setActiveBook] = useState<{ book: BookCatalogEntry; blob: Blob } | null>(null);
+  const [editing, setEditing] = useState<{ sources: BookSources; coverOnly: boolean } | null>(null);
+  const [editingMany, setEditingMany] = useState<BookSources[] | null>(null);
   const [openingBookTitle, setOpeningBookTitle] = useState<string | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -130,15 +138,19 @@ export function App() {
   }, [config]);
 
   const loadFromIndexedDB = async () => {
-    const [cat, prog, anns, sess, offline, covers] = await Promise.all([
+    const [cat, prog, anns, sess, offline, covers, infos, edits] = await Promise.all([
       db.catalog.toArray(),
       db.progress.toArray(),
       db.annotations.toArray(),
       db.sessions.toArray(),
       db.books.toCollection().primaryKeys(),
       db.covers.toArray(),
+      db.bookinfo.toArray(),
+      db.pendingEdits.toArray(),
     ]);
-    setBooks(cat);
+    const fields = new Map(infos.map((i) => [i.book_id, i.fields]));
+    const pending = new Map(edits.map((e) => [e.book_id, e]));
+    setBooks(cat.map((entry) => shownEntry({ entry, fields: fields.get(entry.id), pending: pending.get(entry.id) })));
     setProgressByBook(Object.fromEntries(prog.map((p) => [p.book_id, p])));
     setAnnotationsByBook(Object.fromEntries(anns.map((a) => [a.book_id, a.items])));
     setSessions(sess.map((s) => s.session));
@@ -155,6 +167,13 @@ export function App() {
       });
     }
   };
+
+  const showCover = (bookId: string, blob: Blob | null) =>
+    setCoverUrls((prev) => {
+      if (prev[bookId]) URL.revokeObjectURL(prev[bookId]);
+      const { [bookId]: _, ...rest } = prev;
+      return blob ? { ...rest, [bookId]: URL.createObjectURL(blob) } : rest;
+    });
 
   const runSync = async () => {
     if (!fs) return;
@@ -180,11 +199,7 @@ export function App() {
       });
       void syncCoversFromCloud(fs, Object.values(snap.catalog.books || {}), (bookId, blob) => {
         if (seq !== syncSeqRef.current) return;
-        const url = URL.createObjectURL(blob);
-        setCoverUrls((prev) => {
-          if (prev[bookId]) URL.revokeObjectURL(prev[bookId]);
-          return { ...prev, [bookId]: url };
-        });
+        showCover(bookId, blob);
       });
     } catch (e: any) {
       if (seq === syncSeqRef.current) {
@@ -213,21 +228,24 @@ export function App() {
     if (fs) runSync();
   }, [fs]);
 
-  const downloadOffline = async (book: BookCatalogEntry): Promise<Blob> => {
+  const downloadBookFile = async (book: BookCatalogEntry): Promise<Uint8Array> => {
     if (!fs) throw new Error('Cloud is not connected');
-    let bytes: Uint8Array;
     try {
-      bytes = await fs.downloadBytes(`${book.folder}/${book.filename}`);
+      return await fs.downloadBytes(`${book.folder}/${book.filename}`);
     } catch (err: any) {
       if (err?.name !== 'CloudNotFoundError' || !book.folder) throw err;
       const entries = await fs.listDir(book.folder);
       const ext = `.${(book.format || 'epub').toLowerCase()}`;
       const match =
         entries.find((e) => !e.is_dir && e.name.toLowerCase().endsWith(ext)) ||
-        entries.find((e) => !e.is_dir && e.name !== 'cover.jpg' && e.name !== 'metadata.json');
+        entries.find((e) => !e.is_dir && !['cover.jpg', 'cover_original.jpg', 'metadata.json'].includes(e.name));
       if (!match) throw err;
-      bytes = await fs.downloadBytes(`${book.folder}/${match.name}`);
+      return fs.downloadBytes(`${book.folder}/${match.name}`);
     }
+  };
+
+  const downloadOffline = async (book: BookCatalogEntry): Promise<Blob> => {
+    const bytes = await downloadBookFile(book);
     const blob = new Blob([bytes.slice().buffer]);
     await db.books.put({
       book_id: book.id,
@@ -334,6 +352,49 @@ export function App() {
     } finally {
       setSyncing(false);
     }
+  };
+
+  const openEditor = async (book: BookCatalogEntry, coverOnly = false) => {
+    const sources = await loadBookSources(book.id);
+    if (sources) setEditing({ sources, coverOnly });
+  };
+
+  const editBooks = async (chosen: BookCatalogEntry[]) => {
+    if (chosen.length === 1) return openEditor(chosen[0]);
+    const sources = await Promise.all(chosen.map((b) => loadBookSources(b.id)));
+    setEditingMany(sources.filter((s): s is BookSources => !!s));
+  };
+
+  const readBookCover = async (book: BookCatalogEntry): Promise<Blob | null> => {
+    const cached = await db.books.get(book.id);
+    const bytes = cached ? new Uint8Array(await cached.data.arrayBuffer()) : await downloadBookFile(book);
+    return (await readFileDetails(bytes, book.filename, 1200)).cover || null;
+  };
+
+  /** The change shows straight away; sending it can take its time, or wait until the next sync. */
+  const handleSaveBooks = async (changes: { book: BookCatalogEntry; change: BookChange }[]) => {
+    try {
+      for (const { book, change } of changes) {
+        await storeBookChange(book.id, change);
+        if (change.cover !== undefined) showCover(book.id, change.cover?.thumb ?? null);
+      }
+    } finally {
+      await loadFromIndexedDB();
+    }
+    if (!fs) return;
+    void (async () => {
+      try {
+        await flushBookEdits(fs, config.deviceId);
+        await loadFromIndexedDB();
+        const reset = await db.catalog.bulkGet(changes.filter((c) => c.change.cover === null).map((c) => c.book.id));
+        const entries = reset.filter((e): e is BookCatalogEntry => !!e);
+        if (entries.length > 0) await syncCoversFromCloud(fs, entries, showCover);
+      } catch (e: any) {
+        console.warn('Book change could not be sent', e);
+        const what = changes.length === 1 ? `"${changes[0].book.title}"` : `${changes.length} books`;
+        setSyncError(`Your changes to ${what} are saved in this browser and will be sent at the next sync. (${e?.message || String(e)})`);
+      }
+    })();
   };
 
   const libraryFolders = useLibraryFolders({
@@ -532,6 +593,8 @@ export function App() {
             coverUrls={coverUrls}
             onOpenBook={openBook}
             onSetStatus={handleSetStatus}
+            onEditBooks={(chosen) => void editBooks(chosen)}
+            onFindCover={(b) => void openEditor(b, true)}
             onDownloadOffline={async (b) => {
               await downloadOffline(b);
             }}
@@ -653,6 +716,27 @@ export function App() {
             setShowConnect(false);
             setReauth(undefined);
           }}
+        />
+      )}
+
+      {editing && (
+        <BookEditor
+          sources={editing.sources}
+          coverOnly={editing.coverOnly}
+          coverUrl={coverUrls[editing.sources.entry.id]}
+          onReadBookCover={() => readBookCover(editing.sources.entry)}
+          onSave={(change) => handleSaveBooks([{ book: editing.sources.entry, change }])}
+          findDuplicates={(changes) => newDuplicates(books, changes)}
+          onClose={() => setEditing(null)}
+        />
+      )}
+
+      {editingMany && (
+        <BulkEditor
+          books={editingMany}
+          onSave={handleSaveBooks}
+          findDuplicates={(changes) => newDuplicates(books, changes)}
+          onClose={() => setEditingMany(null)}
         />
       )}
 

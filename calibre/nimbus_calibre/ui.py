@@ -53,14 +53,61 @@ from .indicator import (
 from .sync_engine import (
     PREFERRED_FORMATS,
     compute_indicator_values,
+    find_replaced_edits,
     find_uuid_matches,
     format_highlights_html,
     load_or_init_catalog,
+    pull_book_info,
     pull_merged_state,
     push_book,
     update_metadata_and_covers,
 )
 from .updater import check_for_update, download_and_install_update
+
+
+def _check_edits_worker(books, account_configs, state, abort=None, log=None, notifications=None):
+    """Background ThreadedJob worker to find books changed in Nimbus or KOReader since Calibre sent them.
+
+    `books` is a list of (cid, meta, cover_bytes, identifiers).
+    """
+    total = max(1, len(account_configs))
+    live_tokens_by_owner: Dict[str, Dict[str, Any]] = {}
+    for idx, acc in enumerate(account_configs):
+        if abort is not None and abort.is_set():
+            return state
+        if notifications is not None:
+            notifications.put((idx / total, f"Checking for newer changes in {acc.get('name') or acc['id']}…"))
+        owner = acc.get("token_owner_id") or acc["id"]
+        if owner in live_tokens_by_owner:
+            acc["oauth_tokens"] = dict(live_tokens_by_owner[owner])
+
+        def _on_tokens(provider, new_tokens, _owner=owner, _acc=acc):
+            live_tokens_by_owner[_owner] = dict(new_tokens)
+            state["refreshed_tokens"][_owner] = dict(new_tokens)
+            _acc["oauth_tokens"] = dict(new_tokens)
+
+        fs = build_cloud_fs(acc, on_save_tokens=_on_tokens)
+        info = pull_book_info(fs)
+        state["book_info"][acc["id"]] = info
+        items = [
+            {
+                "cid": cid,
+                "meta": meta,
+                "cover_bytes": cover_bytes,
+                "identifiers": identifiers,
+                "id_key": acc.get("identifier_key") or "nimbus",
+            }
+            for cid, meta, cover_bytes, identifiers in books
+        ]
+        catalog = load_or_init_catalog(fs, "")
+        state["conflicts"].extend((acc["id"], cid, title) for cid, title in find_replaced_edits(catalog, info, items))
+    # The job that follows starts from the newest sign-in of each account.
+    for acc in account_configs:
+        owner = acc.get("token_owner_id") or acc["id"]
+        if owner in live_tokens_by_owner:
+            acc["oauth_tokens"] = dict(live_tokens_by_owner[owner])
+    state["checked"] = True
+    return state
 
 
 def _push_books_worker(tasks, account_configs, device_id, tmpdir, state, abort=None, log=None, notifications=None):
@@ -103,6 +150,9 @@ def _push_books_worker(tasks, account_configs, device_id, tmpdir, state, abort=N
                 if abort is not None and abort.is_set():
                     _log("Upload aborted by user.")
                     break
+                if (acc_id, cid) in state.get("skip", ()):
+                    done_ops += 1
+                    continue
                 title = meta.get("title") or f"Book {cid}"
                 _notify(done_ops / total_ops, f"Uploading {title} to {acc_name}…")
                 _log(f"Uploading {title} ({meta.get('format')}) to {acc_name}…")
@@ -120,6 +170,7 @@ def _push_books_worker(tasks, account_configs, device_id, tmpdir, state, abort=N
                     catalog=catalog,
                     folder_template=folder_template,
                     calibre_mi=calibre_mi,
+                    book_info=state.get("book_info", {}).get(acc_id),
                 )
                 state["pushed"].append((cid, id_key, bid, acc_tag))
                 _log(f"Uploaded {title} -> {acc_name} ({id_key}:{bid})")
@@ -169,6 +220,8 @@ def _update_metadata_worker(tasks, account_configs, device_id, state, abort=None
 
         items = []
         for cid, meta, cover_bytes, identifiers in tasks:
+            if (acc_id, cid) in state.get("skip", ()):
+                continue
             book_meta = dict(meta)
             calibre_mi = book_meta.pop("_calibre_mi", None)
             items.append({
@@ -186,6 +239,7 @@ def _update_metadata_worker(tasks, account_configs, device_id, state, abort=None
             device_id,
             items,
             folder_template=folder_template,
+            book_info=state.get("book_info", {}).get(acc_id),
         )
         state["updated"].extend(updated)
         state["skipped"] += skipped
@@ -632,23 +686,94 @@ class NimbusAction(InterfaceAction):
             info_dialog(self.gui, "Nimbus Cloud", "Selected book(s) have no uploadable format.", show=True)
             return
 
-        state = {"pushed": [], "refreshed_tokens": {}}
         device_id = get_device_id()
         target_names = ", ".join(a["name"] for a in target_accounts)
         desc = f"Send {len(tasks)} book(s) to Nimbus ({target_names})"
 
+        def _send(found):
+            state = {"pushed": [], "refreshed_tokens": {}, **found}
+            job = ThreadedJob(
+                "nimbus_push_books",
+                desc,
+                _push_books_worker,
+                (tasks, target_accounts, device_id, tmpdir, state),
+                {},
+                Dispatcher(lambda j, st=state: self._on_push_job_done(j, st), parent=self.gui),
+                max_concurrent_count=1,
+                killable=True,
+            )
+            self.gui.job_manager.run_threaded_job(job)
+            self._show_status(f"{desc}…")
+
+        self._check_edits(
+            [(cid, meta, cover, ids) for cid, meta, _dest, cover, ids in tasks],
+            target_accounts,
+            _send,
+            lambda: shutil.rmtree(tmpdir, ignore_errors=True),
+        )
+
+    def _check_edits(self, books, accounts, proceed, stop=lambda: None):
+        """Look for newer changes made elsewhere, ask about them, then call proceed or stop."""
+        state = {"refreshed_tokens": {}, "book_info": {}, "conflicts": []}
         job = ThreadedJob(
-            "nimbus_push_books",
-            desc,
-            _push_books_worker,
-            (tasks, target_accounts, device_id, tmpdir, state),
+            "nimbus_check_edits",
+            "Check Nimbus for newer changes",
+            _check_edits_worker,
+            (books, accounts, state),
             {},
-            Dispatcher(lambda j, st=state: self._on_push_job_done(j, st), parent=self.gui),
+            Dispatcher(lambda j: self._on_edits_checked(j, state, len(books) * len(accounts), proceed, stop), parent=self.gui),
             max_concurrent_count=1,
             killable=True,
         )
         self.gui.job_manager.run_threaded_job(job)
-        self._show_status(f"{desc}…")
+
+    def _on_edits_checked(self, job, state, total, proceed, stop):
+        self._persist_refreshed_tokens(state["refreshed_tokens"])
+        if not state.get("checked"):
+            stop()
+            if getattr(job, "failed", False) and not getattr(job, "killed", False):
+                error_dialog(
+                    self.gui,
+                    "Nimbus Cloud Error",
+                    str(getattr(job, "exception", None) or "Could not check Nimbus for newer changes"),
+                    det_msg=self._job_error_details(job),
+                    show=True,
+                )
+            return
+        skip = set()
+        if state["conflicts"]:
+            answer = self._ask_about_edits(state["conflicts"])
+            if answer == "cancel":
+                stop()
+                return
+            if answer == "skip":
+                skip = {(acc_id, cid) for acc_id, cid, _title in state["conflicts"]}
+                if len(skip) >= total:
+                    stop()
+                    self._show_status("Nimbus Cloud: nothing was sent.")
+                    return
+        proceed({"book_info": state["book_info"], "skip": skip})
+
+    def _ask_about_edits(self, conflicts) -> str:
+        """Returns "replace", "skip" or "cancel"."""
+        titles = sorted({cid: title for _acc, cid, title in conflicts}.values())
+        role = getattr(QMessageBox, "ButtonRole", QMessageBox)
+        box = QMessageBox(self.gui)
+        box.setWindowTitle("Nimbus Cloud")
+        if len(titles) == 1:
+            box.setText(f"“{titles[0]}” has changes made in Nimbus or KOReader.")
+        else:
+            box.setText(f"{len(titles)} of these books have changes made in Nimbus or KOReader.")
+            box.setDetailedText("\n".join(titles))
+        box.setInformativeText("Replace them with Calibre's details and covers?")
+        replace = box.addButton("Replace", role.AcceptRole)
+        skip = box.addButton("Skip This Book" if len(titles) == 1 else "Skip Those Books", role.DestructiveRole)
+        cancel = box.addButton("Cancel", role.RejectRole)
+        box.setDefaultButton(cancel)
+        box.setEscapeButton(cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        return "replace" if clicked == replace else "skip" if clicked == skip else "cancel"
 
     def _on_push_job_done(self, job, state):
         self._persist_refreshed_tokens(state.get("refreshed_tokens"))
@@ -759,23 +884,26 @@ class NimbusAction(InterfaceAction):
             }
             tasks.append((cid, meta, cover_bytes, identifiers))
 
-        state = {"updated": [], "skipped": 0, "refreshed_tokens": {}}
         device_id = get_device_id()
         target_names = ", ".join(a["name"] for a in target_accounts)
         desc = f"Update metadata & covers for {len(tasks)} book(s) in Nimbus ({target_names})"
 
-        job = ThreadedJob(
-            "nimbus_update_metadata",
-            desc,
-            _update_metadata_worker,
-            (tasks, target_accounts, device_id, state),
-            {},
-            Dispatcher(lambda j, st=state: self._on_update_metadata_done(j, st), parent=self.gui),
-            max_concurrent_count=1,
-            killable=True,
-        )
-        self.gui.job_manager.run_threaded_job(job)
-        self._show_status(f"{desc}…")
+        def _update(found):
+            state = {"updated": [], "skipped": 0, "refreshed_tokens": {}, **found}
+            job = ThreadedJob(
+                "nimbus_update_metadata",
+                desc,
+                _update_metadata_worker,
+                (tasks, target_accounts, device_id, state),
+                {},
+                Dispatcher(lambda j, st=state: self._on_update_metadata_done(j, st), parent=self.gui),
+                max_concurrent_count=1,
+                killable=True,
+            )
+            self.gui.job_manager.run_threaded_job(job)
+            self._show_status(f"{desc}…")
+
+        self._check_edits(tasks, target_accounts, _update)
 
     def _on_update_metadata_done(self, job, state):
         self._persist_refreshed_tokens(state.get("refreshed_tokens"))

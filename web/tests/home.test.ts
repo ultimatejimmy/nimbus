@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { BookCatalogEntry, ProgressRecord, ReadingSession } from '../src/cloud/types';
 import { titleWidth } from '../src/features/home/BoldBanner';
 import { accentColor, darkEnough, mainColor, whiteContrast } from '../src/features/home/coverColor';
-import { allSeries, currentBooks, dailyIndex, lastFiveWeeks, lastSevenDays, nextInSeries, passages, timeAgo } from '../src/features/home/homeData';
+import { FAMOUS } from '../src/features/home/famousQuotes';
+import { quoteOfTheDay } from '../src/features/home/quotes';
+import { allSeries, currentBooks, dailyIndex, lastFiveWeeks, lastSevenDays, nextInSeries, passages, seriesWindow, closestToDone, timeAgo, timeParts, weekLetters } from '../src/features/home/homeData';
 import {
   applyTheme, COLORS, currentTheme, DEFAULT_LAYOUT, HomeModule, MODULE_TYPES, moveModule, newModule, phoneSpans, readLayout, wideSpans,
 } from '../src/features/home/layout';
@@ -164,14 +166,45 @@ describe('home data', () => {
     expect(currentBooks(books, progress, sessions, today).map((c) => c.book.id)).toEqual(['new', 'old']);
   });
 
-  it('suggests the book after the last one finished in a series', () => {
+  it('suggests the book after the last one finished or being read in a series', () => {
     const books = [1, 2, 3, 4].map((n) => book(`h${n}`, { series: 'Holmes', series_index: n }));
     const done = new Map([['h1', new Date(2026, 1, 1)], ['h2', new Date(2026, 2, 1)]]);
-    const [first] = nextInSeries(books, {}, done);
-    expect([first.next.id, first.read.length, first.total]).toEqual(['h3', 2, 4]);
-    expect(nextInSeries(books, { h3: prog('h3', 0.1) }, done)).toEqual([]);
-    expect(nextInSeries(books, {}, new Map())).toEqual([]);
-    expect(nextInSeries(books, {}, new Map([['h4', today]]))).toEqual([]);
+    const next = (progress: Record<string, any>, finished: Map<string, Date>) =>
+      nextInSeries(books, progress, finished, currentBooks(books, progress, [], today))
+        .map((s) => [s.next.id, s.read.length, s.reading?.id ?? null, s.total]);
+    expect(next({}, done)).toEqual([['h3', 2, null, 4]]);
+    // A book still being read leads to the one after it, but isn't counted as read.
+    expect(next({ h1: prog('h1', 0.03, { status: 'reading' }) }, new Map())).toEqual([['h2', 0, 'h1', 4]]);
+    expect(next({ h3: prog('h3', 0.1) }, done)).toEqual([['h4', 2, 'h3', 4]]);
+    expect(next({ h3: prog('h3', 0.1, { status: 'abandoned' }) }, done)).toEqual([]);
+    expect(next({}, new Map())).toEqual([]);
+    expect(next({}, new Map([['h4', today]]))).toEqual([]);
+    expect(next({ h4: prog('h4', 0.5) }, done)).toEqual([]);
+  });
+
+  it('puts the series read most recently first', () => {
+    const books = ['a', 'b'].flatMap((s) => [1, 2].map((n) => book(`${s}${n}`, { series: s, series_index: n })));
+    const progress = { b1: prog('b1', 0.1, { updated_at: new Date(2026, 11, 20).getTime() / 1000 }) } as Record<string, any>;
+    const list = nextInSeries(books, progress, new Map([['a1', new Date(2026, 11, 1)]]), currentBooks(books, progress, [], today));
+    expect(list.map((s) => s.next.id)).toEqual(['b2', 'a2']);
+  });
+
+  it('shows the book before the next one, and fills up from either end of the series', () => {
+    const books = [1, 2, 3, 4, 5].map((n) => book(`h${n}`, { series_index: n }));
+    const ids = (next: string, count: number) => seriesWindow(books, next, count).map((b) => b.id).join();
+    expect([ids('h2', 3), ids('h4', 3), ids('h5', 3), ids('h1', 2), ids('h3', 9)]).toEqual(['h1,h2,h3', 'h3,h4,h5', 'h3,h4,h5', 'h1,h2', 'h1,h2,h3,h4,h5']);
+  });
+
+  it('finds the book closest to done and says the time in a few characters', () => {
+    const now = (id: string, secondsLeft: number | null) => ({ book: book(id), secondsLeft }) as any;
+    const { first, more } = closestToDone([now('a', null), now('b', 9000), now('c', 2400), now('d', 7000)]);
+    expect([first!.book.id, more]).toEqual(['c', 1]);
+    expect(closestToDone([now('a', null)])).toEqual({ first: null, more: 0 });
+    expect([20, 2400, 3660, 4260, 7200, 32400].map(timeParts)).toEqual([['1', 'min'], ['40', 'min'], ['1', 'h'], ['1 h 10', 'min'], ['2', 'h'], ['9', 'h']]);
+  });
+
+  it('names the last seven days by letter', () => {
+    expect(weekLetters(new Date(2026, 11, 22)).join('')).toBe('WTFSSMT');
   });
 
   it('leaves bookmarks and deleted highlights out of the daily passage', () => {
@@ -179,6 +212,24 @@ describe('home data', () => {
     const list = passages([book('b')], { b: [ann('1', {}), ann('2', { deleted: true }), ann('3', { type: 'bookmark' }), ann('4', { text: 'word' })] });
     expect(list.map((p) => p.highlight.id)).toEqual(['1']);
     expect(passages([book('b')], { b: [ann('4', { text: 'word' })] })).toHaveLength(1);
+  });
+
+  it('takes quotes from famous books, highlights, or both in turn', () => {
+    const day = new Date(2026, 11, 22);
+    const lib = [{ ...book('d'), title: 'Dracula', authors: ['Bram Stoker'] }];
+    const own = passages([book('b')], { b: [{ id: '1', book_id: 'b', type: 'highlight', text: 'A passage long enough to stand alone.', deleted: false, created_at: 1 } as any] });
+    const run = (source: 'mix' | 'famous' | 'own', mine = own, short = false) =>
+      Array.from({ length: 400 }, (_, i) => quoteOfTheDay(source, mine, lib, day, i, short));
+    const famous = run('famous');
+    expect(famous.some((q) => q!.highlightId)).toBe(false);
+    expect(new Set(famous.map((q) => q!.text)).size).toBe(FAMOUS.flatMap(([, , lines]) => lines).length);
+    expect(famous.slice(1).filter((q, i) => q!.title === famous[i]!.title).length).toBeLessThan(5);
+    expect(famous.find((q) => q!.title === 'Dracula')!.book?.id).toBe('d');
+    expect(famous.find((q) => q!.title === 'Emma')!.book).toBeUndefined();
+    expect(run('mix').filter((q) => q!.highlightId)).toHaveLength(200);
+    expect(run('mix', []).every((q) => q && !q.highlightId)).toBe(true);
+    expect(run('own', [])[0]).toBeNull();
+    expect(run('famous', own, true).every((q) => q!.text.length <= 70)).toBe(true);
   });
 
   it('keeps the daily passage all day and moves on when asked', () => {

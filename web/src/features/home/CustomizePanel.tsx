@@ -9,6 +9,7 @@ import {
 import type { BookColors } from './coverColor';
 import { moduleColors, swatch, swatchInk } from './look';
 import { HomeData, ModuleBody } from './modules';
+import { QUOTE_SOURCES } from './quotes';
 
 const ICONS: Record<ModuleType, LucideIcon> = {
   continue: BookOpen, today: Timer, week: CalendarDays, highlight: Quote, series: Library, added: Sparkles, streak: Flame,
@@ -136,6 +137,22 @@ const ModuleOptions: React.FC<Props & { module: HomeModule }> = ({ module, data,
           ) : (
             <p className={`text-[13px] ${MUTED}`}>Your library has no folders yet. You can make one in the Library tab.</p>
           )}
+        </>
+      )}
+
+      {module.type === 'highlight' && (
+        <>
+          <Label>Quotes from</Label>
+          <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="group" aria-label="Quotes from">
+            {QUOTE_SOURCES.map(([source, label]) => {
+              const on = (module.quotes || 'mix') === source;
+              return (
+                <button key={source} onClick={() => set({ quotes: source })} aria-pressed={on} className={`h-10 flex-auto rounded-lg px-1.5 text-[13px] font-semibold transition ${on ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950' : ''}`}>
+                  {label}
+                </button>
+              );
+            })}
+          </div>
         </>
       )}
 

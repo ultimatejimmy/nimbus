@@ -79,6 +79,22 @@ def merge_annotations(device_shards: List[Dict[str, Any]]) -> Dict[str, Dict[str
     return result
 
 
+def merge_book_info(device_shards: List[Dict[str, Any]]) -> Dict[str, Dict[str, Dict[str, Any]]]:
+    """Merge bookinfo.json shards: the newest record of each field of each book wins."""
+    merged: Dict[str, Dict[str, Dict[str, Any]]] = {}
+    for shard in device_shards or []:
+        dev_id = str(shard.get("device_id") or "")
+        books = shard.get("books")
+        for book_id, fields in (books.items() if isinstance(books, dict) else ()):
+            for field, rec in (fields.items() if isinstance(fields, dict) else ()):
+                if not isinstance(rec, dict) or not isinstance(rec.get("updated_at"), (int, float)):
+                    continue
+                cur = merged.setdefault(book_id, {}).get(field)
+                if cur is None or (rec["updated_at"], dev_id) > (cur["updated_at"], cur["device_id"]):
+                    merged[book_id][field] = {**rec, "device_id": dev_id}
+    return merged
+
+
 def merge_sessions(session_shards: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Merge and deduplicate monthly reading session shards."""
     dedup: Dict[tuple, Dict[str, Any]] = {}

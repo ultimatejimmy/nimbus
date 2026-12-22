@@ -3,6 +3,7 @@ import {
   AnnotationRecord,
   AnnotationsShard,
   BookCatalogEntry,
+  BookInfoShard,
   CatalogFile,
   CloudNotFoundError,
   ProgressRecord,
@@ -10,6 +11,9 @@ import {
   ReadingSession,
   SessionsShard,
 } from '../cloud/types';
+import { flushBookEdits } from './bookEdits';
+import { coverThumbnail } from './bookFileDetails';
+import { coverSource, mergeBookInfo } from './bookInfo';
 import { db, enqueueSyncOp } from './db';
 import { generateBookId, partialMd5Bytes, sha256Hex } from './hasher';
 import { MergedBookAnnotations, mergeAnnotations, mergeProgress, mergeSessions } from './merge';
@@ -41,6 +45,7 @@ export async function loadOrInitCatalog(fs: RootPrefixedCloudFS, deviceId: strin
 export async function syncAllFromCloud(fs: RootPrefixedCloudFS, cfg: NimbusWebConfig): Promise<SyncSnapshot> {
   await flushPendingQueue(fs);
   await flushSessionOutbox(fs);
+  await flushBookEdits(fs, cfg.deviceId).catch((e) => console.warn('Book changes could not be sent', e));
   const catalog = await loadOrInitCatalog(fs, cfg.deviceId);
   const devEntries = await fs.listDir('_sync/devices');
   const devices = Array.from(new Set(devEntries.filter((e) => e.is_dir).map((e) => e.name)));
@@ -48,6 +53,7 @@ export async function syncAllFromCloud(fs: RootPrefixedCloudFS, cfg: NimbusWebCo
   const progShards: ProgressShard[] = [];
   const annShards: AnnotationsShard[] = [];
   const sessShards: SessionsShard[] = [];
+  const infoShards: BookInfoShard[] = [];
 
   await Promise.all(
     devices.map(async (dev) => {
@@ -62,6 +68,13 @@ export async function syncAllFromCloud(fs: RootPrefixedCloudFS, cfg: NimbusWebCo
         annShards.push({ ...a, device_id: a.device_id || dev });
       } catch (e) {
         if (!(e instanceof CloudNotFoundError)) console.warn('Annotations fetch failed for', dev, e);
+      }
+      try {
+        const info = await fs.downloadJson<BookInfoShard>(`_sync/devices/${dev}/bookinfo.json`);
+        // Covers are looked up in the device's folder, so its name is the one to keep.
+        infoShards.push({ ...info, device_id: dev });
+      } catch (e) {
+        if (!(e instanceof CloudNotFoundError)) console.warn('Book details fetch failed for', dev, e);
       }
       try {
         const monthFiles = await fs.listDir(`_sync/devices/${dev}/sessions`);
@@ -91,7 +104,11 @@ export async function syncAllFromCloud(fs: RootPrefixedCloudFS, cfg: NimbusWebCo
   const sessions = mergeSessions([...sessShards, ...unsent]);
 
   // Persist to IndexedDB
-  await db.transaction('rw', [db.catalog, db.progress, db.annotations, db.sessions], async () => {
+  await db.transaction('rw', [db.catalog, db.bookinfo, db.progress, db.annotations, db.sessions], async () => {
+    await db.bookinfo.clear();
+    await db.bookinfo.bulkPut(
+      Object.entries(mergeBookInfo(infoShards)).map(([book_id, fields]) => ({ book_id, fields })),
+    );
     await db.catalog.clear();
     await db.catalog.bulkPut(Object.values(catalog.books || {}).filter((b) => !b.deleted));
     await db.progress.clear();
@@ -320,22 +337,40 @@ export async function syncCoversFromCloud(
   onCoverReady?: (bookId: string, blob: Blob) => void,
   concurrency = 4,
 ): Promise<void> {
-  const queue = books.filter((b) => b.has_cover && !b.deleted);
+  const [infos, edits] = await Promise.all([db.bookinfo.toArray(), db.pendingEdits.toArray()]);
+  const fields = new Map(infos.map((i) => [i.book_id, i.fields]));
+  const pending = new Map(edits.map((e) => [e.book_id, e]));
+  const queue = books
+    .filter((b) => !b.deleted)
+    .map((entry) => ({ entry, source: coverSource({ entry, fields: fields.get(entry.id), pending: pending.get(entry.id) }) }))
+    .filter((item) => item.source);
   if (queue.length === 0) return;
 
   let idx = 0;
   const worker = async () => {
     while (idx < queue.length) {
-      const book = queue[idx++];
+      const { entry: book, source } = queue[idx++];
       try {
         const cached = await db.covers.get(book.id);
-        const targetEtag = book.cover_etag || '';
+        const targetEtag = source!.etag;
         if (cached && (!targetEtag || cached.etag === targetEtag)) {
           onCoverReady?.(book.id, cached.data);
           continue;
         }
-        const bytes = await fs.downloadBytes(`${book.folder}/cover.jpg`);
-        const blob = new Blob([bytes.slice().buffer], { type: 'image/jpeg' });
+        const bytes = await fs.downloadBytes(source!.path);
+        let blob = new Blob([bytes.slice().buffer], { type: source!.path.endsWith('.svg') ? 'image/svg+xml' : 'image/jpeg' });
+        if (!source!.thumbnail) {
+          try {
+            blob = await coverThumbnail(blob);
+          } catch {
+            // KOReader takes picture types that browsers cannot show, such as TIFF.
+            if (!book.has_cover) continue;
+            const plain = await fs.downloadBytes(`${book.folder}/cover.jpg`);
+            blob = new Blob([plain.slice().buffer], { type: 'image/jpeg' });
+          }
+        }
+        // A cover chosen here in the meantime must not be replaced by the one just downloaded.
+        if ((await db.pendingEdits.get(book.id))?.cover) continue;
         await db.covers.put({ book_id: book.id, etag: targetEtag, data: blob });
         onCoverReady?.(book.id, blob);
       } catch (err) {

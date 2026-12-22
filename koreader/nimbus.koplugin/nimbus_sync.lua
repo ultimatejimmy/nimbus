@@ -326,6 +326,12 @@ function Sync.deduplicateCatalog(catalog)
     local repaired = 0
     local now_iso = os.date("!%Y-%m-%dT%H:%M:%SZ")
 
+    -- Details typed in the web app say nothing about the file, and "Saga: Volume 1" and
+    -- "Saga: Volume 2" are two books. Only the file, Calibre's id or the folder can match those.
+    local function editedByHand(entry)
+        return type(entry.details_original) == "table"
+    end
+
     local function computeMatchKeys(entry)
         local sha = entry.hashes and entry.hashes.sha256 or ""
         local pmd5 = entry.hashes and entry.hashes.partial_md5 or ""
@@ -340,6 +346,10 @@ function Sync.deduplicateCatalog(catalog)
         local file_key = (fname ~= "" and sz > 0) and (fname .. "\0" .. tostring(sz)) or nil
         local tsize_key = (norm_t ~= "" and sz > 0) and (norm_t .. "\0" .. tostring(sz)) or nil
         local folder_key = (entry.folder and entry.folder ~= "") and tostring(entry.folder):lower() or nil
+        if editedByHand(entry) then
+            return { sha = sha, pmd5 = pmd5, isbn = "", uuid = uuid, norm_t = "", base_t = "", norm_a = "",
+                file_key = file_key, folder_key = folder_key }
+        end
         return {
             sha = sha, pmd5 = pmd5, isbn = isbn, uuid = uuid,
             norm_t = norm_t, base_t = base_t, norm_a = norm_a,
@@ -422,7 +432,7 @@ function Sync.deduplicateCatalog(catalog)
 
     -- Repair raw filename titles / missing authors on surviving active entries
     for _, entry in pairs(catalog.books) do
-        if type(entry) == "table" and not entry.deleted then
+        if type(entry) == "table" and not entry.deleted and not editedByHand(entry) then
             local has_author = (type(entry.authors) == "table" and #entry.authors > 0 and Matcher.normalizeText(entry.authors[1]) ~= "")
                 or (type(entry.authors) == "string" and Matcher.normalizeText(entry.authors) ~= "")
             if not has_author or not isCleanTitle(entry.title) then

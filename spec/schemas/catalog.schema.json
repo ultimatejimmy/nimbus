@@ -38,6 +38,12 @@
           "size_bytes": { "type": "integer", "minimum": 0 },
           "has_cover": { "type": "boolean" },
           "cover_etag": { "type": ["string", "null"] },
+          "details_updated_at": { "type": "number", "minimum": 0 },
+          "cover_updated_at": { "type": "number", "minimum": 0 },
+          "details_sig": { "type": "string" },
+          "cover_sig": { "type": "string" },
+          "details_original": { "type": "object" },
+          "cover_original": { "type": "boolean" },
           "hashes": {
             "type": "object",
             "required": ["partial_md5"],

@@ -117,6 +117,15 @@ describe('books', () => {
     expect(stats.expectedFinish).not.toBeNull();
   });
 
+  it('does not take skipping ahead for fast reading', () => {
+    const now: ProgressRecord = { book_id: 'a', percent: 0.03, status: 'reading', updated_at: 1 };
+    const skipped = session(2026, 12, 1, { duration_sec: 40, start_percent: 0, end_percent: 0.6 });
+    const minute = session(2026, 12, 2, { duration_sec: 60, start_percent: 0, end_percent: 0.03 });
+    const read = session(2026, 12, 2, { duration_sec: 1200, start_percent: 0, end_percent: 0.03 });
+    expect(bookStats('a', [skipped, minute], now, today).secondsLeft).toBeNull();
+    expect(Math.round(bookStats('a', [skipped, read], now, today).secondsLeft! / 3600)).toBe(11);
+  });
+
   it('describes yearly goal pace', () => {
     expect(yearPace(29, 36, today)).toBe('4 behind pace with 29 days left');
     expect(yearPace(36, 36, today)).toBe('Goal reached');

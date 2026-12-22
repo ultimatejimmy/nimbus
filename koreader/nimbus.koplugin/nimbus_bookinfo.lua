@@ -300,6 +300,7 @@ function BookInfo.sync(ui, book_id, shards)
     local marker = markerOf(ui.doc_settings, book_id)
     local first_time = marker == nil
     marker = marker or { book_id = book_id, fields = {} }
+    local cover_before = marker.fields.cover and marker.fields.cover.sig
 
     local state = BookInfo.loadState()
     local own = state.books[book_id] or {}
@@ -356,6 +357,10 @@ function BookInfo.sync(ui, book_id, shards)
         end
     end
 
+    if (marker.fields.cover and marker.fields.cover.sig) ~= cover_before then
+        require("nimbus_covers").forgetDeviceCover(
+            ui.doc_settings:readSetting("partial_md5_checksum") or Hash.partialMD5(filepath))
+    end
     saveMarker(ui.doc_settings, marker)
     return result
 end

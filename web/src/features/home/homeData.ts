@@ -52,11 +52,19 @@ export interface SeriesNext {
   next: BookCatalogEntry;
   /** Finished books in the series, in order. */
   read: BookCatalogEntry[];
+  /** The book just before `next`, when it is still being read. */
+  reading: BookCatalogEntry | null;
   total: number;
 }
 
-/** The next unread book of each series someone has finished part of, the most recent series first. */
-export function nextInSeries(books: BookCatalogEntry[], progress: Progress, finished: Map<string, Date>): SeriesNext[] {
+/** The book after the furthest one finished or being read in each series, the most recently read series first. */
+export function nextInSeries(
+  books: BookCatalogEntry[],
+  progress: Progress,
+  finished: Map<string, Date>,
+  current: CurrentBook[],
+): SeriesNext[] {
+  const open = new Map(current.map((c) => [c.book.id, c.lastRead * 1000]));
   const series = new Map<string, BookCatalogEntry[]>();
   for (const b of books) {
     const name = b.series?.trim();
@@ -67,13 +75,14 @@ export function nextInSeries(books: BookCatalogEntry[], progress: Progress, fini
   for (const [name, list] of series) {
     list.sort((a, b) => a.series_index! - b.series_index!);
     const read = list.filter((b) => finished.has(b.id));
-    if (read.length === 0) continue;
-    const reached = read[read.length - 1].series_index!;
-    const next = list.find((b) => b.series_index! > reached);
-    // A book already open belongs to Continue reading, not here.
+    const begun = list.filter((b) => finished.has(b.id) || open.has(b.id));
+    if (begun.length === 0) continue;
+    const last = begun[begun.length - 1];
+    const next = list.find((b) => b.series_index! > last.series_index!);
+    // Skip a book that was started and put on hold.
     if (!next || (progress[next.id]?.percent || 0) > 0 || progress[next.id]?.status === 'abandoned') continue;
-    const at = Math.max(...read.map((b) => finished.get(b.id)!.getTime()));
-    out.push({ name, next, read, total: list.length, at });
+    const at = Math.max(...begun.map((b) => open.get(b.id) ?? finished.get(b.id)!.getTime()));
+    out.push({ name, next, read, reading: open.has(last.id) ? last : null, total: list.length, at });
   }
   return out.sort((a, b) => b.at - a.at);
 }
@@ -90,6 +99,32 @@ export function allSeries(books: BookCatalogEntry[], first: string[]): { name: s
     .map(([name, list]) => ({ name, books: list.sort((a, b) => a.series_index! - b.series_index!) }))
     .sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
+
+/** Up to `count` neighbors in reading order around the next book, with the one before it when there is room. */
+export function seriesWindow(books: BookCatalogEntry[], nextId: string, count: number): BookCatalogEntry[] {
+  const at = Math.max(0, books.findIndex((b) => b.id === nextId));
+  const start = Math.max(0, Math.min(at - 1, books.length - count));
+  return books.slice(start, start + count);
+}
+
+/** The book in progress with the least time left, and how many others would take under two hours. */
+export function closestToDone(current: CurrentBook[]): { first: CurrentBook | null; more: number } {
+  const timed = current.filter((c) => c.secondsLeft != null).sort((a, b) => a.secondsLeft! - b.secondsLeft!);
+  return { first: timed[0] ?? null, more: timed.slice(1).filter((c) => c.secondsLeft! <= 2 * 3600).length };
+}
+
+/** A length of time as a number to show large and its unit. An estimate, so over an hour it is rounded. */
+export function timeParts(seconds: number): [value: string, unit: string] {
+  const exact = Math.max(1, Math.round(seconds / 60));
+  if (exact < 60) return [String(exact), 'min'];
+  const minutes = Math.round(exact / 5) * 5;
+  if (minutes >= 120) return [String(Math.round(minutes / 60)), 'h'];
+  return minutes === 60 ? ['1', 'h'] : [`1 h ${minutes - 60}`, 'min'];
+}
+
+/** The first letter of each of the last seven weekdays, today last. */
+export const weekLetters = (today: Date): string[] =>
+  Array.from({ length: 7 }, (_, i) => WEEKDAYS[weekdayIndex(addDays(startOfDay(today), i - 6))][0]);
 
 export interface Passage {
   book: BookCatalogEntry;

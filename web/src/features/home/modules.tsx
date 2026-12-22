@@ -1,12 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, ChevronRight, Flame, Shuffle, Smartphone, Users } from 'lucide-react';
+import React, { RefObject, useEffect, useRef, useState } from 'react';
+import { BookOpen, ChevronRight, Shuffle, Smartphone, Users } from 'lucide-react';
 import { BookCatalogEntry, ReadingGoals } from '../../cloud/types';
 import { baseName } from '../../sync/folders';
 import { formatTimeLeft } from '../reader/contents';
 import { XRayEntry } from '../reader/xray';
 import { deviceName, formatDuration, shortDate } from '../stats/statsCalc';
-import { CurrentBook, dailyIndex, hourName, Passage, SeriesNext, timeAgo } from './homeData';
+import { CurrentBook, hourName, Passage, SeriesNext, seriesWindow, timeAgo } from './homeData';
+import { quoteOfTheDay } from './quotes';
 import { BoldBanner } from './BoldBanner';
+import { BOLD } from './boldModules';
+import { SmallBody } from './smallModules';
 import { HomeModule, ModuleSize, ModuleType } from './layout';
 import type { HomePage } from './ModulePage';
 import type { StatsStart } from '../stats/StatsView';
@@ -32,6 +35,7 @@ export interface HomeData {
   bestStreak: number;
   fiveWeeks: boolean[];
   passages: Passage[];
+  books: BookCatalogEntry[];
   series: SeriesNext[];
   added: BookCatalogEntry[];
   finishedThisYear: BookCatalogEntry[];
@@ -44,7 +48,7 @@ export interface HomeData {
   onGo: (target: HomeTarget) => void;
 }
 
-interface BodyProps {
+export interface BodyProps {
   module: HomeModule;
   data: HomeData;
 }
@@ -53,11 +57,11 @@ export const MUTE = 'text-[var(--m-mute)]';
 export const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--m-ink)]';
 export const SOLID = `inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--m-ink)] px-5 text-sm font-semibold text-[var(--m-bg)] transition hover:opacity-90 ${FOCUS}`;
 export const SOFT = `inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--m-track)] px-4 text-sm font-semibold text-[var(--m-ink)] transition hover:opacity-90 ${FOCUS}`;
-const LINK = `rounded underline-offset-4 hover:underline ${FOCUS}`;
+export const LINK = `rounded underline-offset-4 hover:underline ${FOCUS}`;
 
 export const percentText = (p: number) => `${Math.round(p * 100)}%`;
 /** An estimate, so long ones are given in whole hours. */
-export const roughTime = (seconds: number) => formatTimeLeft(seconds >= 2 * 3600 ? Math.round(seconds / 3600) * 3600 : seconds);
+export const roughTime = (seconds: number) => formatTimeLeft(seconds >= 2 * 3600 ? Math.round(seconds / 3600) * 3600 : Math.max(60, seconds));
 export const leftText = (seconds: number | null) => (seconds == null ? '' : `About ${roughTime(seconds)} left`);
 
 /** A module's title. With `onOpen` it leads to the full page, and a click anywhere on the module uses it too. */
@@ -71,23 +75,15 @@ export const Title: React.FC<{ onOpen?: () => void; children: React.ReactNode }>
     <span className="block truncate">{children}</span>
   );
 
-const Head: React.FC<{ title: string; onOpen?: () => void; children?: React.ReactNode }> = ({ title, onOpen, children }) => (
+export const Head: React.FC<{ title: string; onOpen?: () => void; children?: React.ReactNode }> = ({ title, onOpen, children }) => (
   <div className="flex min-h-[1.5rem] items-center justify-between gap-3">
-    <h3 className="min-w-0 text-[15px] font-semibold"><Title onOpen={onOpen}>{title}</Title></h3>
+    <h3 className="flex min-w-0 text-[15px] font-semibold"><Title onOpen={onOpen}>{title}</Title></h3>
     {children != null && <div className={`shrink-0 text-[13px] ${MUTE}`}>{children}</div>}
   </div>
 );
 
-const Empty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+export const Empty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <p className={`my-auto max-w-sm text-sm leading-relaxed ${MUTE}`}>{children}</p>
-);
-
-/** A number big enough to read across the room, for Bold modules. */
-const Big: React.FC<{ value: React.ReactNode; children: React.ReactNode }> = ({ value, children }) => (
-  <div className="mt-auto flex flex-wrap items-baseline gap-x-2.5 gap-y-1 pt-2">
-    <span className="text-[3.75rem] font-bold leading-[0.86] tracking-[-0.035em] [@container(min-width:15rem)]:text-[6rem]">{value}</span>
-    <span className="whitespace-nowrap text-sm font-semibold leading-tight">{children}</span>
-  </div>
 );
 
 export const Cover: React.FC<{ book: BookCatalogEntry; data: HomeData; className?: string }> = ({ book, data, className = '' }) => {
@@ -105,7 +101,7 @@ export const Cover: React.FC<{ book: BookCatalogEntry; data: HomeData; className
   );
 };
 
-const CoverButton: React.FC<{ book: BookCatalogEntry; data: HomeData; className?: string }> = ({ book, data, className = '' }) => (
+export const CoverButton: React.FC<{ book: BookCatalogEntry; data: HomeData; className?: string }> = ({ book, data, className = '' }) => (
   <button
     onClick={() => data.onOpen(book)}
     title={book.title}
@@ -116,19 +112,26 @@ const CoverButton: React.FC<{ book: BookCatalogEntry; data: HomeData; className?
   </button>
 );
 
-/** One row of covers, as many as fit. */
-const CoverRow: React.FC<{ books: BookCatalogEntry[]; data: HomeData }> = ({ books, data }) => {
+/** The width an element has now, in pixels. */
+export function useWidth(): [RefObject<HTMLDivElement>, number] {
   const ref = useRef<HTMLDivElement>(null);
-  const [fits, setFits] = useState(4);
+  const [width, setWidth] = useState(320);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const measure = () => setFits(Math.max(3, Math.floor((el.clientWidth + 14) / (72 + 14))));
+    const measure = () => setWidth(el.clientWidth);
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
+  return [ref, width];
+}
+
+/** One row of covers, as many as fit. */
+const CoverRow: React.FC<{ books: BookCatalogEntry[]; data: HomeData }> = ({ books, data }) => {
+  const [ref, width] = useWidth();
+  const fits = Math.max(3, Math.floor((width + 14) / (72 + 14)));
   return (
     <div ref={ref} className="mt-auto grid gap-3.5 pt-4" style={{ gridTemplateColumns: `repeat(${fits}, minmax(0, 1fr))` }}>
       {books.slice(0, fits).map((b) => (
@@ -282,36 +285,34 @@ const ProgressLines: React.FC<{ percent: number; chapters: number[]; where: stri
   </>
 );
 
-const Today: React.FC<BodyProps> = ({ module, data }) => {
+/** Today's minutes in a ring that closes at the goal. */
+export const Goal: React.FC<{ data: HomeData; className?: string; style?: React.CSSProperties }> = ({ data, className, style }) => {
   const goal = data.goals.daily_minutes;
   const value = goal ? data.todayMinutes / goal : 0;
-  const open = () => data.onGo({ tab: 'stats', start: { tab: 'overview', unit: 'week', section: 'goals' } });
-  const setGoal = !goal && (
-    <button className={`${LINK} text-[13px]`} onClick={open}>Set a goal</button>
-  );
-  if (module.style === 'bold') {
-    return (
-      <>
-        <Head title="Today" onOpen={open}>{setGoal || (value >= 1 ? 'Goal met' : null)}</Head>
-        <Big value={data.todayMinutes}>{goal ? <>of {goal}<br />minutes</> : 'minutes'}</Big>
-        {goal && <Bar value={value} label="Daily reading goal" className="mt-4 h-3.5" />}
-      </>
-    );
-  }
   const r = 44;
   const around = 2 * Math.PI * r;
   return (
+    <svg viewBox="0 0 100 100" role="img" aria-label={goal ? `${data.todayMinutes} of ${goal} minutes read today` : `${data.todayMinutes} minutes read today`} className={className} style={style}>
+      <circle cx="50" cy="50" r={r} fill="none" stroke="var(--m-track)" strokeWidth="9" />
+      {value > 0 && (
+        <circle cx="50" cy="50" r={r} fill="none" stroke="var(--m-accent)" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${around * Math.min(1, value)} ${around}`} transform="rotate(-90 50 50)" />
+      )}
+      <text x="50" y="55" textAnchor="middle" fontSize="28" fontWeight="650" fill="var(--m-ink)">{data.todayMinutes}</text>
+      <text x="50" y="69" textAnchor="middle" fontSize="11" fill="var(--m-mute)">{goal ? `of ${goal} min` : 'min'}</text>
+    </svg>
+  );
+};
+
+const Today: React.FC<BodyProps> = ({ data }) => {
+  const goal = data.goals.daily_minutes;
+  const open = () => data.onGo({ tab: 'stats', start: { tab: 'overview', unit: 'week', section: 'goals' } });
+  return (
     <>
-      <Head title="Today" onOpen={open}>{setGoal || (value >= 1 ? 'Goal met' : null)}</Head>
+      <Head title="Today" onOpen={open}>
+        {!goal ? <button className={`${LINK} text-[13px]`} onClick={open}>Set a goal</button> : data.todayMinutes >= goal ? 'Goal met' : null}
+      </Head>
       <div className="flex flex-1 items-center justify-center pt-3">
-        <svg viewBox="0 0 100 100" role="img" aria-label={goal ? `${data.todayMinutes} of ${goal} minutes read today` : `${data.todayMinutes} minutes read today`} className="h-32 w-32 lg:h-40 lg:w-40">
-          <circle cx="50" cy="50" r={r} fill="none" stroke="var(--m-track)" strokeWidth="9" />
-          {value > 0 && (
-            <circle cx="50" cy="50" r={r} fill="none" stroke="var(--m-accent)" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${around * Math.min(1, value)} ${around}`} transform="rotate(-90 50 50)" />
-          )}
-          <text x="50" y="55" textAnchor="middle" fontSize="28" fontWeight="650" fill="var(--m-ink)">{data.todayMinutes}</text>
-          <text x="50" y="69" textAnchor="middle" fontSize="9.5" fill="var(--m-mute)">{goal ? `of ${goal} min` : 'min'}</text>
-        </svg>
+        <Goal data={data} className="h-32 w-32 lg:h-40 lg:w-40" />
       </div>
     </>
   );
@@ -338,68 +339,109 @@ const Week: React.FC<BodyProps> = ({ data }) => {
   );
 };
 
-const Highlight: React.FC<BodyProps> = ({ module, data }) => {
+/** The quote to show and what its parts lead to: a highlight opens where it is, a famous line gives way to another. */
+export function useQuote({ module, data }: BodyProps, short = false) {
   const [skip, setSkip] = useState(0);
-  const pick = data.passages[dailyIndex(data.passages.length, data.today, skip)];
-  if (!pick) {
+  const source = module.quotes || 'mix';
+  const quote = quoteOfTheDay(source, data.passages, data.books, data.today, skip, short);
+  const own = source === 'own' || !!quote?.highlightId;
+  return {
+    quote,
+    own,
+    title: own ? 'From your highlights' : 'Quote of the day',
+    more: source !== 'own' || data.passages.length > 1,
+    another: () => setSkip((n) => n + 1),
+    /** The highlight or the library's copy of the book. */
+    open: own ? () => data.onGo({ tab: 'highlights', highlightId: quote?.highlightId }) : quote?.book && (() => data.onOpen(quote.book!)),
+  };
+}
+
+export const AnotherQuote: React.FC<{ quote: ReturnType<typeof useQuote> }> = ({ quote }) =>
+  quote.more ? (
+    <button {...(quote.own ? {} : { 'data-open': true })} onClick={quote.another} aria-label="Show another quote" title="Show another quote" className={`-m-2.5 rounded-lg p-2.5 ${FOCUS}`}>
+      <Shuffle className="h-[18px] w-[18px]" />
+    </button>
+  ) : null;
+
+const Highlight: React.FC<BodyProps> = (props) => {
+  const { data } = props;
+  const q = useQuote(props);
+  if (!q.quote) {
     return (
       <>
-        <Head title="From your highlights" onOpen={() => data.onGo({ tab: 'highlights' })} />
+        <Head title={q.title} onOpen={q.open} />
         <Empty>Passages you highlight in any book show up here, a new one each day.</Empty>
       </>
     );
   }
-  const { book, highlight } = pick;
-  const open = () => data.onGo({ tab: 'highlights', highlightId: highlight.id });
-  const text = highlight.text.trim();
+  const { text, title, detail, book } = q.quote;
   const size = text.length > 190 ? 'text-base' : text.length > 110 ? 'text-lg' : 'text-xl [@container(min-width:26rem)]:text-2xl';
-  const bold = module.style === 'bold';
+  const from = (
+    <>
+      {book && <Cover book={book} data={data} className="w-7 shrink-0 !rounded-[3px]" />}
+      <span className="min-w-0">
+        <span className="block truncate font-semibold">{title}</span>
+        <span className={`block truncate ${MUTE}`}>{detail}</span>
+      </span>
+    </>
+  );
   return (
     <>
-      <Head title="From your highlights" onOpen={open}>
-        {data.passages.length > 1 && (
-          <button onClick={() => setSkip((n) => n + 1)} aria-label="Show another highlight" title="Show another highlight" className={`-m-2.5 rounded-lg p-2.5 ${FOCUS}`}>
-            <Shuffle className="h-[18px] w-[18px]" />
-          </button>
-        )}
-      </Head>
-      <blockquote className={`mt-3.5 line-clamp-6 break-words font-serif leading-[1.45] ${size} ${bold ? 'font-semibold' : 'font-medium'}`}>
-        {bold ? text : <span className="rounded-sm bg-yellow-200 box-decoration-clone px-1 py-0.5 text-slate-900 dark:bg-yellow-700/45 dark:text-yellow-50">{text}</span>}
+      <Head title={q.title} onOpen={q.own ? q.open : undefined}><AnotherQuote quote={q} /></Head>
+      <blockquote className={`mt-3.5 line-clamp-6 break-words font-serif leading-[1.45] font-medium ${size}`}>
+        {q.own ? <span className="rounded-sm bg-yellow-200 box-decoration-clone px-1 py-0.5 text-slate-900 dark:bg-yellow-700/45 dark:text-yellow-50">{text}</span> : `“${text}”`}
       </blockquote>
-      <button onClick={open} className={`mt-auto flex items-center gap-3 rounded-lg pt-4 text-left text-[13px] ${FOCUS}`}>
-        {!bold && <Cover book={book} data={data} className="w-7 shrink-0 !rounded-[3px]" />}
-        <span className="min-w-0">
-          <span className="block truncate font-semibold">{book.title}</span>
-          <span className={`block truncate ${MUTE}`}>{highlight.chapter?.trim() || `Highlighted ${shortDate(new Date(highlight.created_at * 1000))}`}</span>
-        </span>
-      </button>
+      {q.open ? (
+        <button onClick={q.open} className={`mt-auto flex items-center gap-3 rounded-lg pt-4 text-left text-[13px] ${FOCUS}`}>{from}</button>
+      ) : (
+        <div className="mt-auto flex pt-4 text-[13px]">{from}</div>
+      )}
     </>
   );
 };
 
 const Series: React.FC<BodyProps> = ({ data }) => {
+  const [ref, width] = useWidth();
   const s = data.series[0];
   if (!s) {
     return (
       <>
         <Head title="Next in series" onOpen={() => data.onGo({ page: 'series' })} />
-        <Empty>When you finish a book in a series, the next one you own waits here.</Empty>
+        <Empty>When you read a book in a series, the next one you own waits here.</Empty>
       </>
     );
   }
+  const books = data.allSeries.find((x) => x.name === s.name)?.books ?? [s.next];
+  const slots = Math.max(2, Math.floor((width + 8) / 104));
+  const shown = seriesWindow(books, s.next.id, slots);
   return (
     <>
-      <Head title={`Next in ${s.name}`} onOpen={() => data.onGo({ page: 'series' })}>{s.read.length} of {s.total} read</Head>
-      <div className="mt-auto flex items-end gap-4 pt-4">
-        {s.read.slice(-2).map((b) => (
-          <Cover key={b.id} book={b} data={data} className="hidden w-12 shrink-0 opacity-60 [@container(min-width:24rem)]:block" />
-        ))}
-        <CoverButton book={s.next} data={data} className="w-24 shrink-0 [@container(min-width:22rem)]:w-28" />
-        <div className="min-w-0">
-          <p className="line-clamp-3 text-[15px] font-semibold leading-snug">{s.next.title}</p>
-          <p className={`mb-3 mt-1 text-[13px] ${MUTE}`}>Book {s.next.series_index}</p>
-          <button className={SOFT} onClick={() => data.onOpen(s.next)}>Start</button>
-        </div>
+      <Head title={`Next in ${s.name}`} onOpen={() => data.onGo({ page: 'series' })}>
+        {s.reading ? `Reading book ${s.reading.series_index}` : `${s.read.length} of ${s.total} read`}
+      </Head>
+      <div ref={ref} className="mt-auto flex items-end gap-5 pt-3">
+        <ol className={`flex items-end ${shown.length === slots ? 'flex-1 justify-between' : 'shrink-0 gap-6'}`}>
+          {shown.map((b) => {
+            const next = b.id === s.next.id;
+            const now = data.current.find((c) => c.book.id === b.id);
+            return (
+              <li key={b.id} className={`flex flex-col items-center whitespace-nowrap text-[13px] leading-tight ${next ? 'w-24 font-semibold' : 'w-[4.75rem]'}`}>
+                <CoverButton book={b} data={data} className={`w-full ${next ? '' : 'opacity-60 hover:opacity-100'}`} />
+                {now && <Bar value={now.percent} label={`Progress in ${b.title}`} className="mt-1.5 h-1 w-full" />}
+                <span className={now ? 'mt-1' : 'mt-2'}>
+                  {next ? `Next, book ${b.series_index}` : now ? `Reading, ${percentText(now.percent)}` : data.finished.has(b.id) ? 'Read' : `Book ${b.series_index}`}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+        {/* A short series leaves room to say more about the next book. */}
+        {shown.length < slots && (
+          <div className="min-w-0 flex-1 pb-1">
+            <p className="line-clamp-4 break-words text-[15px] font-semibold leading-snug [@container(min-width:34rem)]:font-serif [@container(min-width:34rem)]:text-2xl">{s.next.title}</p>
+            <button className={`${SOFT} mt-3`} onClick={() => data.onOpen(s.next)}>Start</button>
+          </div>
+        )}
       </div>
     </>
   );
@@ -412,56 +454,40 @@ const Added: React.FC<BodyProps> = ({ data }) => (
   </>
 );
 
-const Streak: React.FC<BodyProps> = ({ module, data }) => {
-  const open = () => data.onGo({ tab: 'stats', start: { tab: 'calendar' } });
-  const unit = data.streak === 1 ? 'day' : 'days';
-  const best = data.bestStreak > data.streak ? `Best ${data.bestStreak}` : data.streak > 1 ? 'Your best yet' : null;
-  if (module.style === 'bold') {
-    return (
-      <>
-        <Head title="Streak" onOpen={open}>{best || <Flame className="h-[18px] w-[18px]" />}</Head>
-        <Big value={data.streak}>{unit}<br />in a row</Big>
-      </>
-    );
-  }
-  return (
-    <>
-      <Head title="Streak" onOpen={open}>{best}</Head>
-      <div className="flex flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-2">
-        <div>
-          <p className="text-5xl font-semibold leading-none tracking-tight [@container(min-width:16rem)]:text-6xl">{data.streak}</p>
-          <p className={`mt-1.5 text-sm ${MUTE}`}>{unit} in a row</p>
-        </div>
-        <div role="img" aria-label={`Read on ${data.fiveWeeks.filter(Boolean).length} of the last 35 days`} className="grid grid-cols-7 gap-[5px]">
-          {data.fiveWeeks.map((read, i) => (
-            <span key={i} className={`h-[11px] w-[11px] rounded-full ${read ? 'bg-[var(--m-accent)]' : 'bg-[var(--m-track)]'} ${i === 34 ? 'ring-2 ring-[var(--m-ink)] ring-offset-2 ring-offset-[var(--m-bg)]' : ''}`} />
-          ))}
-        </div>
+const Streak: React.FC<BodyProps> = ({ data }) => (
+  <>
+    <Head title="Streak" onOpen={() => data.onGo({ tab: 'stats', start: { tab: 'calendar' } })}>
+      {data.bestStreak > data.streak ? `Best ${data.bestStreak}` : data.streak > 1 ? 'Your best yet' : null}
+    </Head>
+    <div className="flex flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-2">
+      <div>
+        <p className="text-6xl font-semibold leading-none tracking-tight">{data.streak}</p>
+        <p className={`mt-1.5 text-sm ${MUTE}`}>{data.streak === 1 ? 'day' : 'days'} in a row</p>
       </div>
-    </>
-  );
-};
+      <div role="img" aria-label={`Read on ${data.fiveWeeks.filter(Boolean).length} of the last 35 days`} className="grid grid-cols-7 gap-[7px]">
+        {data.fiveWeeks.map((read, i) => (
+          <span key={i} className={`h-[14px] w-[14px] rounded-full ${read ? 'bg-[var(--m-accent)]' : 'bg-[var(--m-track)]'} ${i === 34 ? 'ring-2 ring-[var(--m-ink)] ring-offset-2 ring-offset-[var(--m-bg)]' : ''}`} />
+        ))}
+      </div>
+    </div>
+  </>
+);
 
-const Year: React.FC<BodyProps> = ({ module, data }) => {
+const Year: React.FC<BodyProps> = ({ data }) => {
   const count = data.finishedThisYear.length;
   const goal = data.goals.yearly_books;
-  const title = `Books in ${data.today.getFullYear()}`;
   const side = goal ? (count >= goal ? 'Goal met' : `${goal - count} to go`) : (
     <button className={LINK} onClick={() => data.onGo({ tab: 'stats', start: { tab: 'overview', unit: 'year', section: 'goals' } })}>Set a goal</button>
   );
   return (
     <>
-      <Head title={title} onOpen={() => data.onGo({ page: 'year' })}>{side}</Head>
+      <Head title={`Books in ${data.today.getFullYear()}`} onOpen={() => data.onGo({ page: 'year' })}>{side}</Head>
       <div className="mt-auto flex items-end justify-between gap-5">
-        {module.style === 'bold' ? (
-          <Big value={count}>{goal ? <>of {goal}<br />books</> : count === 1 ? 'book' : 'books'}</Big>
-        ) : (
-          <div>
-            <p className="text-6xl font-semibold leading-none tracking-tight">{count}</p>
-            <p className={`mt-1.5 text-sm ${MUTE}`}>{goal ? `of ${goal} finished` : 'finished'}</p>
-          </div>
-        )}
-        <div className="hidden min-w-0 justify-end gap-2 [@container(min-width:22rem)]:flex">
+        <div>
+          <p className="text-6xl font-semibold leading-none tracking-tight">{count}</p>
+          <p className={`mt-1.5 text-sm ${MUTE}`}>{goal ? `of ${goal} finished` : 'finished'}</p>
+        </div>
+        <div className="flex min-w-0 justify-end gap-2">
           {data.finishedThisYear.slice(0, 3).map((b) => <Cover key={b.id} book={b} data={data} className="w-14 shrink-0" />)}
         </div>
       </div>
@@ -488,12 +514,15 @@ const People: React.FC<BodyProps> = ({ data }) => (
   </>
 );
 
+export function initials(name: string): string {
+  const words = name.split(/\s+/).filter((w) => /^\p{L}/u.test(w));
+  return ((words[0]?.[0] || '') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
+}
+
 export const Person: React.FC<{ person: XRayEntry; clamp?: boolean }> = ({ person, clamp }) => {
-  const words = person.name.split(/\s+/).filter((w) => /^\p{L}/u.test(w));
-  const initials = ((words[0]?.[0] || '') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
   return (
     <li className="flex min-w-0 gap-3 text-sm leading-snug">
-      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--m-track)] text-[13px] font-semibold">{initials}</span>
+      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--m-track)] text-[13px] font-semibold">{initials(person.name)}</span>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{person.name}</span>
         <span className={`${clamp ? 'line-clamp-1' : 'block'} ${MUTE}`}>{(clamp ? person.detail || person.description : person.description || person.detail) || 'No details yet'}</span>
@@ -587,7 +616,7 @@ const Folder: React.FC<BodyProps> = ({ module, data }) => {
   );
 };
 
-const BODIES: Record<ModuleType, React.FC<BodyProps>> = {
+const CLASSIC: Record<ModuleType, React.FC<BodyProps>> = {
   continue: Continue,
   today: Today,
   week: Week,
@@ -603,6 +632,15 @@ const BODIES: Record<ModuleType, React.FC<BodyProps>> = {
 };
 
 export const ModuleBody: React.FC<BodyProps> = (props) => {
-  const Body = BODIES[props.module.type];
-  return <Body {...props} />;
+  const { type, size, style } = props.module;
+  if (type === 'continue') return <Continue {...props} />;
+  const Body = (style === 'bold' ? BOLD : CLASSIC)[type];
+  // By width, not only by size: a small module alone in a row has room for the full design, and a medium one
+  // squeezed next to the Customize panel does not. The full one comes first so a click on the module finds it.
+  return (
+    <>
+      <div className={`hidden min-h-[12.75rem] min-w-0 flex-1 flex-col ${size === 's' ? '[@container(min-width:16rem)]:flex' : '[@container(min-width:13rem)]:flex'}`}><Body {...props} /></div>
+      <div className={`flex min-w-0 flex-1 flex-col ${size === 's' ? '[@container(min-width:16rem)]:hidden' : '[@container(min-width:13rem)]:hidden'}`}><SmallBody {...props} /></div>
+    </>
+  );
 };

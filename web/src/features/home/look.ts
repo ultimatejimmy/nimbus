@@ -13,7 +13,7 @@ export const PALETTES: Record<Exclude<ModuleColor, 'book'>, Palette> = {
   red: ['#b3263a', '#ffffff', '#ffe1e4', '#ffffff', '#d26473'],
   pink: ['#f6bfd2', '#43091f', '#6b2440', '#8a1645', '#df93ae'],
   violet: ['#5a35a5', '#ffffff', '#e6dcfb', '#ffffff', '#8465c4'],
-  navy: ['#1e3a7b', '#ffffff', '#d5e0fa', '#a9c8ff', '#4a66a8'],
+  navy: ['#1e3a7b', '#ffffff', '#d5e0fa', '#ffd479', '#4a66a8'],
   mint: ['#b7e6cd', '#06311f', '#1f5139', '#0a5a38', '#86c5a4'],
   lime: ['#cfe05c', '#252b02', '#434c0a', '#2f3703', '#a5b636'],
   sand: ['#ead8b7', '#33240b', '#5b4520', '#6b4309', '#ccb487'],

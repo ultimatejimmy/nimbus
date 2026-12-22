@@ -119,6 +119,36 @@ describe("nimbus_covers cache safety & normalization", function()
         assert.are.equal(Blitbuffer.TYPE_BBRGB24, norm:getType())
     end)
 
+    it("keeps a picture that a tile may still show when its cover file changes", function()
+        local freed, made = 0, 0
+        local before = { ri = package.loaded["ui/renderimage"], iw = package.loaded["ui/widget/imagewidget"] }
+        local function newBB()
+            made = made + 1
+            return {
+                getWidth = function() return 10 end,
+                getHeight = function() return 20 end,
+                getType = function() return 5 end,
+                free = function() freed = freed + 1 end,
+            }
+        end
+        package.loaded["ui/renderimage"] = {
+            renderImageFile = function() return newBB() end,
+            scaleBlitBuffer = function(_, bb) return bb end,
+        }
+        package.loaded["ui/widget/imagewidget"] = { new = function(_, o) return o end }
+        local shown = Covers.createCoverImageWidget("/covers/changing.jpg", 10, 20)
+        assert.is_not_nil(shown)
+        local freed_before, made_before = freed, made
+        Covers.invalidateMemoryCacheForPath("/covers/changing.jpg")
+        assert.are.equal(freed_before, freed)
+        assert.is_false(Covers.hasMemoryCachedCover("/covers/changing.jpg", 10, 20))
+        -- The next tile decodes the new file.
+        Covers.createCoverImageWidget("/covers/changing.jpg", 10, 20)
+        assert.is_true(made > made_before)
+        Covers.clearMemoryCache()
+        package.loaded["ui/renderimage"], package.loaded["ui/widget/imagewidget"] = before.ri, before.iw
+    end)
+
     it("does not free scaled_bb when RenderImage:scaleBlitBuffer returns norm_bb unchanged", function()
         local freed_bb = false
         local same_bb = {
@@ -371,6 +401,33 @@ describe("nimbus_covers cache safety & normalization", function()
         local pruned = Covers.pruneStaleCovers({ [entry.id] = entry })
         assert.are.equal(1, pruned)
         assert.is_nil(Covers.getCachedCoverPath(entry))
+    end)
+
+    it("prefers a cover chosen in the web app over the book file, unless this device has a newer one", function()
+        local Cloud = require("nimbus_cloud")
+        local BookInfo = require("nimbus_bookinfo")
+        local orig_dl, orig_extract, orig_own = Cloud.downloadFile, Covers.extractLocalCoverToFile, BookInfo.ownBooks
+        local own = {}
+        BookInfo.ownBooks = function() return own end
+        local function source(etag)
+            local entry = { id = "web_etag_book", folder = "Books/W", has_cover = true,
+                local_path = "tests/tmp/web_local.epub", cover_etag = etag }
+            Covers.pruneStaleCovers({ [entry.id] = entry })
+            local first
+            Cloud.downloadFile = function(_, _, cb) first = first or "cloud"; cb(false) end
+            Covers.extractLocalCoverToFile = function() first = first or "local"; return true end
+            Covers.fetchCover(entry)
+            return first
+        end
+        local ok, err = pcall(function()
+            assert.are.equal("cloud", source("v2_web_100"))
+            assert.are.equal("local", source("v2_1700000000"))
+            own = { web_etag_book = { cover = { updated_at = 200 } } }
+            assert.are.equal("local", source("v2_web_100"))
+            assert.are.equal("cloud", source("v2_web_300"))
+        end)
+        Cloud.downloadFile, Covers.extractLocalCoverToFile, BookInfo.ownBooks = orig_dl, orig_extract, orig_own
+        if not ok then error(err, 0) end
     end)
 end)
 

@@ -67,6 +67,30 @@ describe("nimbus rating and review sync", function()
         assert.is_false(BookInfo.sync(ui, "a").changed)
     end)
 
+    it("forgets the library's picture of a book when its cover changes", function()
+        local Covers = require("nimbus_covers")
+        local path = Covers.getCoverFilePath({ cover_key = "file_abc123" })
+        local function keep() local f = assert(io.open(path, "wb")); f:write("old"); f:close() end
+        local function kept() local f = io.open(path, "rb"); if f then f:close() end return f ~= nil end
+        local ui = reader({ partial_md5_checksum = "abc123" })
+        keep()
+        BookInfo.sync(ui, "a", other("rating", { updated_at = 60, value = 5 }))
+        assert.is_true(kept())
+
+        local cover = root .. "/cover.jpg"
+        os.execute("mkdir -p " .. root)
+        local f = assert(io.open(cover, "wb")); f:write("a new cover"); f:close()
+        package.loaded["docsettings"].findCustomCoverFile = function() return cover end
+        BookInfo.sync(ui, "a")
+        assert.is_false(kept())
+
+        keep()
+        BookInfo.sync(ui, "a")
+        assert.is_true(kept())
+        os.remove(path)
+        os.remove(cover)
+    end)
+
     it("does not let what was there before the first sync override a later choice", function()
         local ui = reader({ summary = { rating = 2, modified = "2020-01-01" } })
         BookInfo.sync(ui, "a", other("rating", { updated_at = os.time() - 100, value = 4 }))

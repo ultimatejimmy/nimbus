@@ -1,4 +1,5 @@
 // Pure calculations behind the statistics views. All day and hour grouping uses local time.
+import { secondsPerBook } from '../reader/contents';
 import { ProgressRecord, ReadingSession } from '../../cloud/types';
 
 export type PeriodUnit = 'week' | 'month' | 'year' | 'all';
@@ -333,23 +334,17 @@ export function bookStats(
   const sessions = allSessions.filter((s) => s.book_id === bookId).sort((a, b) => a.start_time - b.start_time);
   let seconds = 0;
   let pages = 0;
-  let movedSeconds = 0;
-  let moved = 0;
   for (const s of sessions) {
     seconds += s.duration_sec || 0;
     pages += s.pages_read || 0;
-    const delta = (s.end_percent || 0) - (s.start_percent || 0);
-    if (delta > 0) {
-      moved += delta;
-      movedSeconds += s.duration_sec || 0;
-    }
   }
   const lastSession = sessions[sessions.length - 1];
   const percent = progress?.percent ?? lastSession?.end_percent ?? 0;
   const done = progress?.status === 'finished' || percent >= 0.99;
 
-  // Time left comes from the sessions that moved forward; under 2% of the book is too little to judge.
-  const secondsLeft = !done && moved >= 0.02 ? (movedSeconds / moved) * (1 - percent) : null;
+  // The reader's own estimate, which leaves out skipping ahead and waits for enough reading to judge.
+  const wholeBook = done ? null : secondsPerBook(sessions);
+  const secondsLeft = wholeBook === null ? null : wholeBook * (1 - percent);
   let expectedFinish: Date | null = null;
   if (secondsLeft !== null) {
     const since = addDays(startOfDay(today), -13);
