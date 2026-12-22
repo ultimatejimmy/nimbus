@@ -4,7 +4,7 @@
 
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors;
+    @apply bg-page text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors;
   }
 }
 
@@ -31,18 +31,29 @@
 
 /* Home screen modules. Bold ones set these colors themselves (features/home/look.ts). */
 .home-classic {
-  --m-bg: #ffffff;
-  --m-ink: #0f172a;
-  --m-mute: #526077;
-  --m-accent: #047857;
-  --m-track: #dbe5e1;
+  --m-bg: #fffefb;
+  --m-ink: #26241f;
+  --m-mute: #625c51;
+  --m-accent: #176238;
+  --m-accent-text: #176238;
+  --m-on-accent: #fffefb;
+  --m-track: #f0ece4;
+  --m-rule: #ddd6ca;
+  --m-bars: #968d7e;
 }
 .dark .home-classic {
-  --m-bg: #0f172a;
-  --m-ink: #f1f5f9;
-  --m-mute: #a3b1c6;
-  --m-accent: #34d399;
-  --m-track: #27344a;
+  --m-bg: #262626;
+  --m-ink: #f3eee4;
+  --m-mute: #b8b2a7;
+  --m-accent: #176238;
+  --m-accent-text: #31aa64;
+  --m-on-accent: #ffffff;
+  --m-track: #343433;
+  --m-rule: #474645;
+  --m-bars: #7f7b74;
+}
+.home-page {
+  box-shadow: inset 0 0 0 1px var(--m-rule);
 }
 .home-cell {
   --p: 1.125rem;
@@ -65,4 +76,12 @@
     -webkit-user-select: none;
     user-select: none;
   }
+}
+
+/* The top bar on the warm pages. */
+.paper body nav.sticky {
+  background-color: rgb(245 242 236 / 0.92);
+}
+.paper.dark body nav.sticky {
+  background-color: rgb(26 26 26 / 0.92);
 }

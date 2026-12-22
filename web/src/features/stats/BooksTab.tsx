@@ -108,18 +108,18 @@ export const BooksTab: React.FC<Props> = ({ sessions, books, progressByBook }) =
                     type="number"
                     domain={['dataMin', 'dataMax']}
                     tickFormatter={(t) => shortDate(new Date(t))}
-                    stroke="#64748b"
+                    stroke="rgb(var(--slate-500))"
                     fontSize={12}
                     minTickGap={24}
                   />
-                  <YAxis domain={[0, 100]} unit="%" stroke="#64748b" fontSize={12} width={44} />
+                  <YAxis domain={[0, 100]} unit="%" stroke="rgb(var(--slate-500))" fontSize={12} width={44} />
                   <Tooltip
                     contentStyle={CHART_TOOLTIP}
-                    itemStyle={{ color: '#f1f5f9' }}
+                    itemStyle={{ color: 'rgb(var(--slate-100))' }}
                     labelFormatter={(t) => longDate(new Date(Number(t)))}
                     formatter={(v: number) => [`${v}%`, 'Reached']}
                   />
-                  <Line type="stepAfter" dataKey="percent" stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} />
+                  <Line type="stepAfter" dataKey="percent" stroke="rgb(var(--emerald-500))" strokeWidth={2} dot={{ r: 3 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>

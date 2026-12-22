@@ -35,7 +35,7 @@ type Stage =
 const button =
   'inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800';
 const primary =
-  'inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400';
+  'inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 dark:bg-button dark:text-on-button dark:hover:bg-button dark:hover:brightness-110';
 const muted = 'text-xs text-slate-500 dark:text-slate-400';
 
 export const ImportBooks: React.FC<ImportBooksProps> = ({ fs, provider, deviceId, startFolder, focus, onImported }) => {

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, BookOpen, CloudLightning, Highlighter, House, Moon, RefreshCw, Settings, Sun } from 'lucide-react';
 import { buildWebCloudFS } from './cloud';
 import {
@@ -219,6 +219,15 @@ export function App() {
       // ignore
     }
   }, [theme]);
+
+  // The app is drawn in warm paper colors (tailwind.config.js). The reader keeps its own.
+  const paper = !activeBook;
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('paper', paper);
+    // A phone's status bar follows the top bar.
+    const bar = !paper ? '#0f172a' : theme === 'dark' ? '#1a1a1a' : '#f5f2ec';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar);
+  }, [paper, theme]);
 
   useEffect(() => {
     void loadFromIndexedDB().finally(() => setLoaded(true));
@@ -445,7 +454,7 @@ export function App() {
   const pageWidth = tab === 'home' && homeDraft ? 'max-w-[90rem]' : 'max-w-6xl';
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="min-h-screen bg-page text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
       <nav className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800/80 dark:bg-slate-950/90">
         <div className={`mx-auto flex ${pageWidth} min-h-[56px] items-center justify-between gap-2 px-4`}>
           <div className="flex flex-1 items-center gap-2 sm:gap-6">
@@ -498,7 +507,7 @@ export function App() {
             {config.provider === 'none' ? (
               <button
                 onClick={() => setShowConnect(true)}
-                className="h-11 rounded-lg bg-emerald-600 px-3 sm:[@media(pointer:fine)]:h-8 text-xs font-semibold text-white transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+                className="h-11 rounded-lg bg-emerald-600 px-3 sm:[@media(pointer:fine)]:h-8 text-xs font-semibold text-white transition hover:bg-emerald-500 dark:bg-button dark:text-on-button dark:hover:bg-button dark:hover:brightness-110"
               >
                 Connect<span className="hidden sm:inline"> Cloud</span>
               </button>
@@ -553,7 +562,7 @@ export function App() {
               {!syncing && (
                 <button
                   onClick={() => (config.provider === 'none' ? setShowConnect(true) : setTab('library'))}
-                  className="mt-6 rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+                  className="mt-6 rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500 dark:bg-button dark:text-on-button dark:hover:bg-button dark:hover:brightness-110"
                 >
                   {config.provider === 'none' ? 'Connect Cloud' : 'Go to Library'}
                 </button>

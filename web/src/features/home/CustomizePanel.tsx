@@ -147,7 +147,7 @@ const ModuleOptions: React.FC<Props & { module: HomeModule }> = ({ module, data,
             {QUOTE_SOURCES.map(([source, label]) => {
               const on = (module.quotes || 'mix') === source;
               return (
-                <button key={source} onClick={() => set({ quotes: source })} aria-pressed={on} className={`h-10 flex-auto rounded-lg px-1.5 text-[13px] font-semibold transition ${on ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950' : ''}`}>
+                <button key={source} onClick={() => set({ quotes: source })} aria-pressed={on} className={`h-10 flex-auto rounded-lg px-1.5 text-[13px] font-semibold transition ${on ? 'bg-emerald-600 text-white dark:bg-button dark:text-on-button' : ''}`}>
                   {label}
                 </button>
               );
@@ -216,7 +216,7 @@ const ModuleOptions: React.FC<Props & { module: HomeModule }> = ({ module, data,
             key={size}
             onClick={() => set({ size })}
             aria-pressed={module.size === size}
-            className={`h-10 flex-1 rounded-lg text-sm font-semibold transition ${module.size === size ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950' : ''}`}
+            className={`h-10 flex-1 rounded-lg text-sm font-semibold transition ${module.size === size ? 'bg-emerald-600 text-white dark:bg-button dark:text-on-button' : ''}`}
           >
             {label}
           </button>

@@ -168,16 +168,16 @@ export const OverviewTab: React.FC<Props> = ({ sessions, books, progressByBook, 
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chart}>
-              <XAxis dataKey="label" stroke="#64748b" fontSize={12} minTickGap={4} />
-              <YAxis stroke="#64748b" fontSize={12} width={36} allowDecimals={false} />
+              <XAxis dataKey="label" stroke="rgb(var(--slate-500))" fontSize={12} minTickGap={4} />
+              <YAxis stroke="rgb(var(--slate-500))" fontSize={12} width={36} allowDecimals={false} />
               <Tooltip
-                cursor={{ fill: 'rgba(100,116,139,0.15)' }}
+                cursor={{ fill: 'rgb(var(--slate-500) / 0.15)' }}
                 contentStyle={CHART_TOOLTIP}
-                itemStyle={{ color: '#f1f5f9' }}
+                itemStyle={{ color: 'rgb(var(--slate-100))' }}
                 labelFormatter={(_, items) => items?.[0]?.payload?.name || ''}
                 formatter={(v: number) => [`${v} ${inHours ? 'h' : 'min'}`, 'Read']}
               />
-              <Bar dataKey="value" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={56} />
+              <Bar dataKey="value" fill="rgb(var(--emerald-500))" radius={[4, 4, 0, 0]} maxBarSize={56} />
             </BarChart>
           </ResponsiveContainer>
         </div>

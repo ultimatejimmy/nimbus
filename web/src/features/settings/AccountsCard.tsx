@@ -59,7 +59,7 @@ export const AccountsCard: React.FC<Props> = ({ store, currentId, onAdd, onSignI
         <h3 className="text-sm font-medium">Accounts</h3>
         <button
           onClick={onAdd}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 dark:bg-button dark:text-on-button dark:hover:bg-button dark:hover:brightness-110"
         >
           <Plus className="h-3.5 w-3.5" /> Add Account
         </button>

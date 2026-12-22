@@ -2,7 +2,7 @@
 import { BookCatalogEntry } from '../../cloud/types';
 import { shortDate } from '../stats/statsCalc';
 import { FAMOUS } from './famousQuotes';
-import { dailyIndex, Passage } from './homeData';
+import { dailyIndex, Passage, readsWell } from './homeData';
 
 export type QuoteSource = 'mix' | 'famous' | 'own';
 export const QUOTE_SOURCES: [QuoteSource, string][] = [
@@ -38,6 +38,7 @@ function inLibrary(books: BookCatalogEntry[], title: string, author: string): Bo
 export function quoteOfTheDay(source: QuoteSource, own: Passage[], books: BookCatalogEntry[], today: Date, skip = 0, short = false): Quote | null {
   let turn = dailyIndex(1_000_000, today, skip);
   let mine = source === 'own';
+  if (source === 'mix') own = own.filter((p) => readsWell(p.highlight.text));
   if (source === 'mix' && own.length) {
     mine = turn % 2 === 1;
     turn = Math.floor(turn / 2);

@@ -306,7 +306,7 @@ export const LibraryView: React.FC<Props> = ({
           )}
           <button
             onClick={() => fileRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 dark:bg-button dark:text-on-button dark:hover:bg-button dark:hover:brightness-110"
           >
             <Upload className="h-4 w-4" />
             Upload Book
@@ -339,7 +339,7 @@ export const LibraryView: React.FC<Props> = ({
               onClick={() => setFilter(id)}
               className={`rounded-md px-3 py-1 text-xs font-medium transition ${
                 filter === id
-                  ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950'
+                  ? 'bg-emerald-600 text-white dark:bg-button dark:text-on-button'
                   : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
               }`}
             >

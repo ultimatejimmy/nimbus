@@ -55,6 +55,10 @@ export const HomeView: React.FC<Props> = (props) => {
     const current = currentBooks(books, progressByBook, sessions, today);
     return {
       current,
+      todayBooks: [...(days.get(dayKey(today))?.byBook || [])]
+        .map(([id, seconds]) => ({ book: books.find((b) => b.id === id && !b.deleted), minutes: Math.round(seconds / 60) }))
+        .filter((t): t is { book: BookCatalogEntry; minutes: number } => !!t.book && t.minutes > 0)
+        .sort((a, b) => b.minutes - a.minutes),
       todayMinutes: Math.round((days.get(dayKey(today))?.seconds || 0) / 60),
       week: lastSevenDays(days, today),
       streak: run.current?.length || 0,
@@ -164,7 +168,7 @@ export const HomeView: React.FC<Props> = (props) => {
   return (
     <div className={editing && sheet ? 'pb-[60vh] xl:pb-0' : editing ? 'pb-24 xl:pb-0' : ''}>
       {editing ? (
-        <div className="sticky top-[57px] z-20 -mx-4 mb-4 flex flex-wrap items-center gap-2 bg-slate-50/95 px-4 py-3 backdrop-blur dark:bg-slate-950/95">
+        <div className="sticky top-[57px] z-20 -mx-4 mb-4 flex flex-wrap items-center gap-2 bg-page/95 px-4 py-3 backdrop-blur dark:bg-slate-950/95">
           <div className="mr-auto">
             <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Customize<span className="hidden sm:inline"> Home</span></h2>
             <p className="hidden text-sm text-slate-600 dark:text-slate-400 sm:block">Drag a module by its handle to move it, or select it to change how it looks.</p>
@@ -210,7 +214,7 @@ export const HomeView: React.FC<Props> = (props) => {
                   [...e.currentTarget.querySelectorAll<HTMLElement>('[data-open]')].find((el) => el.offsetWidth > 0)?.click();
                 }}
                 style={{ ...moduleColors(m, bookColors), order: at, '--phone': phone[at], '--wide': wide[at], ...(editing ? { '--above': '4.75rem' } : {}) } as React.CSSProperties}
-                className={`home-cell home-classic relative isolate flex min-w-0 overflow-hidden scroll-mt-36 flex-col rounded-[1.25rem] p-[var(--p)] ${
+                className={`home-cell home-classic relative isolate flex min-w-0 overflow-hidden scroll-mt-36 flex-col rounded-2xl p-[var(--p)] ${m.style === 'classic' && m.type !== 'continue' ? 'home-page' : ''} ${
                   m.type === 'continue' ? (m.style === 'bold' ? '' : CLASSIC_BANNER[m.size]) : 'min-h-[10.5rem] lg:min-h-[15.75rem]'
                 } cursor-pointer ${editing ? 'select-none' : 'home-hold transition-shadow hover:shadow-lg'} ${mark ? 'z-10 outline outline-[3px] outline-offset-[3px] outline-emerald-500' : ''} ${lifted ? 'opacity-80 shadow-2xl' : ''}`}
               >

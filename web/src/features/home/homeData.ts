@@ -1,6 +1,6 @@
 // What the home screen's modules show, worked out from the synced library. No UI in here.
 import { AnnotationRecord, BookCatalogEntry, ProgressRecord, ReadingSession } from '../../cloud/types';
-import { addDays, bookStats, dayKey, DayIndex, hourGrid, startOfDay, WEEKDAYS, weekdayIndex } from '../stats/statsCalc';
+import { addDays, bookStats, dayKey, DayIndex, hourGrid, MONTHS, shortDate, startOfDay, WEEKDAYS, weekdayIndex } from '../stats/statsCalc';
 
 type Progress = Record<string, ProgressRecord>;
 
@@ -131,6 +131,12 @@ export interface Passage {
   highlight: AnnotationRecord;
 }
 
+/** Whether a highlight stands on its own, and is not cut out of the middle of a sentence. */
+export function readsWell(raw: string): boolean {
+  const text = raw.trim();
+  return text.length >= 25 && text.length <= 320 && (!/^\p{Ll}/u.test(text) || /[.!?…]["'”’»)]*$/u.test(text));
+}
+
 /** Highlights that read well on their own, or all of them when none do. */
 export function passages(books: BookCatalogEntry[], annotations: Record<string, AnnotationRecord[]>): Passage[] {
   const all: Passage[] = [];
@@ -141,7 +147,7 @@ export function passages(books: BookCatalogEntry[], annotations: Record<string, 
       all.push({ book, highlight });
     }
   }
-  const good = all.filter(({ highlight }) => highlight.text.length >= 25 && highlight.text.length <= 320);
+  const good = all.filter(({ highlight }) => readsWell(highlight.text));
   return (good.length ? good : all).sort((a, b) => a.highlight.id.localeCompare(b.highlight.id));
 }
 
@@ -180,6 +186,32 @@ export function hoursOfDay(sessions: ReadingSession[], today: Date): number[] {
 }
 
 export const hourName = (h: number) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
+
+const HOURS = ['twelve', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven'];
+
+export function hourWords(h: number): string {
+  if (h % 12 === 0) return h ? 'noon' : 'midnight';
+  return `${HOURS[h % 12]} ${h < 12 ? 'in the morning' : h < 18 ? 'in the afternoon' : h < 21 ? 'in the evening' : 'at night'}`;
+}
+
+/** "Two days in a row". */
+export function streakWords(days: number): string {
+  if (days === 0) return 'No streak right now';
+  const count = days < 12 ? HOURS[days] : String(days);
+  return `${count[0].toUpperCase()}${count.slice(1)} ${days === 1 ? 'day' : 'days in a row'}`;
+}
+
+/** When a book was added: "Today", a weekday in the last week, or a date. */
+export function dayWords(date: Date, today: Date): string {
+  if (Number.isNaN(date.getTime())) return '';
+  const day = startOfDay(date);
+  if (day >= startOfDay(today)) return 'Today';
+  if (day >= addDays(startOfDay(today), -1)) return 'Yesterday';
+  if (day > addDays(startOfDay(today), -7)) return weekday(date);
+  return date.getFullYear() === today.getFullYear() ? shortDate(date) : `${MONTHS[date.getMonth()].slice(0, 3)} ${date.getFullYear()}`;
+}
+
+export const weekday = (date: Date) => date.toLocaleDateString('en-US', { weekday: 'long' });
 
 export function greeting(now: Date): string {
   const h = now.getHours();

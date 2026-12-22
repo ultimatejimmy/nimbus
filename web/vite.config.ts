@@ -26,8 +26,8 @@ export default defineConfig({
         name: 'Nimbus Cloud Library & Reader',
         short_name: 'Nimbus',
         description: 'Zero-self-hosting ebook library, Whispersync, highlights, and reading stats.',
-        theme_color: '#0f172a',
-        background_color: '#0f172a',
+        theme_color: '#1a1a1a',
+        background_color: '#131313',
         display: 'standalone',
         icons: [
           {

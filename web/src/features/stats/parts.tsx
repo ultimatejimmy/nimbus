@@ -64,9 +64,9 @@ export const Stepper: React.FC<{
 );
 
 export const CHART_TOOLTIP = {
-  backgroundColor: '#0f172a',
-  border: '1px solid #1e293b',
+  backgroundColor: 'rgb(var(--slate-900))',
+  border: '1px solid rgb(var(--slate-800))',
   borderRadius: 8,
-  color: '#f1f5f9',
+  color: 'rgb(var(--slate-100))',
   fontSize: 12,
 };

@@ -91,7 +91,7 @@ const Reading: React.FC<BodyProps> = ({ data }) =>
               {c.deviceId && ` on ${deviceName(c.deviceId)}`}
             </p>
             <div className="mt-auto flex flex-wrap gap-2">
-              <button onClick={() => data.onOpen(c.book)} className={`inline-flex h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 ${FOCUS}`}>
+              <button onClick={() => data.onOpen(c.book)} className={`inline-flex h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-500 dark:bg-button dark:text-on-button ${FOCUS}`}>
                 <BookOpen className="h-4 w-4" /> Continue
               </button>
               {i === 0 && data.people.length > 0 && (

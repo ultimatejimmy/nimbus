@@ -5,7 +5,7 @@ import { titleWidth } from '../src/features/home/BoldBanner';
 import { accentColor, darkEnough, mainColor, whiteContrast } from '../src/features/home/coverColor';
 import { FAMOUS } from '../src/features/home/famousQuotes';
 import { quoteOfTheDay } from '../src/features/home/quotes';
-import { allSeries, currentBooks, dailyIndex, lastFiveWeeks, lastSevenDays, nextInSeries, passages, seriesWindow, closestToDone, timeAgo, timeParts, weekLetters } from '../src/features/home/homeData';
+import { allSeries, currentBooks, dailyIndex, dayWords, hourWords, readsWell, streakWords, lastFiveWeeks, lastSevenDays, nextInSeries, passages, seriesWindow, closestToDone, timeAgo, timeParts, weekLetters } from '../src/features/home/homeData';
 import {
   applyTheme, COLORS, currentTheme, DEFAULT_LAYOUT, HomeModule, MODULE_TYPES, moveModule, newModule, phoneSpans, readLayout, wideSpans,
 } from '../src/features/home/layout';
@@ -201,6 +201,24 @@ describe('home data', () => {
     expect([first!.book.id, more]).toEqual(['c', 1]);
     expect(closestToDone([now('a', null)])).toEqual({ first: null, more: 0 });
     expect([20, 2400, 3660, 4260, 7200, 32400].map(timeParts)).toEqual([['1', 'min'], ['40', 'min'], ['1', 'h'], ['1 h 10', 'min'], ['2', 'h'], ['9', 'h']]);
+  });
+
+  it('skips highlights cut out of the middle of a sentence', () => {
+    expect(readsWell('unusual powers and make themse')).toBe(false);
+    expect(readsWell('and that has made all the difference.')).toBe(true);
+    expect(readsWell('Two roads diverged in a yellow wood')).toBe(true);
+    const own = passages([book('b')], { b: [{ id: '1', book_id: 'b', type: 'highlight', text: 'unusual powers and make themse', deleted: false, created_at: 1 } as any] });
+    for (let skip = 0; skip < 4; skip++) expect(quoteOfTheDay('mix', own, [], new Date(2026, 11, 22), skip)?.highlightId).toBeUndefined();
+    expect(quoteOfTheDay('own', own, [], new Date(2026, 11, 22))?.highlightId).toBe('1');
+  });
+
+  it('puts hours, streaks and days into words', () => {
+    expect([0, 1, 12, 13, 18, 22].map(hourWords)).toEqual(['midnight', 'one in the morning', 'noon', 'one in the afternoon', 'six in the evening', 'ten at night']);
+    expect([0, 1, 2, 12].map(streakWords)).toEqual(['No streak right now', 'One day', 'Two days in a row', '12 days in a row']);
+    const today = new Date(2026, 11, 22, 9);
+    const on = (m: number, d: number, y = 2026) => dayWords(new Date(y, m, d, 20), today);
+    expect([on(11, 22), on(11, 21), on(11, 16), on(11, 15), on(4, 3, 2025)]).toEqual(['Today', 'Yesterday', 'Wednesday', 'Dec 15', 'May 2025']);
+    expect(dayWords(new Date('nonsense'), today)).toBe('');
   });
 
   it('names the last seven days by letter', () => {

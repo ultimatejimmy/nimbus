@@ -68,7 +68,7 @@ export const HighlightsView: React.FC<Props> = ({ books, annotationsByBook, focu
         {selectedBookId !== 'all' && bookMap.get(selectedBookId) && (
           <button
             onClick={() => exportBook(bookMap.get(selectedBookId)!)}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-500 dark:bg-button dark:text-on-button dark:hover:bg-button dark:hover:brightness-110"
           >
             <Download className="h-4 w-4" />
             Export Book to Markdown

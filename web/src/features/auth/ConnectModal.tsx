@@ -60,7 +60,7 @@ async function fillIdentities(provider: SignedInProvider): Promise<void> {
 const inputClass =
   'w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100';
 const primaryClass =
-  'flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400';
+  'flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50 dark:bg-button dark:text-on-button dark:hover:bg-button dark:hover:brightness-110';
 
 export const ConnectModal: React.FC<Props> = ({ reauth, onClose }) => {
   const [store] = useState(() => loadStore());
