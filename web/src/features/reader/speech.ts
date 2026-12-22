@@ -2,6 +2,9 @@ const BLOCKS = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, dd, dt, pre, figcapti
 /** Some voices stop partway through very long passages. */
 const MAX_LENGTH = 300;
 
+/** Titles whose full stop does not end the sentence. */
+const TITLE = /(?:^|[\s("“‘'])(?:Mrs?|Ms|Mx|Dr|Prof|Rev|St|Capt|Col|Gen|Lt|Sgt|Hon)\.\s*$/;
+
 /** Splits text into sentences as [start, end] offsets; very long ones are cut at a space. */
 export function sentenceOffsets(text: string, language?: string): [number, number][] {
   const raw: [number, number][] = [];
@@ -16,6 +19,11 @@ export function sentenceOffsets(text: string, language?: string): [number, numbe
     for (const s of segmenter.segment(text)) raw.push([s.index, s.index + s.segment.length]);
   } else {
     for (const m of text.matchAll(/[^.!?…]+[.!?…]*["”’)]*\s*/g)) raw.push([m.index!, m.index! + m[0].length]);
+  }
+  for (let i = raw.length - 2; i >= 0; i--) {
+    if (!TITLE.test(text.slice(...raw[i]))) continue;
+    raw[i][1] = raw[i + 1][1];
+    raw.splice(i + 1, 1);
   }
   const out: [number, number][] = [];
   for (let [start, end] of raw) {

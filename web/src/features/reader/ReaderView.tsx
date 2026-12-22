@@ -197,6 +197,7 @@ export const ReaderView: React.FC<Props> = ({
     rate: prefs.speechRate,
     voice: prefs.speechVoice,
     onSentence: () => noteActivity(),
+    onVoice: (v) => updatePref('speechVoice', v),
   });
   const readAloudRef = useRef(readAloud);
   readAloudRef.current = readAloud;

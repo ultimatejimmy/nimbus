@@ -13,11 +13,15 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
-        // The voice test is a separate page: not downloaded with the app, and not answered by it.
-        globIgnores: ['voice-test/**'],
-        navigateFallbackDenylist: [/\/voice-test\//],
+        // The code for the natural voices is only fetched by people who use them.
+        globIgnores: ['assets/kitten-*'],
         // Reading fonts are kept once used, instead of every font being downloaded up front.
         runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/assets/kitten-'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'kitten-code', expiration: { maxEntries: 6 } },
+          },
           {
             urlPattern: ({ request }) => request.destination === 'font',
             handler: 'CacheFirst',
@@ -58,6 +62,16 @@ export default defineConfig({
       },
     }),
   ],
+  worker: {
+    format: 'es',
+    rollupOptions: {
+      output: {
+        entryFileNames: 'assets/kitten-[name]-[hash].js',
+        chunkFileNames: 'assets/kitten-[name]-[hash].js',
+        assetFileNames: 'assets/kitten-[name]-[hash][extname]',
+      },
+    },
+  },
   build: {
     target: 'esnext',
   },
