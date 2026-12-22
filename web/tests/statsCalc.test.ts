@@ -83,6 +83,18 @@ describe('habits', () => {
 });
 
 describe('books', () => {
+  it('does not count a book as finished when someone only jumped to the end', () => {
+    const jumped = [{ book_id: 'a', start_time: 100, duration_sec: 60, end_percent: 1 }] as any;
+    const at = (percent: number, status?: string) => finishDates(jumped, { a: { book_id: 'a', percent, status, updated_at: 200 } as any });
+    expect(at(0.03, 'reading').size).toBe(0);
+    expect(at(0.03).size).toBe(0);
+    expect(at(0.03, 'abandoned').size).toBe(0);
+    // Reading it again after finishing, or no progress record at all.
+    expect(at(0.03, 'finished').size).toBe(1);
+    expect(at(1).size).toBe(1);
+    expect(finishDates(jumped, {}).size).toBe(1);
+  });
+
   it('dates a finished book from the session that reached the end', () => {
     const dates = finishDates(
       [session(2026, 3, 1, { end_percent: 1 }), session(2026, 9, 1, { end_percent: 0.2 })],

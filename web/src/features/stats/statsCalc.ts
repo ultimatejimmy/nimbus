@@ -265,6 +265,8 @@ export function deviceName(id: string): string {
 /**
  * When each finished book was finished. Nimbus stores no finish date, so this is the first session
  * that reached the end, or failing that the last session, or the progress record's own date.
+ * Reaching the end isn't enough by itself: someone may only have jumped there, so a book whose
+ * progress says it is still being read doesn't count. Reading a finished book again keeps its status.
  */
 export function finishDates(
   sessions: ReadingSession[],
@@ -279,7 +281,11 @@ export function finishDates(
     }
   }
   const out = new Map<string, Date>();
-  for (const [id, at] of reachedEnd) out.set(id, new Date(at * 1000));
+  for (const [id, at] of reachedEnd) {
+    const p = progressByBook[id];
+    if (p && p.status !== 'finished' && (p.percent || 0) < 0.99) continue;
+    out.set(id, new Date(at * 1000));
+  }
   for (const [id, p] of Object.entries(progressByBook)) {
     if (p.status !== 'finished' || out.has(id)) continue;
     const at = lastRead.get(id) || p.updated_at;
