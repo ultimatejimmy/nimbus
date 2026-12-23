@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { BookCatalogEntry, ProgressRecord, ReadingSession } from '../src/cloud/types';
-import { titleWidth } from '../src/features/home/BoldBanner';
+import { longWordSize, titleWidth } from '../src/features/home/BoldBanner';
 import { accentColor, darkEnough, mainColor, whiteContrast } from '../src/features/home/coverColor';
 import { FAMOUS } from '../src/features/home/famousQuotes';
 import { quoteOfTheDay } from '../src/features/home/quotes';
@@ -54,6 +54,9 @@ describe('home layout', () => {
     const title = 'Twenty Thousand Leagues Under the Sea';
     expect([1, 2, 3, 4].map((n) => titleWidth(title, n))).toEqual([37, 21, 15, 13]);
     expect(titleWidth('Dracula', 3)).toBe(7);
+    // Sized by the longest word, so it never breaks in the middle of one.
+    expect(longWordSize('Frankenstein', 60)).toBe('min(1em, 8.06cqw)');
+    expect(longWordSize('The Frankenstein Papers', 60)).toBe('min(1em, 8.06cqw)');
   });
   it('moves a module in either direction', () => {
     expect(moveModule(['a', 'b', 'c'], 'a', 'c')).toEqual(['b', 'c', 'a']);

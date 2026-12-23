@@ -6,7 +6,7 @@ import { XRayEntry } from '../reader/xray';
 import { deviceName } from '../stats/statsCalc';
 import { CurrentBook, Passage, SeriesNext, timeAgo } from './homeData';
 import { quoteOfTheDay } from './quotes';
-import { BoldBanner } from './BoldBanner';
+import { BoldBanner, longWordSize } from './BoldBanner';
 import { BOLD } from './boldModules';
 import { CLASSIC } from './classicModules';
 import { SmallBody } from './smallModules';
@@ -175,6 +175,9 @@ const CLASSIC_COVER: Record<ModuleSize, string> = {
   l: 'w-32 [@container(min-width:44rem)]:w-60',
 };
 
+/** Share of a phone's banner, in cqw, left for the title beside that cover. */
+const CLASSIC_ROOM: Record<ModuleSize, number> = { s: 70, m: 60, l: 48 };
+
 const Continue: React.FC<BodyProps> = ({ module, data }) => {
   const [now, ...others] = data.current;
   if (!now) {
@@ -225,7 +228,9 @@ const Continue: React.FC<BodyProps> = ({ module, data }) => {
             <Cover book={book} data={data} className={`shrink-0 self-start [@container(min-width:44rem)]:self-center ${CLASSIC_COVER[module.size]}`} />
             <div className="min-w-0 flex-1">
               <div className={`flex text-sm ${MUTE}`}><Title onOpen={() => data.onGo({ page: 'continue' })}>You left off here</Title></div>
-              <h3 className={`mt-1.5 -mb-[0.14em] pb-[0.14em] line-clamp-3 break-words font-serif font-semibold leading-[1.08] tracking-tight ${title}`}>{book.title}</h3>
+              <h3 className={`mt-1.5 -mb-[0.14em] pb-[0.14em] line-clamp-3 break-words font-serif font-semibold leading-[1.08] tracking-tight ${title}`}>
+                <span style={{ fontSize: longWordSize(book.title, CLASSIC_ROOM[module.size]) }}>{book.title}</span>
+              </h3>
               <p className={`mt-1.5 truncate text-[15px] ${MUTE}`}>{book.authors.join(', ')}</p>
               <div className="mt-6 hidden [@container(min-width:44rem)]:block">
                 <ProgressLines percent={now.percent} chapters={data.chapters} where={where} left={leftText(now.secondsLeft)} />

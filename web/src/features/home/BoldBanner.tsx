@@ -36,6 +36,11 @@ export function fitTitle(title: string, wide: number, tall: number, biggest: num
   return `max(15px, ${sizes.join(', ')})`;
 }
 
+/** Type that shrinks only when the longest word would not fit in a column `wide` (cqw), so words are never cut. */
+export function longWordSize(title: string, wide: number): string {
+  return `min(1em, ${(wide / (titleWidth(title, Infinity) * LETTER)).toFixed(2)}cqw)`;
+}
+
 /** Room for the title on a phone and on a wide screen, then the smallest height of the whole banner's inside. */
 const ROOM: Record<ModuleSize, { phone: [wide: number, tall: number]; wide: [tall: number, biggest: number]; height: string }> = {
   s: { phone: [55, 62], wide: [60, 58], height: 'min-h-[138px] [@container(min-width:34rem)]:min-h-[142px]' },
