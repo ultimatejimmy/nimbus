@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Download, Headphones, Loader2, Minus, Pause, Play, Plus, SkipBack, SkipForward, Trash2, Undo2, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Download, Headphones, Loader2, Minus, Pause, Play, Plus, SkipBack, SkipForward, Trash2, Undo2, X } from 'lucide-react';
 import type { useReadAloud } from './useReadAloud';
 import { KITTEN_SIZES, KITTEN_VOICES, KittenSize, kittenVoice, parseKitten } from './kitten/kitten';
 import { cleanRate, MIN_RATE, voiceLabel, voiceQuality } from './voices';
@@ -17,6 +17,8 @@ interface Props {
   backLabel: string | null;
   onBack: () => void;
   onListen?: () => void;
+  onPrev: () => void;
+  onNext: () => void;
 }
 
 export const ReaderFooter: React.FC<Props> = (props) => {
@@ -31,42 +33,62 @@ export const ReaderFooter: React.FC<Props> = (props) => {
     setDragging(null);
   };
 
+  // Phones turn pages by tapping, so the arrows are only for mouse users.
+  const button = 'inline-flex h-11 min-w-[2.75rem] shrink-0 items-center justify-center rounded-lg hover:bg-slate-500/15';
+  const arrow = `${button} [@media(pointer:coarse)]:hidden`;
+
+  // As tall as the page's own margin at most, so it never covers the text: see BAR_HEIGHT.
   return (
     <footer
       style={{ backgroundColor: props.background, color: props.color }}
-      className="pointer-events-auto border-t border-slate-500/20 px-4 pb-3 pt-2 shadow-lg"
+      className="pointer-events-auto border-t border-slate-500/20 px-2 py-1 shadow-lg"
     >
-      <div className="mx-auto max-w-3xl">
-        <input
-          type="range"
-          aria-label="Position in book"
-          aria-valuetext={props.labelAt(value / max)}
-          dir={props.rtl ? 'rtl' : 'ltr'}
-          min={min}
-          max={max}
-          value={value}
-          onChange={(e) => setDragging(Number(e.target.value))}
-          onPointerUp={commit}
-          onKeyUp={commit}
-          onBlur={commit}
-          className="h-6 w-full cursor-pointer accent-emerald-500"
-        />
-        <div className="flex min-h-[2.75rem] items-center justify-between gap-3 text-xs">
-          <span className="line-clamp-2 opacity-70">{dragging != null ? props.labelAt(value / max) : props.timeLeft}</span>
-          <div className="flex shrink-0 items-center gap-1">
-            {props.backLabel && (
-              <button onClick={props.onBack} className="inline-flex items-center gap-1.5 rounded-lg h-11 px-2 hover:bg-slate-500/15">
-                <Undo2 className="h-4 w-4" />
-                {props.backLabel}
-              </button>
+      <div className="mx-auto flex h-11 max-w-4xl items-center gap-1">
+        <button onClick={props.onPrev} className={arrow} title="Previous Page">
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+        <div className="flex min-w-0 flex-1 flex-col px-2">
+          <input
+            type="range"
+            aria-label="Position in book"
+            aria-valuetext={props.labelAt(value / max)}
+            dir={props.rtl ? 'rtl' : 'ltr'}
+            min={min}
+            max={max}
+            value={value}
+            onChange={(e) => setDragging(Number(e.target.value))}
+            onPointerUp={commit}
+            onKeyUp={commit}
+            onBlur={commit}
+            className="h-7 w-full cursor-pointer accent-emerald-500"
+          />
+          <span className="truncate text-xs leading-4 opacity-70">
+            {dragging != null ? (
+              props.labelAt(value / max)
+            ) : (
+              <>
+                <span className="min-[480px]:hidden">
+                  {(props.percent * 100).toFixed(1)}%{props.timeLeft && ' · '}
+                </span>
+                {props.timeLeft}
+              </>
             )}
-            {props.onListen && (
-              <button onClick={props.onListen} className="inline-flex h-11 w-11 items-center justify-center rounded-lg hover:bg-slate-500/15" title="Read aloud">
-                <Headphones className="h-5 w-5" />
-              </button>
-            )}
-          </div>
+          </span>
         </div>
+        {props.backLabel && (
+          <button onClick={props.onBack} className={`${button} gap-1.5 px-2 text-xs`}>
+            <Undo2 className="h-4 w-4" />
+            {props.backLabel}
+          </button>
+        )}
+        {props.onListen && (
+          <button onClick={props.onListen} className={button} title="Read aloud">
+            <Headphones className="h-5 w-5" />
+          </button>
+        )}
+        <button onClick={props.onNext} className={arrow} title="Next Page">
+          <ChevronRight className="h-5 w-5" />
+        </button>
       </div>
     </footer>
   );

@@ -43,6 +43,16 @@ export interface Sentence {
   range: Range;
 }
 
+/** Whether any of a sentence is on the page shown. */
+export function isOnPage(sentence: Range, page?: Range | null): boolean {
+  return (
+    !!page &&
+    page.startContainer.ownerDocument === sentence.startContainer.ownerDocument &&
+    sentence.compareBoundaryPoints(Range.START_TO_END, page) > 0 &&
+    sentence.compareBoundaryPoints(Range.END_TO_START, page) < 0
+  );
+}
+
 /** The sentences of a book section with where each one is. */
 export function sentencesIn(doc: Document, language?: string): Sentence[] {
   if (!doc.body) return [];
@@ -76,7 +86,7 @@ export function sentencesIn(doc: Document, language?: string): Sentence[] {
       const range = doc.createRange();
       const lead = text.slice(start, end).search(/\S/);
       range.setStart(...locate(start + Math.max(0, lead), false));
-      range.setEnd(...locate(end, true));
+      range.setEnd(...locate(start + text.slice(start, end).trimEnd().length, true));
       return { text: text.slice(start, end).replace(/­/g, '').replace(/\s+/g, ' ').trim(), range };
     });
   });

@@ -1,5 +1,5 @@
 import { RefObject, useEffect, useRef, useState } from 'react';
-import { Sentence, sentencesIn } from './speech';
+import { isOnPage, Sentence, sentencesIn } from './speech';
 import { canUseKitten, downloadKitten, installedSizes, KittenPlayer, KittenSize, kittenReads, KITTEN_VOICES, kittenVoice, parseKitten, removeKitten } from './kitten/kitten';
 import { automaticVoice, cleanRate, maxRateFor, voicesFor } from './voices';
 
@@ -117,11 +117,7 @@ export function useReadAloud(options: Options) {
       loadSection(false);
     }
     const sentence = r.sentences[r.at];
-    const page: Range | undefined = view?.lastLocation?.range;
-    const { startContainer, startOffset } = sentence.range;
-    const visible =
-      page && page.startContainer.ownerDocument === r.doc && page.comparePoint(startContainer, startOffset) === 0;
-    if (!visible) {
+    if (!isOnPage(sentence.range, view?.lastLocation?.range)) {
       await move(() => view.renderer.scrollToAnchor(sentence.range));
       if (token !== r.token) return;
     }
@@ -168,6 +164,15 @@ export function useReadAloud(options: Options) {
     speechSynthesis.speak(utterance);
   };
 
+  /** The page changes height as the player comes and goes: this has Foliate stay at the current sentence. */
+  const keepPlace = () => {
+    const { sentences, at } = run.current;
+    const view = latest.current.viewRef.current;
+    const range = sentences[at]?.range;
+    if (!range || view?.renderer?.scrolled || !isOnPage(range, view?.lastLocation?.range)) return;
+    void move(() => view.renderer.scrollToAnchor(range));
+  };
+
   const halt = () => {
     clearTimeout(restart.current);
     run.current.token++;
@@ -182,6 +187,7 @@ export function useReadAloud(options: Options) {
     if (kittenFor(languageOf(latest.current.viewRef.current))) getPlayer().unlock();
     if (stateRef.current !== 'paused' || run.current.moved) loadSection(true);
     run.current.moved = false;
+    if (stateRef.current === 'off') keepPlace();
     change('playing');
     void speak(run.current.token);
   };
@@ -196,6 +202,7 @@ export function useReadAloud(options: Options) {
     if (stateRef.current === 'off') return;
     halt();
     mark(null);
+    keepPlace();
     change('off');
   };
 
@@ -206,13 +213,19 @@ export function useReadAloud(options: Options) {
     else mark(run.current.sentences[run.current.at] || null);
   };
 
-  /** Call when the page changes: reading carries on from wherever the reader went. */
+  /**
+   * Call when the page may have changed: reading carries on from wherever the reader went.
+   * Foliate also reports taps and layout changes, which leave the current sentence on the page.
+   */
   const relocated = () => {
-    if (run.current.moving || stateRef.current === 'off') return;
-    run.current.moved = true;
-    if (stateRef.current !== 'playing') return;
+    const r = run.current;
+    if (r.moving || stateRef.current === 'off') return;
+    const sentence = r.sentences[r.at];
+    const wasMoved = r.moved;
+    r.moved = !sentence || !isOnPage(sentence.range, latest.current.viewRef.current?.lastLocation?.range);
+    if (stateRef.current !== 'playing' || (!r.moved && !wasMoved)) return;
     clearTimeout(restart.current);
-    restart.current = setTimeout(play, 400);
+    if (r.moved) restart.current = setTimeout(play, 400);
   };
 
   const downloadVoices = async (size: KittenSize) => {

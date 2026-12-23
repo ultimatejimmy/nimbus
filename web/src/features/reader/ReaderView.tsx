@@ -2,8 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
-  ChevronLeft,
-  ChevronRight,
   Highlighter,
   List,
   Maximize,
@@ -49,7 +47,7 @@ import { ReadingSessionTracker } from './readingSession';
 import { useBookSearch } from './useBookSearch';
 import { useHighlights } from './useHighlights';
 import { canReadAloud, useReadAloud } from './useReadAloud';
-import { tapAction } from './tapZones';
+import { ignoreSmallSwipes, tapAction } from './tapZones';
 import { useWakeLock } from './useWakeLock';
 import { XRayFile, findXRay, visibleXRay } from './xray';
 
@@ -60,18 +58,23 @@ const INPUT_EVENTS = ['keydown', 'pointerdown', 'touchstart', 'wheel'] as const;
 const cssFor = (prefs: ReaderPrefs, theme: ReaderTheme) =>
   buildReaderCss(prefs, theme, fontFaceCss(prefs.fontFamily), fontById(prefs.fontFamily).stack);
 
+/** Height of the bars above and below the page. The page keeps this much free, so they never cover the text. */
+const BAR_HEIGHT = 54;
+/** Room for the read aloud player above the lower bar. */
+const PLAYER_HEIGHT = 62;
+
 function applyRendererPrefs(view: any, prefs: ReaderPrefs, theme: ReaderTheme) {
   const renderer = view?.renderer;
   if (!renderer) return;
   const marginMap = {
-    narrow: { gap: '3%', margin: '24px', maxInline: '920px' },
-    medium: { gap: '7%', margin: '48px', maxInline: '720px' },
-    wide: { gap: '12%', margin: '72px', maxInline: '580px' },
+    narrow: { gap: '3%', margin: BAR_HEIGHT, maxInline: '920px' },
+    medium: { gap: '7%', margin: BAR_HEIGHT, maxInline: '720px' },
+    wide: { gap: '12%', margin: 72, maxInline: '580px' },
   }[prefs.margin];
 
   renderer.setAttribute('flow', prefs.flow);
   renderer.setAttribute('gap', marginMap.gap);
-  renderer.setAttribute('margin', marginMap.margin);
+  renderer.setAttribute('margin', `${marginMap.margin}px`);
   renderer.setAttribute('max-inline-size', marginMap.maxInline);
   renderer.setAttribute('max-column-count', prefs.columns);
   if (typeof renderer.setStyles === 'function') {
@@ -293,6 +296,7 @@ export const ReaderView: React.FC<Props> = ({
           // Events inside the book's frame never reach the window listeners.
           ACTIVITY_EVENTS.forEach((name) => doc.addEventListener(name, noteActivity, { capture: true, passive: true }));
           INPUT_EVENTS.forEach((name) => doc.addEventListener(name, noteInput, { capture: true, passive: true }));
+          ignoreSmallSwipes(doc, () => readAloudRef.current.state !== 'off');
           doc.addEventListener('click', (ev: MouseEvent) => {
             // Foliate has already handled links by now and marked the click as used.
             if (ev.defaultPrevented || !doc.getSelection()?.isCollapsed) return;
@@ -309,6 +313,7 @@ export const ReaderView: React.FC<Props> = ({
           });
         });
 
+        ignoreSmallSwipes(view, () => readAloudRef.current.state !== 'off');
         view.addEventListener('show-annotation', () => {
           lastAnnotationTapRef.current = Date.now();
         });
@@ -711,7 +716,7 @@ export const ReaderView: React.FC<Props> = ({
       highlightsRef.current.dismiss();
       return;
     }
-    const action = tapAction(x, y, window.innerWidth, window.innerHeight);
+    const action = tapAction(x, y, window.innerWidth, window.innerHeight, readAloud.state !== 'off');
     const view = viewRef.current;
     if (action === 'left') {
       hideChrome();
@@ -836,7 +841,7 @@ export const ReaderView: React.FC<Props> = ({
             />
           )
         ) : (
-          <div ref={containerRef} className="absolute inset-0" />
+          <div ref={containerRef} className="absolute inset-0" style={{ bottom: readAloud.state === 'off' ? 0 : PLAYER_HEIGHT }} />
         )}
       </div>
 
@@ -844,13 +849,13 @@ export const ReaderView: React.FC<Props> = ({
         <div className="pointer-events-none absolute inset-0 z-30 flex flex-col">
           <header
             style={surface}
-            className="pointer-events-auto relative z-10 flex flex-col border-b border-slate-500/20 px-2 py-1 shadow-lg sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-4"
+            className="pointer-events-auto relative z-10 flex items-center justify-between gap-2 border-b border-slate-500/20 px-1 py-1 shadow-lg min-[400px]:px-2 sm:px-4"
           >
-            <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+            <div className="flex min-w-0 items-center gap-1 sm:gap-3">
               <button onClick={onClose} className={`${barButton()} shrink-0`} title="Back to library">
                 <ArrowLeft className="h-5 w-5" />
               </button>
-              <div className="min-w-0">
+              <div className="min-w-0 max-[479px]:hidden">
                 <h2 className="text-sm font-semibold line-clamp-1">{book.title}</h2>
                 <p className="text-xs opacity-70 line-clamp-1">
                   {chapter ? `${chapter} · ` : ''}
@@ -859,7 +864,7 @@ export const ReaderView: React.FC<Props> = ({
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center justify-between sm:gap-1">
+            <div className="flex shrink-0 items-center max-[479px]:flex-1 max-[479px]:justify-between sm:gap-1">
               <button
                 onClick={() => toggleChrome('contents')}
                 className={barButton(panel === 'contents')}
@@ -971,6 +976,8 @@ export const ReaderView: React.FC<Props> = ({
               onSeek={seek}
               backLabel={backLabel}
               onBack={goBack}
+              onPrev={goPrev}
+              onNext={goNext}
               onListen={
                 canReadAloud && book.format !== 'pdf' && book.format !== 'cbz' && readAloud.state === 'off'
                   ? () => {
@@ -985,7 +992,7 @@ export const ReaderView: React.FC<Props> = ({
       )}
 
       {(readAloud.state !== 'off' || (!chromeVisible && justJumped && backLabel)) && (
-        <div className={`pointer-events-none absolute inset-x-0 z-20 ${chromeVisible ? 'bottom-24' : 'bottom-2'}`}>
+        <div className={`pointer-events-none absolute inset-x-0 z-20 ${chromeVisible ? 'bottom-12' : 'bottom-2'}`}>
           {!chromeVisible && justJumped && backLabel && (
             <button
               onClick={goBack}
@@ -1005,26 +1012,6 @@ export const ReaderView: React.FC<Props> = ({
             />
           )}
         </div>
-      )}
-
-      {/* Phones turn pages by tapping, so the arrows are only for mouse users. */}
-      {chromeVisible && panel === null && (
-        <>
-          <button
-            onClick={goPrev}
-            className="absolute bottom-28 left-6 z-30 rounded-full bg-slate-900/80 p-3 text-slate-100 shadow-lg hover:bg-slate-800 [@media(pointer:coarse)]:hidden"
-            title="Previous Page"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-          <button
-            onClick={goNext}
-            className="absolute bottom-28 right-6 z-30 rounded-full bg-slate-900/80 p-3 text-slate-100 shadow-lg hover:bg-slate-800 [@media(pointer:coarse)]:hidden"
-            title="Next Page"
-          >
-            <ChevronRight className="h-5 w-5" />
-          </button>
-        </>
       )}
 
       {highlights.popover && <HighlightPopover key={highlights.popover.id} {...highlights.popover} />}
